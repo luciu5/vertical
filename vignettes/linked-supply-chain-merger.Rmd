@@ -45,7 +45,7 @@ fit <- vertical::calibrate(
   marginsUp = markup / prices_up, ownerPreUp = owners_up,
   insideSize = 65, labels = labels
 )
-costs <- vertical::calcMC(fit@model, preMerger = TRUE)
+costs <- vertical::calcMC(fit)
 knitr::kable(data.frame(product = labels, supplier_cost = costs$up,
                         retailer_cost = costs$down), digits = 4,
              caption = "Recovered physical costs (currency per unit).")
@@ -61,12 +61,12 @@ physical unit. Margins such as .25 mean 25%, not .25 currency units.
 stopifnot(
   max(abs(costs$up - cost_up)) < 1e-5,
   max(abs(costs$down - cost_down)) < 1e-5,
-  abs(sum(vertical::calcQuantities(fit@model, preMerger = TRUE)) - 65) < 1e-5
+  abs(sum(vertical::calcQuantities(fit)) - 65) < 1e-5
 )
 ```
 
 The wrapper `fit` retains the observations and calibrated primitives;
-`fit@model` is the linked structural model. These checks validate this example's
+These checks validate this example's
 input/cost accounting; the package's independent bargaining/FOC tests supply
 additional economic verification.
 
@@ -84,7 +84,7 @@ result <- vertical::simulate(
                    down = c("U1", "U1", "D3", "D4"))
 )
 vertical::merger_type(result)
-pre <- vertical::calcPrices(fit@model, preMerger = TRUE)
+pre <- vertical::calcPrices(fit)
 post <- vertical::calcPrices(result, preMerger = FALSE)
 price_table <- data.frame(
   product = labels, wholesale_pre = pre$up, wholesale_post = post$up,
@@ -112,7 +112,7 @@ available for another scenario.
 ```{r quantities-concentration}
 knitr::kable(data.frame(
   product = labels,
-  quantity_pre = vertical::calcQuantities(fit@model, preMerger = TRUE),
+  quantity_pre = vertical::calcQuantities(fit),
   quantity_post = vertical::calcQuantities(result, preMerger = FALSE)
 ), digits = 4, caption = "Physical quantities: one flow through both tiers.")
 hhi_pre <- vapply(c("upstream", "downstream"), function(tier)

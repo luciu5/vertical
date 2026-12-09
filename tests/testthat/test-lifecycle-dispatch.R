@@ -88,3 +88,14 @@ test_that("vertical sequential simulation and resume preserve baseline fixtures"
   testthat::expect_s4_class(resumed, "CounterfactualPath")
   testthat::expect_length(resumed@results, 3L)
 })
+
+test_that("baseline readers preserve vertical tiers and reserve changes for scenarios", {
+  fit <- vertical_calibrate()
+  expect_equal(antitrust::calcMC(fit), calcMC(fit@model, TRUE))
+  expect_equal(antitrust::calcMargins(fit, level = TRUE),
+               calcMargins(fit@model, TRUE, level = TRUE))
+  expect_equal(antitrust::calcQuantities(fit, market = TRUE),
+               calcQuantities(fit@model, TRUE, market = TRUE))
+  expect_error(antitrust::calcPrices(fit, FALSE), "simulate")
+  expect_error(antitrust::CV(fit), "simulate")
+})

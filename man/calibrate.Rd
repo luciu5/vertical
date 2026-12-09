@@ -57,7 +57,7 @@ fit <- vertical::calibrate(
   marginsUp = markup / prices_up, ownerPreUp = owners_up,
   insideSize = 65, labels = c("one", "two", "three", "four")
 )
-vertical::calcMC(fit@model, preMerger = TRUE)
+vertical::calcMC(fit)
 }
 \seealso{
 The linked-market task in

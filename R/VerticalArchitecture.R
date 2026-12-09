@@ -4,6 +4,12 @@
 #' legacy vertical S4 equilibrium object in its `model` slot.  Demand systems,
 #' ownership primitives, and generic economic methods remain owned by
 #' `antitrust`.
+#'
+#' Baseline prices, costs and margins retain the upstream and downstream
+#' tiers of the linked model. Shares, quantities and elasticities describe
+#' its downstream market. Read these results directly on the fit. For a
+#' post-merger state or a price or welfare change, call simulate() first.
+#' @aliases calcPrices,VerticalFit-method calcMargins,VerticalFit-method calcMC,VerticalFit-method calcShares,VerticalFit-method calcQuantities,VerticalFit-method calcRevenues,VerticalFit-method calcProducerSurplus,VerticalFit-method elast,VerticalFit-method diversion,VerticalFit-method calcPriceDelta,VerticalFit-method CV,VerticalFit-method
 #' @export
 #' @exportClass VerticalFit
 setClass(
@@ -155,7 +161,7 @@ setClass(
 #'   marginsUp = markup / prices_up, ownerPreUp = owners_up,
 #'   insideSize = 65, labels = c("one", "two", "three", "four")
 #' )
-#' vertical::calcMC(fit@model, preMerger = TRUE)
+#' vertical::calcMC(fit)
 #' @export
 calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
                       margins = NULL, ownerPre, quantities = NULL,
@@ -298,3 +304,28 @@ setMethod("summary", "VerticalFit", function(object, ...) {
 setMethod("calcDiagnostics", "VerticalFit", function(object, ...) {
   calcDiagnostics(object@model, ...)
 })
+
+.vertical_baseline_reader <- function(reader) {
+  force(reader)
+  function(object, preMerger = TRUE, ...) {
+    if (!identical(preMerger, TRUE)) {
+      stop("VerticalFit represents a baseline. Use simulate(fit, counterfactual(...)) to inspect a merger or policy scenario.", call. = FALSE)
+    }
+    reader(object@model, preMerger = TRUE, ...)
+  }
+}
+setMethod("calcPrices", "VerticalFit", .vertical_baseline_reader(calcPrices))
+setMethod("calcMargins", "VerticalFit", .vertical_baseline_reader(calcMargins))
+setMethod("calcMC", "VerticalFit", .vertical_baseline_reader(calcMC))
+setMethod("calcShares", "VerticalFit", .vertical_baseline_reader(calcShares))
+setMethod("calcQuantities", "VerticalFit", .vertical_baseline_reader(calcQuantities))
+setMethod("calcRevenues", "VerticalFit", .vertical_baseline_reader(calcRevenues))
+setMethod("calcProducerSurplus", "VerticalFit", .vertical_baseline_reader(calcProducerSurplus))
+setMethod("elast", "VerticalFit", .vertical_baseline_reader(elast))
+setMethod("diversion", "VerticalFit", .vertical_baseline_reader(diversion))
+
+.vertical_needs_scenario <- function(object, ...) {
+  stop("VerticalFit represents a baseline. Use simulate(fit, counterfactual(...)) to inspect a merger or policy scenario.", call. = FALSE)
+}
+setMethod("calcPriceDelta", "VerticalFit", .vertical_needs_scenario)
+setMethod("CV", "VerticalFit", .vertical_needs_scenario)

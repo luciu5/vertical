@@ -54,10 +54,10 @@ fit <- vertical::calibrate(
   marginsUp = markup / prices_up, ownerPreUp = owners_up,
   insideSize = 65, labels = c("one", "two", "three", "four")
 )
-vertical::calcMC(fit@model, preMerger = TRUE)
+vertical::calcMC(fit)
 ```
 
-`fit@model` holds the linked structural model; `calcMC()` reports the recovered
+`calcMC(fit)` reports the recovered
 upstream and downstream costs.
 
 ## Simulate a hybrid merger

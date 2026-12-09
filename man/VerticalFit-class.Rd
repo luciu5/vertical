@@ -3,10 +3,26 @@
 \docType{class}
 \name{VerticalFit-class}
 \alias{VerticalFit-class}
+\alias{calcPrices,VerticalFit-method}
+\alias{calcMargins,VerticalFit-method}
+\alias{calcMC,VerticalFit-method}
+\alias{calcShares,VerticalFit-method}
+\alias{calcQuantities,VerticalFit-method}
+\alias{calcRevenues,VerticalFit-method}
+\alias{calcProducerSurplus,VerticalFit-method}
+\alias{elast,VerticalFit-method}
+\alias{diversion,VerticalFit-method}
+\alias{calcPriceDelta,VerticalFit-method}
+\alias{CV,VerticalFit-method}
 \title{A fitted vertical structural model}
 \description{
 \code{VerticalFit} stores vertical calibration metadata while retaining the
 legacy vertical S4 equilibrium object in its \code{model} slot.  Demand systems,
 ownership primitives, and generic economic methods remain owned by
 \code{antitrust}.
+
+Baseline prices, costs and margins retain the upstream and downstream
+tiers of the linked model. Shares, quantities and elasticities describe
+its downstream market. Read these results directly on the fit. For a
+post-merger state or a price or welfare change, call simulate() first.
 }

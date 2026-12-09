@@ -87,7 +87,7 @@ replacement.
 
 ```{r tariff-accounting}
 quantity <- vertical::calcQuantities(tariff_result, preMerger = FALSE)
-costs <- vertical::calcMC(fit@model, preMerger = TRUE)
+costs <- vertical::calcMC(fit)
 ps <- vertical::calcProducerSurplus(tariff_result, preMerger = FALSE)
 duties <- .02 * tariff_prices$up * quantity
 knitr::kable(data.frame(
@@ -126,7 +126,7 @@ caption = "Downstream capacities, quantities and scarcity diagnostics.")
 data.frame(status = d$solver$status, max_FOC = d$solver$max_foc_residual,
            max_complementarity = d$solver$max_complementarity_residual)
 finite <- is.finite(d$down$capacity)
-original_quantity <- vertical::calcQuantities(fit@model, preMerger = TRUE)
+original_quantity <- vertical::calcQuantities(fit)
 stopifnot(
   max(abs(d$down$capacity[finite] - .8 * original_quantity[finite])) < 1e-8,
   all(d$down$slack[finite] >= -1e-6),
