@@ -18,7 +18,12 @@ Tier fields are named lists with optional `up` and `down` numeric vectors.
 Scalars expand to all products. Omitted tiers retain the preceding policy;
 initial tariffs are zero and initial quotas are `Inf`. Supplying `0` tariffs or
 `Inf` quotas explicitly removes the indicated restriction. Policies may accompany
-ownership and cost changes. Linked-product exit removes the corresponding upstream and downstream flow without recalibration. Use product indices, fitted labels, or a logical active-product mask. Exit is cumulative through sequences and resumes; at least one product must remain active. Originating quantity anchors remain fixed, and exited products carry no capacity rents.
+ownership and cost changes. Supply ownership as `list(up = ..., down = ...)`.
+A named vector changes the owners of its named active products; an omitted
+tier retains the previous ownership. Unnamed vectors still use fitted product
+order. Linked-product exit removes the corresponding upstream and downstream flow without recalibration. Use product indices, fitted labels, or a logical active-product mask. Exit is cumulative through sequences and resumes; at least one product must remain active. Originating quantity anchors remain fixed, and exited products carry no capacity rents.
+Use `vertical_path_prices(path, tier = "up")` or `tier = "down"` to read the
+gross price trajectory from the baseline and the solved policy steps.
 
 ## Physical prices, costs and profits
 

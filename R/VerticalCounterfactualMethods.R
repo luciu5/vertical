@@ -26,17 +26,49 @@
   active
 }
 
-.vertical_validate_owner <- function(model, ownerPost) {
-  n_up <- length(model@up@prices)
-  n_down <- length(model@down@prices)
-  if (!is.list(ownerPost) || !all(c("up", "down") %in% names(ownerPost)) ||
-      is.matrix(ownerPost$up) || is.matrix(ownerPost$down)) {
-    stop("For vertical bargaining, 'ownerPost' must be a list with 'up' and 'down' ownership vectors.")
+.vertical_resolve_owner <- function(model, ownerPost) {
+  current <- list(up = model@up@ownerPre, down = model@down@ownerPre)
+  if (is.null(ownerPost)) return(current)
+  tiers <- names(ownerPost)
+  if (!is.list(ownerPost) || !length(tiers) || anyDuplicated(tiers) ||
+      !all(tiers %in% names(current))) {
+    stop("Vertical 'ownerPost' must be a named list of 'up' and/or 'down' ownership vectors.")
   }
-  if (length(ownerPost$up) != n_up || length(ownerPost$down) != n_down) {
-    stop("Vertical 'ownerPost' ownership vectors must match the fitted upstream and downstream markets.")
+  active <- .vertical_active_subset(model, preMerger = FALSE)
+  for (tier in tiers) {
+    owners <- ownerPost[[tier]]
+    if (is.null(owners)) next
+    if (!is.atomic(owners) || !is.null(dim(owners)) || anyNA(owners)) {
+      stop("Vertical 'ownerPost' must supply ownership vectors without NAs.")
+    }
+    products <- names(owners)
+    if (is.null(products)) {
+      if (length(owners) != length(current[[tier]])) {
+        stop("Unnamed vertical ownership vectors must match the fitted '", tier, "' market.")
+      }
+      current[[tier]] <- owners
+      next
+    }
+    if (anyNA(products) || any(!nzchar(products)) || anyDuplicated(products)) {
+      stop("Named vertical ownership updates require unique, non-empty product labels.")
+    }
+    labels <- methods::slot(model, tier)@labels
+    if (anyDuplicated(labels)) {
+      stop("Named vertical ownership updates require unique fitted product labels.")
+    }
+    index <- match(products, labels)
+    if (anyNA(index)) {
+      stop("Unknown product label(s) in vertical '", tier, "' ownership: ",
+           paste(products[is.na(index)], collapse = ", "))
+    }
+    if (any(!active[index])) {
+      stop("Named vertical ownership updates require active linked products: ",
+           paste(products[!active[index]], collapse = ", "))
+    }
+    current[[tier]] <- as.vector(current[[tier]])
+    current[[tier]][index] <- as.vector(owners)
   }
-  ownerPost
+  current
 }
 
 .vertical_validate_costs <- function(model, mcDelta) {
@@ -64,10 +96,7 @@
 .vertical_simulate_model <- function(model, ownerPost = NULL, mcDelta = NULL,
                                      subset = NULL, dots = list()) {
   .vertical_assert_model(model)
-  if (is.null(ownerPost)) {
-    ownerPost <- list(up = model@up@ownerPre, down = model@down@ownerPre)
-  }
-  ownerPost <- .vertical_validate_owner(model, ownerPost)
+  ownerPost <- .vertical_resolve_owner(model, ownerPost)
   mcDelta <- .vertical_validate_costs(model, mcDelta)
   if (any(mcDelta$up > 0, na.rm = TRUE) ||
       any(mcDelta$down > 0, na.rm = TRUE)) {
@@ -166,7 +195,8 @@
 #' Validate a vertical counterfactual
 #'
 #' Ownership, cost changes and cumulative linked-product exit have defined
-#' vertical bargaining mechanics. Other fields fail explicitly.
+#' vertical bargaining mechanics. A named ownership update addresses products
+#' active at the start of its step. Other fields fail explicitly.
 #' @param object A calibrated `VerticalFit`.
 #' @param counterfactual A `Counterfactual` created by [counterfactual()].
 #' @return The validated counterfactual, invisibly.
@@ -178,13 +208,15 @@ setMethod("validate_counterfactual", "VerticalFit",
     }
     state <- object@model
     for (step in counterfactual@steps) {
-      state@down@subset <- .vertical_exit_subset(state, step@changes$exit)
-      unsupported <- setdiff(names(step@changes), c("ownership", "costs", "exit"))
+      changes <- step@changes
+      unsupported <- setdiff(names(changes), c("ownership", "costs", "exit"))
       if (length(unsupported)) {
         stop("model '", object@spec$id,
              "' does not support counterfactual field(s): ",
              paste(unsupported, collapse = ", "))
       }
+      .vertical_resolve_owner(state, changes$ownership)
+      state@down@subset <- .vertical_exit_subset(state, changes$exit)
     }
     invisible(counterfactual)
   }
@@ -220,15 +252,18 @@ setMethod("simulate_steps", "VerticalFit",
 #' Simulate a vertical counterfactual
 #'
 #' @param object A calibrated `VerticalFit`.
-#' @param ownerPost A list containing upstream and downstream ownership, or a
-#'   `Counterfactual` object. Simultaneous same-tier consolidation and
-#'   cross-tier integration are classified and simulated as a hybrid merger.
+#' @param ownerPost A named list with `up` and/or `down` ownership vectors,
+#'   or a `Counterfactual` with that list in its `ownership` field. An unnamed
+#'   vector replaces one tier's ownership in fitted product order. A named
+#'   vector changes only the named active products. An omitted tier retains
+#'   its current ownership. Simultaneous same-tier consolidation and
+#'   cross-tier integration are classified as a hybrid merger.
 #' @param mcDelta A list of upstream and downstream cost changes with `up` and `down`
 #'   vectors.
 #' @param subset A logical vector selecting products that remain active in the
 #'   post-counterfactual state. It is intersected with the model's existing
-#'   active-product mask, while the pre-counterfactual state always keeps all
-#'   products active. Inactive post-counterfactual products have `NA` prices,
+#'   active-product mask. Exiting a linked product removes both tiers' prices.
+#'   Inactive post-counterfactual products have `NA` prices,
 #'   margins, and revenues. Standard and nested Logit report zero shares and
 #'   quantities for them; second-score reports `NA` shares and quantities.
 #' @param priceStart,solver,isMax Retained for compatibility with the antitrust
@@ -239,6 +274,7 @@ setMethod("simulate_steps", "VerticalFit",
 #' @param ... Additional arguments passed to the vertical price solver.
 #' @return A vertical equilibrium object for one step, or a
 #'   `CounterfactualPath` for multiple steps.
+#' @seealso [vertical_path_prices()] for tier-specific price trajectories.
 #' @examples
 #' shares <- c(.15, .20, .12, .18)
 #' markup <- 1 / (1 - shares)

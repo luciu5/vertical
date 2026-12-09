@@ -16,5 +16,6 @@ The validated counterfactual, invisibly.
 }
 \description{
 Ownership, cost changes and cumulative linked-product exit have defined
-vertical bargaining mechanics. Other fields fail explicitly.
+vertical bargaining mechanics. A named ownership update addresses products
+active at the start of its step. Other fields fail explicitly.
 }

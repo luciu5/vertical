@@ -72,7 +72,11 @@ infinite quotas. Policy changes use the antitrust Counterfactual API.
 Prices are gross purchaser payments; seller receipts are always
 \code{(1 - tariff) * price}, with the fitted physical cost primitives unchanged.
 Quota capacities are multiples of the originating fitted quantities and
-remain anchored there through sequences and resumes. Finite quotas require
+remain anchored there through sequences and resumes.
+Ownership updates use a list of tier vectors. A named vector changes
+only its named active products; an omitted tier keeps its owners.
+Use \code{\link[=vertical_path_prices]{vertical_path_prices()}} for gross prices by tier across the path.
+Finite quotas require
 the full-chain Bertrand model. Tariffs and finite quotas on the same tier,
 two finite quota tiers on one product, and zero quotas on positive fitted
 output are rejected. Flat second-score auctions support upstream tariffs;

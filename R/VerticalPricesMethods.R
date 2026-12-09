@@ -1,5 +1,47 @@
 # Vertical equilibrium price methods.
 
+#' Read a tier's prices along a vertical counterfactual path
+#'
+#' Reads baseline and solved prices without solving the equilibrium again.
+#' Use [result_at()] to inspect one step at both tiers.
+#' @param path A `CounterfactualPath` from a `VerticalFit` or
+#'   `VerticalTradeFit`.
+#' @param tier Select downstream purchaser prices (`"down"`, the default)
+#'   or upstream prices (`"up"`).
+#' @return A product-by-step numeric matrix. Column `"0"` holds baseline
+#'   prices. Later columns use step labels or their numeric indices. Duplicate
+#'   column names are made unique. A linked product has `NA` after exit in
+#'   both tiers.
+#' @seealso [antitrust::simulate()], [merger_type()]
+#' @export
+vertical_path_prices <- function(path, tier = c("down", "up")) {
+  tier <- match.arg(tier)
+  if (!methods::is(path, "CounterfactualPath")) {
+    stop("'path' must be a vertical CounterfactualPath")
+  }
+  models <- c(list(path@initial), path@results)
+  if (!all(vapply(models, methods::is, logical(1), "VertBargBertLogit"))) {
+    stop("'path' must be a vertical CounterfactualPath")
+  }
+  labels <- methods::slot(path@initial, tier)@labels
+  steps <- seq_along(path@steps)
+  step_names <- vapply(steps, function(i) {
+    label <- attr(path@steps[[i]], "label", exact = TRUE)
+    if (is.null(label)) as.character(i) else label
+  }, character(1))
+  prices <- matrix(NA_real_, nrow = length(labels), ncol = length(models),
+                    dimnames = list(labels, make.unique(c("0", step_names))))
+  for (i in seq_along(models)) {
+    model <- models[[i]]
+    pre <- i == 1L
+    market <- methods::slot(model, tier)
+    active <- .vertical_active_subset(model, preMerger = pre)
+    price <- if (pre) market@pricePre else market@pricePost
+    prices[match(market@labels[active], labels), i] <- price[active]
+  }
+  prices
+}
+
 .vertical_second_score_foc <- function(object, priceCand,
                                        preMerger = TRUE) {
   up <- object@up

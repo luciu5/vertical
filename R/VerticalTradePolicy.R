@@ -41,7 +41,11 @@ setClass("VerticalTradeFit", contains = "VerticalFit",
 #' @details Prices are gross purchaser payments; seller receipts are always
 #'   `(1 - tariff) * price`, with the fitted physical cost primitives unchanged.
 #'   Quota capacities are multiples of the originating fitted quantities and
-#'   remain anchored there through sequences and resumes. Finite quotas require
+#'   remain anchored there through sequences and resumes.
+#'   Ownership updates use a list of tier vectors. A named vector changes
+#'   only its named active products; an omitted tier keeps its owners.
+#'   Use [vertical_path_prices()] for gross prices by tier across the path.
+#'   Finite quotas require
 #'   the full-chain Bertrand model. Tariffs and finite quotas on the same tier,
 #'   two finite quota tiers on one product, and zero quotas on positive fitted
 #'   output are rejected. Flat second-score auctions support upstream tariffs;
@@ -105,8 +109,8 @@ setGeneric("as_vertical_trade_fit", function(object, ...)
   result
 }
 
-.vertical_policy_check <- function(model, tariff, quota, quantity) {
-  active <- model@down@subset
+.vertical_policy_check <- function(model, tariff, quota, quantity,
+                                   active = model@down@subset) {
   tariff <- lapply(tariff, function(x) x[active])
   quota <- lapply(quota, function(x) x[active])
   quantity <- quantity[active]
@@ -450,8 +454,7 @@ setMethod("as_vertical_trade_fit", "VerticalFit",
   quota <- .vertical_policy_list(changes$quota, n, "quota", "quota",
     policy$quotaPost)
   subset <- .vertical_exit_subset(state, changes$exit)
-  state@down@subset <- subset
-  .vertical_policy_check(state, tariff, quota, policy$baseline_quantity)
+  .vertical_policy_check(state, tariff, quota, policy$baseline_quantity, subset)
   policy$tariffPost <- tariff
   policy$quotaPost <- quota
   policy$capacityPost <- lapply(quota, .vertical_policy_capacity,
@@ -488,12 +491,12 @@ setMethod("validate_counterfactual", "VerticalTradeFit",
     model <- object@model
     for (step in counterfactual@steps) {
       changes <- step@changes
-      model@down@subset <- .vertical_exit_subset(model, changes$exit)
       unsupported <- setdiff(names(changes), c("ownership", "costs", "tariff", "quota", "exit"))
       if (length(unsupported)) stop("vertical policy does not support counterfactual field(s): ",
         paste(unsupported, collapse = ", "))
-      if (!is.null(changes$ownership)) .vertical_validate_owner(object@model, changes$ownership)
-      .vertical_validate_costs(object@model, changes$costs)
+      .vertical_resolve_owner(model, changes$ownership)
+      model@down@subset <- .vertical_exit_subset(model, changes$exit)
+      .vertical_validate_costs(model, changes$costs)
       policy$tariffPost <- .vertical_policy_list(changes$tariff, n, "tariff", "tariff",
         policy$tariffPost)
       policy$quotaPost <- .vertical_policy_list(changes$quota, n, "quota", "quota",

@@ -80,8 +80,24 @@ vertical::calcPrices(result, preMerger = FALSE)
 vertical::hhi(result, preMerger = FALSE)
 ```
 
-`ownerPost` always supplies the upstream and downstream ownership vectors.
-Use `counterfactual()` and `add_step()` for supported sequential scenarios;
+Use a product's label to change only its owner. A tier omitted from the
+ownership list keeps its current owners. Each step starts from the preceding
+equilibrium.
+
+```r
+supplier_merger <- vertical::counterfactual(
+  ownership = list(up = c(two = "U1")), label = "Supplier merger"
+)
+retailer_acquisition <- vertical::counterfactual(
+  ownership = list(down = c(one = "U1", two = "U1")), label = "Retailer acquisition"
+)
+path <- vertical::simulate(fit, vertical::add_step(supplier_merger, retailer_acquisition))
+vertical::vertical_path_prices(path, tier = "down")
+vertical::vertical_path_prices(path, tier = "up")
+```
+
+Rows are linked products, and column `"0"` is the fitted baseline. A product
+exit leaves an `NA` in both tiers for that step and subsequent steps.
 `update(fit, ...)` recalibrates revised observations under the same model.
 
 ## Implemented models

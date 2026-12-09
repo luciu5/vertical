@@ -245,3 +245,35 @@ test_that("A: policy auction concentration uses physical winner shares", {
     }
   }
 })
+
+test_that("A: a tariff and a resumed named ownership change retain gross prices and Nash incentives", {
+  fit <- suppressWarnings(as_vertical_trade_fit(vertical_calibrate()))
+  tariff <- list(up = c(.08, .04, .05, .02), down = .03)
+  update_up <- counterfactual(
+    tariff = tariff, ownership = list(up = c(product2 = "U1")), label = "Tariff and merger"
+  )
+  positional <- simulate(fit, counterfactual(tariff = tariff, ownership = list(
+    up = c("U1", "U1", "U1", "U2"), down = c("D1", "D1", "D2", "D2")
+  )))
+  single <- simulate(fit, update_up)
+  vertical_expect_equal(calcPrices(single, FALSE), calcPrices(positional, FALSE))
+  policy_expect_stationarity(single, tariff)
+
+  path <- simulate(fit, add_step(update_up, exit = "product3", label = "Linked exit"))
+  resumed <- simulate(path, counterfactual(
+    ownership = list(down = c(product2 = "U1")), label = "Integration"
+  ))
+  last <- result_at(resumed, "Integration")
+  expect_identical(last@up@ownerPost, c("U1", "U1", "U1", "U2"))
+  expect_identical(last@down@ownerPost, c("D1", "U1", "D2", "D2"))
+  expect_true(all(is.na(c(last@up@pricePost[3], last@down@pricePost[3]))))
+  policy_expect_stationarity(last, tariff)
+  expect_equal((1 - tariff$up[2]) * last@up@pricePost[2], last@up@mcPost[[2L]],
+               tolerance = 1e-7)
+  expect_equal(unname(vertical_path_prices(resumed, "up")[, "Integration"]),
+               unname(last@up@pricePost))
+  expect_equal(unname(vertical_path_prices(resumed, "down")[, "Integration"]),
+               unname(last@down@pricePost))
+  expect_error(simulate(resumed, counterfactual(
+    ownership = list(down = c(product3 = "D1")))), "active linked products")
+})

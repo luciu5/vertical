@@ -99,3 +99,55 @@ test_that("A: second-score linked exits preserve survivor auction equations", {
     exit = 4L)), counterfactual(exit = rep(TRUE, 4)))
   expect_identical(final_result(resumed)@down@subset, c(TRUE, TRUE, FALSE, FALSE))
 })
+
+test_that("A: named tier changes survive path promotion and align retail and wholesale exit prices", {
+  fit <- suppressWarnings(vertical_calibrate())
+  x <- vertical_inputs()
+  first <- counterfactual(ownership = list(up = c(product2 = "U1")),
+                          label = "Supplier merger")
+  second <- counterfactual(exit = "product3")
+  expected_up <- c("U1", "U1", "U1", "U2")
+  positional <- simulate(fit, ownerPost = list(up = expected_up,
+                                               down = x$owner_pre_down))
+  direct <- simulate(fit, ownerPost = list(up = c(product2 = "U1")))
+  single <- simulate(fit, first)
+  vertical_expect_equal(calcPrices(direct, FALSE), calcPrices(positional, FALSE))
+  vertical_expect_equal(calcPrices(single, FALSE), calcPrices(positional, FALSE))
+  expect_identical(single@down@ownerPost, x$owner_pre_down)
+
+  path <- simulate(fit, add_step(first, second))
+  acquisition <- counterfactual(ownership = list(down = c(product2 = "U1")),
+                                label = "Integrated link")
+  resumed <- simulate(path, acquisition)
+  last <- result_at(resumed, "Integrated link")
+  expect_identical(last@up@ownerPost, expected_up)
+  expect_identical(last@down@ownerPost, c("D1", "U1", "D2", "D2"))
+  expect_equal(last@up@pricePost[2], last@up@mcPost[[2L]], tolerance = 1e-7)
+  expect_lt(max(abs(exit_foc(last))), 1e-7)
+
+  for (tier in c("up", "down")) {
+    prices <- vertical_path_prices(resumed, tier = tier)
+    expect_identical(rownames(prices), x$labels)
+    expect_identical(colnames(prices), c("0", "Supplier merger", "2", "Integrated link"))
+    expect_equal(unname(prices[, "0"]), unname(x[[paste0("prices_", tier)]]),
+                 tolerance = 1e-7)
+    expect_equal(unname(prices[, "Supplier merger"]), unname(calcPrices(single, FALSE)[[tier]]))
+    expect_equal(unname(prices[, "Integrated link"]),
+                 unname(methods::slot(last, tier)@pricePost))
+    expect_true(all(is.na(prices["product3", c("2", "Integrated link")])))
+  }
+  expect_identical(vertical_path_prices(resumed), vertical_path_prices(resumed, "down"))
+  expect_error(simulate(resumed, counterfactual(
+    ownership = list(up = c(product3 = "U1")))), "active linked products")
+})
+
+test_that("A: tier ownership lookup rejects ambiguous and unknown linked-product changes", {
+  fit <- suppressWarnings(vertical_calibrate())
+  expect_error(simulate(fit, counterfactual(
+    ownership = list(up = c(product2 = "U1", product2 = "U2")))), "unique")
+  expect_error(simulate(fit, counterfactual(
+    ownership = list(down = c(unknown = "D1")))), "Unknown product label")
+  expect_error(simulate(fit, counterfactual(
+    ownership = list(both = c(product2 = "U1")))), "named list")
+  expect_error(simulate(fit, ownerPost = list(up = c("U1", "U2"))), "Unnamed")
+})

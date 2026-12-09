@@ -20,17 +20,20 @@
 \arguments{
 \item{object}{A calibrated \code{VerticalFit}.}
 
-\item{ownerPost}{A list containing upstream and downstream ownership, or a
-\code{Counterfactual} object. Simultaneous same-tier consolidation and
-cross-tier integration are classified and simulated as a hybrid merger.}
+\item{ownerPost}{A named list with \code{up} and/or \code{down} ownership vectors,
+or a \code{Counterfactual} with that list in its \code{ownership} field. An unnamed
+vector replaces one tier's ownership in fitted product order. A named
+vector changes only the named active products. An omitted tier retains
+its current ownership. Simultaneous same-tier consolidation and
+cross-tier integration are classified as a hybrid merger.}
 
 \item{mcDelta}{A list of upstream and downstream cost changes with \code{up} and \code{down}
 vectors.}
 
 \item{subset}{A logical vector selecting products that remain active in the
 post-counterfactual state. It is intersected with the model's existing
-active-product mask, while the pre-counterfactual state always keeps all
-products active. Inactive post-counterfactual products have \code{NA} prices,
+active-product mask. Exiting a linked product removes both tiers' prices.
+Inactive post-counterfactual products have \code{NA} prices,
 margins, and revenues. Standard and nested Logit report zero shares and
 quantities for them; second-score reports \code{NA} shares and quantities.}
 
@@ -75,4 +78,7 @@ result <- vertical::simulate(
 )
 vertical::merger_type(result)
 vertical::calcPrices(result, preMerger = FALSE)
+}
+\seealso{
+\code{\link[=vertical_path_prices]{vertical_path_prices()}} for tier-specific price trajectories.
 }
