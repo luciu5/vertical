@@ -4,6 +4,8 @@
 horizontal, vertical, and hybrid mergers. It reuses antitrust's structural
 lifecycle and demand machinery, and owns the bargaining and policy equations.
 
+[Release notes](NEWS.md) · [Report a bug](https://github.com/luciu5/vertical/issues/new?template=bug_report.yml)
+
 ## Installation
 
 Run this in a fresh R session. The shared iovrse installer installs `vertical`
