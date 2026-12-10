@@ -7,8 +7,13 @@
 supportedModels()
 }
 \value{
-A data frame describing the three registered vertical models.
+A data frame with one row per complete model. Columns identify
+demand, conduct, variant, equilibrium class, calibrator and the supported
+lifecycle operations.
 }
 \description{
 List vertical model combinations supported by this package
+}
+\examples{
+supportedModels()[c("demand", "variant", "calibrate", "simulate")]
 }

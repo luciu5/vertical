@@ -37,7 +37,19 @@
 #' @param labels Product labels.
 #' @param ... Additional solver options.
 #' @return A `VertBargBertLogit`, `VertBargBertLogitNests`, or
-#'   `VertBarg2ndLogit` object.
+#'   `VertBarg2ndLogit` object containing both tiers and their baseline and
+#'   simulated states. Use [calibrate()] to retain a fit for several scenarios.
+#' @examples
+#' shares <- c(.15, .20)
+#' markup <- 1 / (1 - shares)
+#' wholesale <- c(1, 1.2) + markup
+#' retail <- wholesale + c(.5, .6) + markup
+#' result <- vertical.barg(sharesDown = shares, pricesDown = retail,
+#'   marginsDown = markup / retail, ownerPreDown = c("D1", "D2"),
+#'   ownerPostDown = c("D1", "D1"), pricesUp = wholesale,
+#'   marginsUp = markup / wholesale, ownerPreUp = c("U1", "U2"),
+#'   ownerPostUp = c("U1", "U2"), chain_level = "retailer")
+#' calcPrices(result, preMerger = FALSE)$down
 #' @author Charles Taragin
 #' @references Sheu, G. and Taragin, C. (2021), "Simulating mergers in a
 #'   vertical supply chain with bargaining," *RAND Journal of Economics*,

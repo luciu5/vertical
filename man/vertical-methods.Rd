@@ -31,7 +31,7 @@
 \alias{calcPriceDelta,VertBargBertLogit-method}
 \alias{summary,VertBargBertLogit-method}
 \alias{show,VertBargBertLogit-method}
-\title{Vertical ownership and bargaining matrices}
+\title{Economic measures for vertical equilibrium models}
 \usage{
 \S4method{ownerToMatrix}{VertBargBertLogit}(object, preMerger = TRUE)
 
@@ -149,8 +149,20 @@ Hybrid and both-tier horizontal transactions return both tier values when
 
 \item{insideOnly}{Whether a summary should condition on inside products.}
 }
+\value{
+Prices, margins, costs, and producer surplus give tier lists with
+\code{up} and \code{down} entries. Quantities, revenues and shares describe one
+downstream market. Elasticities and diversion describe downstream demand.
+\code{hhi()} returns one concentration measure or a named vector by tier.
+\code{CV()} returns downstream consumer compensation under the model's price
+and market-size conventions. See the shared functions page for links to
+the full antitrust generic references.
+}
 \description{
 Methods for the legacy vertical equilibrium objects reuse antitrust-owned
 generics while applying vertical ownership, bargaining, pricing, output,
 and welfare economics.
+}
+\seealso{
+\link[=vertical-reexports]{Shared antitrust functions in a vertical workflow}
 }

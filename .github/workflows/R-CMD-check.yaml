@@ -93,42 +93,16 @@ jobs:
           import json
           import re
 
-          def dcf(path):
-              fields = {}
-              current = None
-              with open(path, encoding="utf-8") as source:
-                  for line in source:
-                      if line[:1].isspace() and current:
-                          fields[current] += " " + line.strip()
-                      elif ":" in line:
-                          current, value = line.split(":", 1)
-                          fields[current] = value.strip()
-              return fields
-
-          def remote_shas(path):
-              remotes = dcf(path).get("Remotes", "")
-              result = {}
-              for entry in remotes.split(","):
-                  entry = entry.strip()
-                  match = re.fullmatch(r"luciu5/([^/@]+)@([0-9a-fA-F]{40})", entry)
-                  if not match:
-                      raise SystemExit(f"Malformed or mutable DESCRIPTION Remote: {entry}")
-                  result[match.group(1)] = match.group(2)
-              return result
-
-          vertical = remote_shas("DESCRIPTION")
-          if set(vertical) != {"antitrust", "trade"}:
-              raise SystemExit("vertical DESCRIPTION must pin exactly antitrust and trade")
+          packages = ("antitrust", "coordination", "trade")
           with open("ci/release-dependencies.json", encoding="utf-8") as source:
               release = json.load(source)
-          if set(release) != {"coordination"}:
-              raise SystemExit("ci/release-dependencies.json must define exactly coordination")
-          coordination = release["coordination"]
-          if not isinstance(coordination, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", coordination):
-              raise SystemExit("The release coordination dependency must be a full 40-character SHA")
-          print(vertical["antitrust"])
-          print(coordination)
-          print(vertical["trade"])
+          if not isinstance(release, dict) or set(release) != set(packages):
+              raise SystemExit("ci/release-dependencies.json must define exactly antitrust, coordination, and trade")
+          for package in packages:
+              sha = release[package]
+              if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", sha):
+                  raise SystemExit(f"The {package} release dependency must be a full 40-character SHA")
+              print(sha.lower())
           PY
           )
             if [[ "${#selected_refs[@]}" -ne 3 ]]; then
@@ -240,7 +214,7 @@ jobs:
           }
           RSCRIPT
 
-      - name: Validate candidate refs and DESCRIPTION Remotes
+      - name: Validate candidate refs and release dependency pins
         shell: bash
         run: |
           set -euo pipefail
@@ -253,24 +227,17 @@ jobs:
             exit 1
           fi
           if [[ "$RELEASE_CERTIFICATION" == true || "$AUTOMATIC_RELEASE_PINS" == true ]]; then
-            Rscript --vanilla - "${ANTITRUST_REQUESTED_REF,,}" "${TRADE_REQUESTED_REF,,}" <<'RSCRIPT'
-          args <- commandArgs(trailingOnly = TRUE)
-          desc <- read.dcf("DESCRIPTION")[1L, ]
-          entries <- trimws(strsplit(desc[["Remotes"]], ",", fixed = TRUE)[[1L]])
-          parsed <- lapply(entries, function(entry) {
-            match <- regexec("^luciu5/([^/@]+)@([[:xdigit:]]{40})$", entry, perl = TRUE)
-            parts <- regmatches(entry, match)[[1L]]
-            if (length(parts) != 3L) stop("Malformed or mutable DESCRIPTION Remote: ", entry)
-            setNames(tolower(paste0("luciu5/", parts[2L], "@", parts[3L])), parts[2L])
-          })
-          actual <- unlist(parsed, use.names = TRUE)
-          expected <- c(antitrust = paste0("luciu5/antitrust@", tolower(args[[1L]])),
-                        trade = paste0("luciu5/trade@", tolower(args[[2L]])))
-          if (length(actual) != length(expected) || !setequal(names(actual), names(expected)) ||
-              any(actual[names(expected)] != expected)) {
-            stop("DESCRIPTION Remotes do not match the exact antitrust/trade release SHAs")
-          }
-          RSCRIPT
+            python3 - "${ANTITRUST_REQUESTED_REF,,}" "${TRADE_REQUESTED_REF,,}" <<'PY'
+          import json
+          import sys
+
+          with open("ci/release-dependencies.json", encoding="utf-8") as source:
+              release = json.load(source)
+          for package, expected in zip(("antitrust", "trade"), sys.argv[1:]):
+              pinned = release.get(package) if isinstance(release, dict) else None
+              if not isinstance(pinned, str) or pinned.lower() != expected:
+                  raise SystemExit(f"The selected {package} SHA must match ci/release-dependencies.json")
+          PY
           fi
           {
             echo "vertical_repo=${GITHUB_REPOSITORY}"

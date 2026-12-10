@@ -1,4 +1,4 @@
-#' Vertical ownership and bargaining matrices
+#' Economic measures for vertical equilibrium models
 #'
 #' Methods for the legacy vertical equilibrium objects reuse antitrust-owned
 #' generics while applying vertical ownership, bargaining, pricing, output,
@@ -27,6 +27,14 @@
 #' @param digits Number of digits to display.
 #' @param ... Additional arguments passed to the applicable antitrust generic
 #'   or equilibrium solver.
+#' @return Prices, margins, costs, and producer surplus give tier lists with
+#'   `up` and `down` entries. Quantities, revenues and shares describe one
+#'   downstream market. Elasticities and diversion describe downstream demand.
+#'   `hhi()` returns one concentration measure or a named vector by tier.
+#'   `CV()` returns downstream consumer compensation under the model's price
+#'   and market-size conventions. See the shared functions page for links to
+#'   the full antitrust generic references.
+#' @seealso \link[=vertical-reexports]{Shared antitrust functions in a vertical workflow}
 NULL
 
 #' @rdname vertical-methods

@@ -94,6 +94,9 @@ knitr::kable(data.frame(
   product = c("one", "two", "three", "four"), quantity = quantity,
   supplier_PS = ps$up, retailer_PS = ps$down, duties = duties
 ), digits = 4, caption = "Physical quantity and producer surplus/duties (currency totals).")
+```
+
+```{r tariff-accounting-check, include=FALSE}
 stopifnot(max(abs(ps$up + ps$down + duties -
                    (tariff_prices$down - costs$up - costs$down) * quantity)) < 1e-5)
 ```
@@ -125,6 +128,9 @@ knitr::kable(data.frame(
 caption = "Downstream capacities, quantities and scarcity diagnostics.")
 data.frame(status = d$solver$status, max_FOC = d$solver$max_foc_residual,
            max_complementarity = d$solver$max_complementarity_residual)
+```
+
+```{r quota-kkt-check, include=FALSE}
 finite <- is.finite(d$down$capacity)
 original_quantity <- vertical::calcQuantities(fit)
 stopifnot(

@@ -37,27 +37,24 @@ bargaining calibration is share based.}
 \code{\link[=vertical.barg]{vertical.barg()}}. \code{pricesUp}, \code{marginsUp}, and \code{ownerPreUp} are required.}
 }
 \value{
-A calibrated \code{VerticalFit}.
+A \code{VerticalFit} retaining the selected model, observed inputs,
+calibrated parameters and equilibrium model. Baseline readers such as
+\code{\link[=calcMC]{calcMC()}} return results directly from the fit. For a merger or policy
+scenario, pass the fit to \code{\link[antitrust:simulate]{antitrust::simulate()}}.
 }
 \description{
 Calibrate a vertical bargaining model
 }
 \examples{
-shares <- c(.15, .20, .12, .18)
+shares <- c(.15, .20)
 markup <- 1 / (1 - shares)
-prices_up <- c(1, 1.2, .9, 1.1) + markup
-prices_down <- prices_up + c(.5, .6, .4, .55) + markup
-owners_up <- c("U1", "U2", "U3", "U4")
-owners_down <- c("D1", "D2", "D3", "D4")
-
-fit <- vertical::calibrate(
-  "logit", conduct = "vertical_bargaining",
-  prices = prices_down, shares = shares, margins = markup / prices_down,
-  ownerPre = owners_down, pricesUp = prices_up,
-  marginsUp = markup / prices_up, ownerPreUp = owners_up,
-  insideSize = 65, labels = c("one", "two", "three", "four")
-)
-vertical::calcMC(fit)
+wholesale <- c(1, 1.2) + markup
+retail <- wholesale + c(.5, .6) + markup
+fit <- calibrate("logit", prices = retail, shares = shares,
+  margins = markup / retail, ownerPre = c("D1", "D2"),
+  pricesUp = wholesale, marginsUp = markup / wholesale,
+  ownerPreUp = c("U1", "U2"), insideSize = 35)
+calcMC(fit)
 }
 \seealso{
 The linked-market task in

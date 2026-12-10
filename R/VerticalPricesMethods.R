@@ -13,6 +13,20 @@
 #'   column names are made unique. A linked product has `NA` after exit in
 #'   both tiers.
 #' @seealso [antitrust::simulate()], [merger_type()]
+#' @examples
+#' shares <- c(.15, .20)
+#' markup <- 1 / (1 - shares)
+#' wholesale <- c(1, 1.2) + markup
+#' retail <- wholesale + c(.5, .6) + markup
+#' fit <- calibrate("logit", prices = retail, shares = shares,
+#'   margins = markup / retail, ownerPre = c("D1", "D2"),
+#'   pricesUp = wholesale, marginsUp = markup / wholesale,
+#'   ownerPreUp = c("U1", "U2"), insideSize = 35)
+#' merger <- counterfactual(ownership = list(up = c(Prod2 = "U1")),
+#'                          label = "Supplier merger")
+#' exit <- counterfactual(exit = "Prod2", label = "Product exit")
+#' path <- simulate(fit, add_step(merger, exit))
+#' vertical_path_prices(path, tier = "up")
 #' @export
 vertical_path_prices <- function(path, tier = c("down", "up")) {
   tier <- match.arg(tier)

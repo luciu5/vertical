@@ -25,8 +25,8 @@ Suggests:
     trade (>= 0.9.0),
     knitr,
     rmarkdown
-Remotes: luciu5/antitrust@a941cf145353c1941e906e173d82b05bc199a6bb,
-    luciu5/trade@e39914a59b9b2abbf4100558d89117a9909b7dc6
+URL: https://github.com/luciu5/vertical
+BugReports: https://github.com/luciu5/vertical/issues
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
 Collate:

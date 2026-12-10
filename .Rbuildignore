@@ -3,3 +3,5 @@
 ^ci$
 ^\.scratch$
 ^_pkgdown\.yml$
+^AGENTS[.]md$
+^docs$

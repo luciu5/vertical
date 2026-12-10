@@ -56,10 +56,12 @@ is rejected. Linked-product exit removes both tiers through the antitrust Counte
 direct resume retains the shocks stored on \code{last_result}.}
 }
 \value{
-Promotion returns a \code{VerticalTradeFit} retaining the complete
-vertical model. Simulation returns a vertical equilibrium, or an antitrust
-\code{CounterfactualPath} for multiple steps. \code{simulate_steps()} returns results
-and cumulative costs; validation returns the counterfactual invisibly.
+\code{as_vertical_trade_fit()} returns a \code{VerticalTradeFit} with the
+fitted model, policy state and original quantity anchors. Simulation
+returns the solved vertical equilibrium for one step or a
+\code{CounterfactualPath} for several steps. \code{simulate_steps()} returns a list
+with \code{results} and \code{cumulative_costs}. Validation returns the supplied
+counterfactual invisibly.
 }
 \description{
 Promotion copies the fitted model without calibration or an equilibrium
@@ -84,9 +86,17 @@ downstream tariffs and finite quotas require an unimplemented allocation
 derivation and fail explicitly.
 }
 \examples{
-# For an existing VerticalFit named fit:
-# policy_fit <- as_vertical_trade_fit(fit)
-# simulate(policy_fit, counterfactual(tariff = list(up = .1, down = .05)))
+shares <- c(.15, .20)
+markup <- 1 / (1 - shares)
+wholesale <- c(1, 1.2) + markup
+retail <- wholesale + c(.5, .6) + markup
+fit <- calibrate("logit", prices = retail, shares = shares,
+  margins = markup / retail, ownerPre = c("D1", "D2"),
+  pricesUp = wholesale, marginsUp = markup / wholesale,
+  ownerPreUp = c("U1", "U2"), insideSize = 35)
+policy_fit <- as_vertical_trade_fit(fit)
+result <- simulate(policy_fit, counterfactual(tariff = list(up = .02)))
+calcPrices(result, preMerger = FALSE)
 }
 \seealso{
 The runnable policy task in

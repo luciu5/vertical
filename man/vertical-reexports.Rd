@@ -2,11 +2,85 @@
 % Please edit documentation in R/reexports.R
 \name{vertical-reexports}
 \alias{vertical-reexports}
-\alias{counterfactual}
+\alias{CV}
 \alias{HHI}
-\title{Re-exported structural helpers}
+\alias{HypoMonTest}
+\alias{add_step}
+\alias{calcDiagnostics}
+\alias{calcMC}
+\alias{calcMargins}
+\alias{calcPriceDelta}
+\alias{calcPrices}
+\alias{calcProducerSurplus}
+\alias{calcQuantities}
+\alias{calcRevenues}
+\alias{calcShares}
+\alias{calcSlopes}
+\alias{counterfactual}
+\alias{diversion}
+\alias{elast}
+\alias{final_result}
+\alias{getNestsParms}
+\alias{getParms}
+\alias{hhi}
+\alias{ownerToMatrix}
+\alias{ownerToVec}
+\alias{respecify}
+\alias{result_at}
+\alias{simulate}
+\alias{simulate_steps}
+\alias{summary}
+\alias{validate_counterfactual}
+\title{Shared antitrust functions in a vertical workflow}
 \description{
-\code{counterfactual()} constructs antitrust's common structural counterfactual
-object. \code{HHI()} computes the common concentration statistic. They are
-re-exported so a vertical workflow does not require attaching antitrust.
+These functions use the antitrust generics and data structures. Vertical
+supplies methods for its fitted markets and solved supply-chain models.
+}
+\section{Build and inspect scenarios}{
+
+\code{\link[antitrust:counterfactual]{antitrust::counterfactual()}} describes changes and \code{\link[antitrust:add_step]{antitrust::add_step()}}
+sequences them. On a vertical fit, \code{validate_counterfactual()} checks the
+supported changes. \code{simulate()} solves an equilibrium for one step or makes a
+\code{CounterfactualPath} for several. \code{\link[antitrust:result_at]{antitrust::result_at()}} and
+\code{\link[antitrust:final_result]{antitrust::final_result()}} retrieve the solved models. \code{simulate_steps()}
+continues from a solved result. See \code{\link[=vertical_path_prices]{vertical_path_prices()}} to read either
+tier along a path. The registered vertical models have no
+\code{\link[antitrust:respecify]{antitrust::respecify()}} method.
+}
+
+\section{Read prices, quantities and welfare}{
+
+\code{calcPrices()}, \code{calcMC()}, \code{calcMargins()}, and
+\code{calcProducerSurplus()} return lists with \code{up} and \code{down} entries.
+\code{calcShares()}, \code{calcQuantities()}, \code{calcRevenues()}, \code{elast()} and
+\code{diversion()} describe the downstream market. These readers accept
+\code{VerticalFit} and \code{VerticalTradeFit} for baseline results. On a solved
+vertical model, use \code{preMerger} to select the state. \code{calcPriceDelta()}
+compares prices by tier, and \code{CV()} measures the change in downstream
+consumer welfare. Both require a solved scenario.
+}
+
+\section{Screen ownership and inspect calibration}{
+
+\code{hhi()} supports upstream and downstream concentration. Use
+\code{\link[antitrust:HHI]{antitrust::HHI()}} directly with supplied shares and ownership.
+\code{HypoMonTest()} delegates to the downstream demand model.
+\code{summary()} gives fit metadata or a solved-equilibrium report.
+\code{calcDiagnostics()} compares fitted and observed inputs for an ordinary
+model; policy models use \code{\link[=vertical_policy_diagnostics]{vertical_policy_diagnostics()}}.
+}
+
+\section{Work with model internals}{
+
+\code{getParms()} and \code{getNestsParms()} read parameters from solved models,
+with the latter available on nested classes. \code{calcSlopes()} estimates demand
+and bargaining parameters on the underlying vertical model.
+\code{ownerToMatrix()} builds bargaining ownership matrices for that model.
+\code{\link[antitrust:ownerToVec]{antitrust::ownerToVec()}} is re-exported for antitrust model objects.
+}
+
+\seealso{
+\link[=simulate,VerticalFit-method]{Simulate a vertical counterfactual},
+\link[=vertical-methods]{Economic measures for vertical equilibrium models},
+\code{\link[antitrust:CV]{antitrust::CV()}}, \code{\link[antitrust:hhi]{antitrust::hhi()}}
 }

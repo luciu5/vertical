@@ -57,7 +57,7 @@ The recovered costs should match the positive supplied construction costs.
 The price scale, marginal costs and dollar markups use the same currency per
 physical unit. Margins such as .25 mean 25%, not .25 currency units.
 
-```{r calibration-accounting}
+```{r calibration-accounting, include=FALSE}
 stopifnot(
   max(abs(costs$up - cost_up)) < 1e-5,
   max(abs(costs$down - cost_down)) < 1e-5,
@@ -65,10 +65,7 @@ stopifnot(
 )
 ```
 
-The wrapper `fit` retains the observations and calibrated primitives;
-These checks validate this example's
-input/cost accounting; the package's independent bargaining/FOC tests supply
-additional economic verification.
+The fitted object retains the observations and calibrated primitives.
 
 ## Change both tiers' ownership
 
@@ -115,15 +112,16 @@ knitr::kable(data.frame(
   quantity_pre = vertical::calcQuantities(fit),
   quantity_post = vertical::calcQuantities(result, preMerger = FALSE)
 ), digits = 4, caption = "Physical quantities: one flow through both tiers.")
-hhi_pre <- vapply(c("upstream", "downstream"), function(tier)
-  vertical::hhi(result, preMerger = TRUE, revenue = FALSE,
-                insideonly = TRUE, tier = tier), numeric(1))
-hhi_post <- vapply(c("upstream", "downstream"), function(tier)
-  vertical::hhi(result, preMerger = FALSE, revenue = FALSE,
-                insideonly = TRUE, tier = tier), numeric(1))
-knitr::kable(data.frame(tier = names(hhi_pre), pre = hhi_pre, post = hhi_post,
-                        change = hhi_post - hhi_pre), digits = 2, row.names = FALSE,
-             caption = "HHI: inside-only physical-quantity shares, 0–10000 scale.")
+hhi_pre <- c(
+  Upstream = vertical::hhi(result, preMerger = TRUE, tier = "upstream"),
+  Downstream = vertical::hhi(result, preMerger = TRUE, tier = "downstream")
+)
+hhi_post <- c(
+  Upstream = vertical::hhi(result, preMerger = FALSE, tier = "upstream"),
+  Downstream = vertical::hhi(result, preMerger = FALSE, tier = "downstream")
+)
+knitr::kable(cbind(before = hhi_pre, after = hhi_post, change = hhi_post - hhi_pre),
+             digits = 2, caption = "HHI from inside physical quantities (0–10,000).")
 ```
 
 Read HHI by tier: the merger changes the supplier and retailer control
@@ -173,11 +171,12 @@ interpretations; consult their help before replacing this specification.
 | `counterfactual()` / `add_step()` | Describe supported scenario/path changes |
 | `specify()` / `respecify()` | Unsupported for these vertical registry models |
 
-For this fitted-state route, `ownerPost` must provide both `up` and `down`
-ownership vectors of the fitted product lengths. Ownership matrices/partial
-ownership are not accepted by this simulation interface; do not replace a
-partial-control model with labels as an undocumented approximation. A positive
-`mcDelta` is a proportional cost increase; a negative value is a reduction.
+Supply `ownerPost` as a list with `up`, `down`, or both. For a complete
+tier use a vector in fitted product order. To change only selected owners,
+name the active products, for example `list(up = c(two = "U1"))`.
+An omitted tier retains its current owners. The vectors encode full control
+of each product. A positive `mcDelta` raises costs proportionally, and a negative
+value reduces them.
 
 Known reporting caveat: nested Logit's market-elasticity report inherits an
 inside-share normalization discrepancy from the inner model; its demand

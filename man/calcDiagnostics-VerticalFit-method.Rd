@@ -12,7 +12,11 @@
 \item{...}{Arguments passed to the vertical model's diagnostics method.}
 }
 \value{
-The diagnostics returned by the fitted vertical model.
+For an ordinary fit, a data frame with one row per product and
+percentage discrepancies for tier prices, tier margins, downstream
+shares and market elasticity. An unavailable observed target gives
+a missing discrepancy. For a policy fit, returns the tier and solver
+lists documented by \code{\link[=vertical_policy_diagnostics]{vertical_policy_diagnostics()}}.
 }
 \description{
 Calculate diagnostics for a vertical fit

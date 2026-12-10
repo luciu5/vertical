@@ -13,3 +13,34 @@ articles:
   contents:
   - linked-supply-chain-merger
   - vertical-tariffs-quotas
+reference:
+- title: Fit and inspect a supply chain
+  contents:
+  - vertical-package
+  - supportedModels
+  - model_spec
+  - calibrate
+  - update.VerticalFit
+  - "summary,VerticalFit-method"
+  - "show,VerticalFit-method"
+  - "calcDiagnostics,VerticalFit-method"
+- title: Simulate and compare counterfactuals
+  contents:
+  - "simulate,VerticalFit-method"
+  - "validate_counterfactual,VerticalFit-method"
+  - "simulate_steps,VerticalFit-method"
+  - merger_type
+  - vertical_path_prices
+  - vertical-methods
+  - vertical-reexports
+- title: Apply tariffs and quotas
+  contents:
+  - as_vertical_trade_fit
+  - vertical_policy_diagnostics
+  - VerticalTradeFit-class
+- title: Model classes and compatibility
+  contents:
+  - VerticalFit-class
+  - Vertical-Classes
+  - vertical.barg
+  - specify

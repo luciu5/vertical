@@ -34,10 +34,12 @@ setClass("VerticalTradeFit", contains = "VerticalFit",
 #' @param ... Simulation accepts `policy_control`, a list with positive `tol`
 #'   (default `1e-8`), `maxit` (`500`) and `max_active_sets` (`100`). Other
 #'   converter or solver arguments are rejected.
-#' @return Promotion returns a `VerticalTradeFit` retaining the complete
-#'   vertical model. Simulation returns a vertical equilibrium, or an antitrust
-#'   `CounterfactualPath` for multiple steps. `simulate_steps()` returns results
-#'   and cumulative costs; validation returns the counterfactual invisibly.
+#' @return `as_vertical_trade_fit()` returns a `VerticalTradeFit` with the
+#'   fitted model, policy state and original quantity anchors. Simulation
+#'   returns the solved vertical equilibrium for one step or a
+#'   `CounterfactualPath` for several steps. `simulate_steps()` returns a list
+#'   with `results` and `cumulative_costs`. Validation returns the supplied
+#'   counterfactual invisibly.
 #' @details Prices are gross purchaser payments; seller receipts are always
 #'   `(1 - tariff) * price`, with the fitted physical cost primitives unchanged.
 #'   Quota capacities are multiples of the originating fitted quantities and
@@ -55,9 +57,17 @@ setClass("VerticalTradeFit", contains = "VerticalFit",
 #'   `vignette("vertical-tariffs-quotas", package = "vertical")`; the repository
 #'   README links its source when rendered guides are not installed.
 #' @examples
-#' # For an existing VerticalFit named fit:
-#' # policy_fit <- as_vertical_trade_fit(fit)
-#' # simulate(policy_fit, counterfactual(tariff = list(up = .1, down = .05)))
+#' shares <- c(.15, .20)
+#' markup <- 1 / (1 - shares)
+#' wholesale <- c(1, 1.2) + markup
+#' retail <- wholesale + c(.5, .6) + markup
+#' fit <- calibrate("logit", prices = retail, shares = shares,
+#'   margins = markup / retail, ownerPre = c("D1", "D2"),
+#'   pricesUp = wholesale, marginsUp = markup / wholesale,
+#'   ownerPreUp = c("U1", "U2"), insideSize = 35)
+#' policy_fit <- as_vertical_trade_fit(fit)
+#' result <- simulate(policy_fit, counterfactual(tariff = list(up = .02)))
+#' calcPrices(result, preMerger = FALSE)
 #' @export
 setGeneric("as_vertical_trade_fit", function(object, ...)
   standardGeneric("as_vertical_trade_fit"))
@@ -559,8 +569,25 @@ setMethod("simulate_steps", "VerticalTradeFit",
 #' Inspect vertical policy equilibrium diagnostics
 #' @param object A `VerticalTradeFit` or a simulated vertical policy model.
 #' @param preMerger Whether to inspect the pre-counterfactual state.
-#' @return Tier lists with capacity, physical quantity, shadow value, quota
-#'   slack, complementarity and FOC residuals, tariffs, and solver status.
+#' @return A list with `up` and `down` entries indexed by product and a
+#'   `solver` summary. The tier entries contain tariff and seller retention,
+#'   quota multiplier, capacity and physical quantity, slack, scarcity value
+#'   per unit, complementarity and first-order residuals, and solver status.
+#'   The solver summary reports convergence and, for a solved policy, maximum
+#'   residuals under its numerical scaling.
+#' @examples
+#' shares <- c(.15, .20)
+#' markup <- 1 / (1 - shares)
+#' wholesale <- c(1, 1.2) + markup
+#' retail <- wholesale + c(.5, .6) + markup
+#' fit <- calibrate("logit", prices = retail, shares = shares,
+#'   margins = markup / retail, ownerPre = c("D1", "D2"),
+#'   pricesUp = wholesale, marginsUp = markup / wholesale,
+#'   ownerPreUp = c("U1", "U2"), insideSize = 35)
+#' result <- simulate(as_vertical_trade_fit(fit),
+#'   counterfactual(quota = list(down = c(.8, Inf))))
+#' diagnostics <- vertical_policy_diagnostics(result)
+#' diagnostics$down[c("capacity", "quantity", "shadow_value")]
 #' @export
 vertical_policy_diagnostics <- function(object, preMerger = FALSE) {
   if (methods::is(object, "VerticalFit")) object <- object@model

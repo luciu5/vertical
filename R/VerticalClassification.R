@@ -159,8 +159,23 @@
 #'
 #' @param object A `VerticalFit`, a `VertBargBertLogit` subclass, or a
 #'   `CounterfactualPath`.
-#' @return A scalar merger-type string for a fit/model, or a named character
-#'   vector with one type for each result in a path.
+#' @return One of `"none"`, `"horizontal"`, `"vertical"`, `"hybrid"`, or
+#'   `"restructuring"`. The type follows changes in common control within or
+#'   across tiers. A path returns a named character vector with one
+#'   classification per step, each relative to its starting ownership.
+#' @examples
+#' shares <- c(.15, .20)
+#' markup <- 1 / (1 - shares)
+#' wholesale <- c(1, 1.2) + markup
+#' retail <- wholesale + c(.5, .6) + markup
+#' fit <- calibrate("logit", prices = retail, shares = shares,
+#'   margins = markup / retail, ownerPre = c("D1", "D2"),
+#'   pricesUp = wholesale, marginsUp = markup / wholesale,
+#'   ownerPreUp = c("U1", "U2"), insideSize = 35)
+#' result <- simulate(fit, counterfactual(
+#'   ownership = list(up = c(Prod2 = "U1"), down = c(Prod2 = "U1"))
+#' ))
+#' merger_type(result)
 #' @export
 merger_type <- function(object) {
   if (methods::is(object, "CounterfactualPath")) {

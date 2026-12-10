@@ -90,7 +90,8 @@ quantities for them; second-score reports \code{NA} shares and quantities.}
 }
 \value{
 A \code{VertBargBertLogit}, \code{VertBargBertLogitNests}, or
-\code{VertBarg2ndLogit} object.
+\code{VertBarg2ndLogit} object containing both tiers and their baseline and
+simulated states. Use \code{\link[=calibrate]{calibrate()}} to retain a fit for several scenarios.
 }
 \description{
 Calibrates downstream Logit or Nested Logit demand and upstream bargaining
@@ -98,6 +99,18 @@ power from observed prices, shares, and margins. It then solves the
 post-counterfactual Nash-in-Nash supply-chain equilibrium with downstream
 Bertrand pricing or a second-score auction. The \code{chain_level} option can
 hold one tier's observed prices fixed while solving the other tier.
+}
+\examples{
+shares <- c(.15, .20)
+markup <- 1 / (1 - shares)
+wholesale <- c(1, 1.2) + markup
+retail <- wholesale + c(.5, .6) + markup
+result <- vertical.barg(sharesDown = shares, pricesDown = retail,
+  marginsDown = markup / retail, ownerPreDown = c("D1", "D2"),
+  ownerPostDown = c("D1", "D1"), pricesUp = wholesale,
+  marginsUp = markup / wholesale, ownerPreUp = c("U1", "U2"),
+  ownerPostUp = c("U1", "U2"), chain_level = "retailer")
+calcPrices(result, preMerger = FALSE)$down
 }
 \references{
 Sheu, G. and Taragin, C. (2021), "Simulating mergers in a

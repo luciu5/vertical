@@ -9,6 +9,9 @@
 \arguments{
 \item{object}{A \code{VerticalFit}.}
 }
+\value{
+The fit, invisibly. Displays its underlying model's market summary.
+}
 \description{
 Display a vertical fit through its legacy economic model
 }

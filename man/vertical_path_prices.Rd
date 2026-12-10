@@ -21,7 +21,22 @@ both tiers.
 }
 \description{
 Reads baseline and solved prices without solving the equilibrium again.
-Use \code{\link[antitrust:result_at]{result_at()}} to inspect one step at both tiers.
+Use \code{\link[=result_at]{result_at()}} to inspect one step at both tiers.
+}
+\examples{
+shares <- c(.15, .20)
+markup <- 1 / (1 - shares)
+wholesale <- c(1, 1.2) + markup
+retail <- wholesale + c(.5, .6) + markup
+fit <- calibrate("logit", prices = retail, shares = shares,
+  margins = markup / retail, ownerPre = c("D1", "D2"),
+  pricesUp = wholesale, marginsUp = markup / wholesale,
+  ownerPreUp = c("U1", "U2"), insideSize = 35)
+merger <- counterfactual(ownership = list(up = c(Prod2 = "U1")),
+                         label = "Supplier merger")
+exit <- counterfactual(exit = "Prod2", label = "Product exit")
+path <- simulate(fit, add_step(merger, exit))
+vertical_path_prices(path, tier = "up")
 }
 \seealso{
 \code{\link[antitrust:simulate]{antitrust::simulate()}}, \code{\link[=merger_type]{merger_type()}}

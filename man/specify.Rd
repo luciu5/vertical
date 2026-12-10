@@ -7,9 +7,15 @@
 specify(...)
 }
 \arguments{
-\item{...}{Arguments are rejected because no vertical specification route
-is defined.}
+\item{...}{Arguments for a supplied-parameter specification.}
+}
+\value{
+Signals an error because supplied-parameter specification is
+unavailable. Use \code{\link[=calibrate]{calibrate()}} with observed prices, shares and margins.
 }
 \description{
 The registered vertical entries intentionally have \code{specify = FALSE}.
+}
+\seealso{
+\code{\link[=supportedModels]{supportedModels()}}
 }

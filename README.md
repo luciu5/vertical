@@ -77,7 +77,10 @@ result <- vertical::simulate(
 vertical::merger_type(result)
 vertical::calcPrices(result, preMerger = FALSE)
 # merger_type(result) is "hybrid".
-vertical::hhi(result, preMerger = FALSE)
+rbind(
+  before = vertical::hhi(result, preMerger = TRUE),
+  after = vertical::hhi(result, preMerger = FALSE)
+)
 ```
 
 Use a product's label to change only its owner. A tier omitted from the
@@ -135,14 +138,3 @@ an allocation model that is not implemented. See `?as_vertical_trade_fit` for
 the policy units, supported combinations, and equilibrium diagnostics. Optional
 workflows that also call `trade` can install it with
 `install_iovrse(packages = c("vertical", "trade"))`.
-
-## Contributor and release checks
-
-The runtime minimum is `antitrust >= 0.99.43`; optional trade interoperability
-uses `trade >= 0.9.0`. Release certification verifies exact antitrust/trade
-revisions and the coordination test candidate in CI. Ordinary users use the
-shared bootstrap above and do not supply release SHAs.
-
-The pre-extraction files under `baseline/` and `tests/testthat/fixtures/` are
-historical parity evidence. They are maintained separately from the self-contained
-example above.

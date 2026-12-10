@@ -12,9 +12,27 @@ vertical_policy_diagnostics(object, preMerger = FALSE)
 \item{preMerger}{Whether to inspect the pre-counterfactual state.}
 }
 \value{
-Tier lists with capacity, physical quantity, shadow value, quota
-slack, complementarity and FOC residuals, tariffs, and solver status.
+A list with \code{up} and \code{down} entries indexed by product and a
+\code{solver} summary. The tier entries contain tariff and seller retention,
+quota multiplier, capacity and physical quantity, slack, scarcity value
+per unit, complementarity and first-order residuals, and solver status.
+The solver summary reports convergence and, for a solved policy, maximum
+residuals under its numerical scaling.
 }
 \description{
 Inspect vertical policy equilibrium diagnostics
+}
+\examples{
+shares <- c(.15, .20)
+markup <- 1 / (1 - shares)
+wholesale <- c(1, 1.2) + markup
+retail <- wholesale + c(.5, .6) + markup
+fit <- calibrate("logit", prices = retail, shares = shares,
+  margins = markup / retail, ownerPre = c("D1", "D2"),
+  pricesUp = wholesale, marginsUp = markup / wholesale,
+  ownerPreUp = c("U1", "U2"), insideSize = 35)
+result <- simulate(as_vertical_trade_fit(fit),
+  counterfactual(quota = list(down = c(.8, Inf))))
+diagnostics <- vertical_policy_diagnostics(result)
+diagnostics$down[c("capacity", "quantity", "shadow_value")]
 }

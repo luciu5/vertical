@@ -15,8 +15,12 @@ and \code{"vertical_barg"} are accepted).}
 \item{variant}{\code{"standard"} or \code{"auction2nd"}.}
 }
 \value{
-An object of class \code{vertical_model_spec}.
+A \code{vertical_model_spec} list with normalized \code{demand}, \code{conduct},
+\code{variant}, and registry \code{id}. Pass it as the first argument to \code{\link[=calibrate]{calibrate()}}.
 }
 \description{
 Describe a vertical model combination
+}
+\examples{
+model_spec("logit", variant = "auction2nd")
 }

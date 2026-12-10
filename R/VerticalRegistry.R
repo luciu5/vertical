@@ -36,7 +36,10 @@
 #' @param conduct Must be `"vertical_bargaining"` (aliases `"vertical"`
 #'   and `"vertical_barg"` are accepted).
 #' @param variant `"standard"` or `"auction2nd"`.
-#' @return An object of class `vertical_model_spec`.
+#' @return A `vertical_model_spec` list with normalized `demand`, `conduct`,
+#'   `variant`, and registry `id`. Pass it as the first argument to [calibrate()].
+#' @examples
+#' model_spec("logit", variant = "auction2nd")
 #' @export
 model_spec <- function(demand, conduct = "vertical_bargaining",
                        variant = "standard") {
@@ -80,7 +83,11 @@ model_spec <- function(demand, conduct = "vertical_bargaining",
 
 #' List vertical model combinations supported by this package
 #'
-#' @return A data frame describing the three registered vertical models.
+#' @return A data frame with one row per complete model. Columns identify
+#'   demand, conduct, variant, equilibrium class, calibrator and the supported
+#'   lifecycle operations.
+#' @examples
+#' supportedModels()[c("demand", "variant", "calibrate", "simulate")]
 #' @export
 supportedModels <- function() {
   do.call(rbind, lapply(.vertical_registry, function(entry) {

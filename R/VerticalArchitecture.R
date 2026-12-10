@@ -142,26 +142,23 @@ setClass(
 #'   `"auction2nd"`.
 #' @param ... Upstream observations and model options passed to
 #'   [vertical.barg()]. `pricesUp`, `marginsUp`, and `ownerPreUp` are required.
-#' @return A calibrated `VerticalFit`.
+#' @return A `VerticalFit` retaining the selected model, observed inputs,
+#'   calibrated parameters and equilibrium model. Baseline readers such as
+#'   [calcMC()] return results directly from the fit. For a merger or policy
+#'   scenario, pass the fit to [antitrust::simulate()].
 #' @seealso The linked-market task in
 #'   `vignette("linked-supply-chain-merger", package = "vertical")`; the
 #'   repository README links its source when rendered guides are not installed.
 #' @examples
-#' shares <- c(.15, .20, .12, .18)
+#' shares <- c(.15, .20)
 #' markup <- 1 / (1 - shares)
-#' prices_up <- c(1, 1.2, .9, 1.1) + markup
-#' prices_down <- prices_up + c(.5, .6, .4, .55) + markup
-#' owners_up <- c("U1", "U2", "U3", "U4")
-#' owners_down <- c("D1", "D2", "D3", "D4")
-#'
-#' fit <- vertical::calibrate(
-#'   "logit", conduct = "vertical_bargaining",
-#'   prices = prices_down, shares = shares, margins = markup / prices_down,
-#'   ownerPre = owners_down, pricesUp = prices_up,
-#'   marginsUp = markup / prices_up, ownerPreUp = owners_up,
-#'   insideSize = 65, labels = c("one", "two", "three", "four")
-#' )
-#' vertical::calcMC(fit)
+#' wholesale <- c(1, 1.2) + markup
+#' retail <- wholesale + c(.5, .6) + markup
+#' fit <- calibrate("logit", prices = retail, shares = shares,
+#'   margins = markup / retail, ownerPre = c("D1", "D2"),
+#'   pricesUp = wholesale, marginsUp = markup / wholesale,
+#'   ownerPreUp = c("U1", "U2"), insideSize = 35)
+#' calcMC(fit)
 #' @export
 calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
                       margins = NULL, ownerPre, quantities = NULL,
@@ -233,8 +230,10 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
 #' Specify a vertical model from supplied structural parameters
 #'
 #' The registered vertical entries intentionally have `specify = FALSE`.
-#' @param ... Arguments are rejected because no vertical specification route
-#'   is defined.
+#' @param ... Arguments for a supplied-parameter specification.
+#' @return Signals an error because supplied-parameter specification is
+#'   unavailable. Use [calibrate()] with observed prices, shares and margins.
+#' @seealso [supportedModels()]
 #' @export
 specify <- function(...) {
   stop("specify() is not supported for registered vertical bargaining models.")
@@ -276,6 +275,7 @@ update.VerticalFit <- function(object, ..., evaluate = TRUE) {
 
 #' Display a vertical fit through its legacy economic model
 #' @param object A `VerticalFit`.
+#' @return The fit, invisibly. Displays its underlying model's market summary.
 #' @export
 setMethod("show", "VerticalFit", function(object) {
   show(object@model)
@@ -299,7 +299,11 @@ setMethod("summary", "VerticalFit", function(object, ...) {
 #' Calculate diagnostics for a vertical fit
 #' @param object A `VerticalFit`.
 #' @param ... Arguments passed to the vertical model's diagnostics method.
-#' @return The diagnostics returned by the fitted vertical model.
+#' @return For an ordinary fit, a data frame with one row per product and
+#'   percentage discrepancies for tier prices, tier margins, downstream
+#'   shares and market elasticity. An unavailable observed target gives
+#'   a missing discrepancy. For a policy fit, returns the tier and solver
+#'   lists documented by [vertical_policy_diagnostics()].
 #' @export
 setMethod("calcDiagnostics", "VerticalFit", function(object, ...) {
   calcDiagnostics(object@model, ...)
