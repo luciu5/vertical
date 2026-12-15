@@ -1,10 +1,23 @@
+url: https://luciu5.github.io/vertical/
 destination: .scratch/pkgdown
 template:
   bootstrap: 5
 navbar:
   structure:
-    left: [intro, reference, articles]
+    left: [intro, reference, articles, ioverse]
+    right: [search, github]
   components:
+    ioverse:
+      text: ioverse
+      menu:
+      - text: antitrust
+        href: https://luciu5.github.io/antitrust/
+      - text: coordination
+        href: https://luciu5.github.io/coordination/
+      - text: trade
+        href: https://luciu5.github.io/trade/
+      - text: vertical
+        href: https://luciu5.github.io/vertical/
     intro:
       text: Get started
       href: articles/linked-supply-chain-merger.html

@@ -1,0 +1,60 @@
+name: Package documentation
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pkgdown
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      publish: ${{ steps.pages.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: any::pkgdown, any::knitr, any::rmarkdown, any::bookdown, any::ggplot2, any::BB, any::numDeriv, any::nleqslv, any::SQUAREM, any::MASS, github::luciu5/antitrust@master
+          dependencies: '"hard"'
+      - run: R CMD INSTALL .
+      - run: Rscript -e 'pkgdown::build_site_github_pages(dest_dir = ".scratch/pkgdown")'
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .scratch/pkgdown
+          retention-days: 7
+      - id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" == workflow ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Select GitHub Actions under Settings > Pages and rerun this workflow."
+          fi
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -163,6 +163,17 @@ knitr::kable(sensitivity, digits = 2,
              caption = "Hybrid merger with alternative supplier margins")
 ```
 
+```{r bargaining-curve, fig.width=7, fig.height=3.7, fig.alt="The retail price effect changes from negative to positive near a retailer weight of 0.8."}
+weights <- seq(.50, .90, .025)
+curve_data <- t(vapply(weights, compare, numeric(3)))
+plot(weights, curve_data[, "price_pct"], type = "l", lwd = 2,
+     col = "#008575", xlab = "Retailer bargaining weight",
+     ylab = "Retail price index change (%)", las = 1, bty = "l")
+abline(h = 0, lty = 2, col = "#243B53")
+points(sensitivity[, "retailer_weight"], sensitivity[, "price_pct"],
+       pch = 19, col = "#CB612A")
+```
+
 The Paasche index prices the post-merger basket at both sets of prices.
 With the equal split, the index falls 9.38% and consumers gain about 24
 currency units (negative compensating variation). Inside sales rise from
