@@ -122,6 +122,15 @@ vertical_expect_fixture <- function(case, compare_flags = TRUE,
                           info = paste(case, suffix, "margins"))
     vertical_expect_equal(calcShares(fit, pre), expected$shares[[suffix]],
                           info = paste(case, suffix, "shares"))
+    # Historical auction output omitted wholesale transfers in win probabilities.
+    if (case == "second_score") {
+      units <- expected$shares[[suffix]] * fit@down@mktSize
+      vertical_expect_equal(calcQuantities(fit, pre), units)
+      vertical_expect_equal(calcRevenues(fit, pre), units * expected$prices[[suffix]]$down)
+      vertical_expect_equal(hhi(fit, pre, tier = "downstream"),
+        HHI(units / sum(units), owner = fit@down@ownerPre))
+      next
+    }
     vertical_expect_equal(calcQuantities(fit, pre),
                           expected$quantities[[suffix]],
                           info = paste(case, suffix, "quantities"))
@@ -129,7 +138,7 @@ vertical_expect_fixture <- function(case, compare_flags = TRUE,
                           expected$revenues[[suffix]],
                           info = paste(case, suffix, "revenues"))
   }
-  if (compare_hhi) {
+  if (compare_hhi && case != "second_score") {
     vertical_expect_equal(hhi(fit, TRUE), expected$hhi$pre,
                           info = paste(case, "pre HHI"))
     vertical_expect_equal(hhi(fit, FALSE), expected$hhi$post,
@@ -141,7 +150,10 @@ vertical_expect_fixture <- function(case, compare_flags = TRUE,
                         info = paste(case, "price delta"))
   if (compare_summary) {
     invisible(capture.output(actual_summary <- summary(fit, market = TRUE)))
-    vertical_expect_equal(actual_summary, expected$market_summary,
+    # Compare unaffected fields. Independent basket tests cover the new indices.
+    legacy <- expected$market_summary
+    keep <- !grepl("Price Change", names(legacy))
+    vertical_expect_equal(actual_summary[keep], legacy[keep],
                           tolerance = summary_tolerance,
                           info = paste(case, "market summary"))
   }

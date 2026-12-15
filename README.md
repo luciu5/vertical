@@ -1,8 +1,13 @@
 # vertical
 
-`vertical` calibrates linked upstream/downstream bargaining markets and simulates
-horizontal, vertical, and hybrid mergers. It reuses antitrust's structural
-lifecycle and demand machinery, and owns the bargaining and policy equations.
+A retailer buys a rival and the suppliers of both products. Common control
+of competing products can raise retail prices. Integrating suppliers can lower
+them by eliminating double marginalization. Which force dominates?
+
+**vertical** extends [antitrust](https://github.com/luciu5/antitrust) with
+negotiated wholesale prices. Keep the familiar retail prices, shares, margins
+and owners. For each product add its wholesale price, supplier margin and
+supplier owner. A common owner ID across tiers means integration.
 
 [Release notes](NEWS.md) · [Report a bug](https://github.com/luciu5/vertical/issues/new?template=bug_report.yml)
 
@@ -16,8 +21,8 @@ source(url("https://raw.githubusercontent.com/luciu5/competitiontoolbox/master/t
 install_iovrse(packages = "vertical")
 ```
 
-Use `install_iovrse()` for the complete cohort. The examples below use vertical's
-own model and policy APIs.
+Use `antitrust` 1.0.1 or later. The tariff and quota examples run without
+`trade` or `coordination`.
 
 ## Task guides
 
@@ -62,28 +67,27 @@ vertical::calcMC(fit)
 `calcMC(fit)` reports the recovered
 upstream and downstream costs.
 
-## Simulate a hybrid merger
+## Separate consolidation from integration
 
-The first two suppliers consolidate, and the same owner takes over their two
-retailers. This creates both same-tier consolidation and cross-tier integration.
-The fitted market remains available for other scenarios.
+First let retailer D1 buy D2. Then compare a deal where the same owner
+also controls both suppliers. Each simulation starts from the same fit.
 
 ```r
-result <- vertical::simulate(
-  fit,
-  ownerPost = list(
-    up = c("U1", "U1", "U3", "U4"),
-    down = c("U1", "U1", "D3", "D4")
-  )
-)
+horizontal <- vertical::simulate(fit, vertical::counterfactual(
+  ownership = list(down = c(two = "D1"))))
+result <- vertical::simulate(fit, vertical::counterfactual(
+  ownership = list(up = c(two = "U1"), down = c(one = "U1", two = "U1"))))
 vertical::merger_type(result)
-vertical::calcPrices(result, preMerger = FALSE)
-# merger_type(result) is "hybrid".
-rbind(
-  before = vertical::hhi(result, preMerger = TRUE),
-  after = vertical::hhi(result, preMerger = FALSE)
-)
+round(100 * cbind(retailer = vertical::calcPriceDelta(horizontal)$down,
+                  hybrid = vertical::calcPriceDelta(result)$down), 2)
+vertical::checkEquilibrium(result)
 ```
+
+Product one's retail price rises 6.2% in the retailer merger and falls
+11.8% in the hybrid merger. Integration more than offsets the loss of
+competition here. The wholesale prices on integrated links become internal
+transfers. The merger guide shows how smaller supplier margins can reverse
+the retail price effect.
 
 Use a product's label to change only its owner. A tier omitted from the
 ownership list keeps its current owners. Each step starts from the preceding
@@ -114,7 +118,7 @@ vertical::supportedModels()
 | Demand | Variant | Downstream game |
 | --- | --- | --- |
 | `"logit"` | `"standard"` | Bertrand pricing and upstream bargaining |
-| `"logit_nests"` | `"standard"` | Nested Logit pricing and upstream bargaining; supply `nests` |
+| `"logit_nests"` | `"standard"` | Nested Logit pricing and upstream bargaining; supply a nest for each product (scale fixed at 0.1) |
 | `"logit"` | `"auction2nd"` | Second-score auction and upstream bargaining |
 
 Select these with `calibrate(demand = ..., variant = ...)`. The registry marks
@@ -137,6 +141,4 @@ vertical::calcPrices(tariff_result, preMerger = FALSE)
 Finite quotas use the full-chain Bertrand model. Flat second-score auctions
 support upstream tariffs; their downstream tariffs and finite quotas require
 an allocation model that is not implemented. See `?as_vertical_trade_fit` for
-the policy units, supported combinations, and equilibrium diagnostics. Optional
-workflows that also call `trade` can install it with
-`install_iovrse(packages = c("vertical", "trade"))`.
+the policy units, supported combinations, and equilibrium diagnostics.

@@ -7,16 +7,22 @@
 #' hold one tier's observed prices fixed while solving the other tier.
 #'
 #' @param supplyDown Downstream conduct: `"bertrand"` or `"2nd"`.
-#' @param sharesDown Downstream product shares.
+#' @param sharesDown Unit shares for Bertrand pricing or win probabilities
+#'   for second-score competition. Any remainder is the outside option.
 #' @param pricesDown Downstream prices.
-#' @param marginsDown Downstream margins.
+#' @param marginsDown Retailer operating profit per unit after wholesale purchases,
+#'   divided by the retail price. Enter proportions for both games. The
+#'   second-score constructor converts them to currency units internally.
 #' @param ownerPreDown,ownerPostDown Downstream ownership vectors. Post-merger
 #'   ownership may combine horizontal consolidation with vertical integration.
-#' @param nests Optional downstream nests.
+#' @param nests For nested Bertrand, supply one nonmissing group label
+#'   per product. The within-nest scale is fixed at 0.1. Calibration inverts
+#'   observed within-group and overall shares conditional on that scale.
 #' @param diversions Optional downstream diversion matrix.
 #' @param mcDeltaDown Downstream proportional cost changes.
 #' @param pricesUp Upstream prices.
-#' @param marginsUp Upstream margins.
+#' @param marginsUp Supplier operating profit per unit divided by its wholesale
+#'   price. Align both tiers in the same product order.
 #' @param ownerPreUp,ownerPostUp Upstream ownership vectors. Simultaneous
 #'   upstream/downstream ownership changes are supported.
 #' @param mcDeltaUp Upstream proportional cost changes.
@@ -26,13 +32,17 @@
 #'   products active. Inactive post-counterfactual products have `NA` prices,
 #'   margins, and revenues. Standard and nested Logit report zero shares and
 #'   quantities for them; second-score reports `NA` shares and quantities.
-#' @param insideSize Inside market size.
+#' @param insideSize Total inside units sold or awards won across the linked products.
 #' @param priceOutside Outside-good price.
 #' @param priceStartDown,priceStartUp Price solver starting values.
-#' @param isMax Retained for compatibility.
-#' @param constrain Bargaining-power restriction.
+#' @param isMax Retained for compatibility. Use checkEquilibrium() for first-order checks.
+#' @param constrain How to pool retailer bargaining weights across contracts.
+#'   Use "global" for one common weight (default), "pair" for each
+#'   supplier-retailer pair, "wholesaler" by supplier, or "retailer" by
+#'   retailer. Separate weights require enough independent margin information.
 #' @param chain_level Equilibrium level: `"full"`, `"wholesaler"`, or
-#'   `"retailer"`.
+#'   `"retailer"`. Full solves both tiers jointly. Wholesaler fixes retail prices
+#'   and retailer fixes wholesale prices in the Bertrand game.
 #' @param control.slopes,control.equ Optimizer controls.
 #' @param labels Product labels.
 #' @param ... Additional solver options.
@@ -101,7 +111,9 @@ vertical.barg <- function(
 
   if (supplyDown == "2nd") marginsDown <- marginsDown * pricesDown
 
-  if (missing(nests) || any(is.na(nests))) {
+  if (!missing(nests) && !is.null(nests) && !all(is.na(nests)))
+    .vertical_validate_nests(nests, length(pricesDown))
+  if (missing(nests) || is.null(nests) || all(is.na(nests))) {
     if (supplyDown == "bertrand") {
       downClass <- "Logit"
       resclass <- "VertBargBertLogit"

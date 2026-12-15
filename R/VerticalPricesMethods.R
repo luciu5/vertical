@@ -186,9 +186,12 @@ setMethod(
     nleqslv_maxit <- as.integer(down@control.equ$maxit)
     if (length(nleqslv_maxit) == 0 || is.na(nleqslv_maxit[1]) ||
         nleqslv_maxit[1] < 1) nleqslv_maxit <- 150L
+    nested <- methods::is(down, "LogitNests")
     minResult <- nleqslv::nleqslv(
-      priceStart, FOC, method = "Broyden",
-      control = list(ftol = down@control.equ$tol, maxit = nleqslv_maxit)
+      priceStart, FOC, method = if (nested) "Newton" else "Broyden",
+      control = list(ftol = down@control.equ$tol, maxit = nleqslv_maxit,
+        xtol = if (nested) 1e-13 else 1e-8,
+        stepmax = if (nested) max(1, max(abs(priceStart))) else -1)
     )
     if (minResult$termcd > 2) {
       minResult <- BB::BBsolve(priceStart, FOC, quiet = TRUE,

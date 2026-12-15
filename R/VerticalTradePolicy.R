@@ -228,14 +228,23 @@ setMethod("as_vertical_trade_fit", "VerticalFit",
   active <- .vertical_active_subset(object, preMerger)
   s <- calcShares(object, preMerger)[active]
   alpha <- object@down@slopes$alpha
-  if (!methods::is(object@down, "LogitNests")) {
+  nests <- if (methods::is(object@down, "LogitNests"))
+    droplevels(object@down@nests[active])
+  result <- .vertical_demand_terms(s, alpha, nests, object@down@slopes$sigma)
+  result$active <- active
+  result
+}
+
+# Use the same share derivatives and lost-link diversion in calibration
+# and policy simulations. Each row corresponds to the removed product.
+.vertical_demand_terms <- function(s, alpha, nests = NULL, scales = NULL) {
+  if (is.null(nests)) {
     jacobian <- -alpha * tcrossprod(s)
     diag(jacobian) <- alpha * s + diag(jacobian)
     diversion <- tcrossprod(1 / (1 - s), s) * s
     diag(diversion) <- -s
   } else {
-    nests <- droplevels(object@down@nests[active])
-    sigma <- unname(object@down@slopes$sigma[as.character(nests)])
+    sigma <- unname(scales[as.character(nests)])
     between <- unname(tapply(s, nests, sum)[as.character(nests)])
     within <- s / between
     same <- 1 * outer(as.character(nests), as.character(nests), "==")
@@ -246,16 +255,17 @@ setMethod("as_vertical_trade_fit", "VerticalFit",
       (1 - (1 - sigma) * within - sigma * s)
     # Exact product-removal shares: sigma is the inclusive-value scale,
     # so removing within share z multiplies the nest mass by (1-z)^sigma.
-    same_div <- (1 - within)^(1 - sigma) *
-      (1 - between + between * (1 - within)^sigma)
-    diff_div <- between * (1 - (1 - within)^sigma)
-    diversion <- tcrossprod(1 / same_div - 1, s) * same +
-      tcrossprod(1 / (1 / diff_div - 1), s) * (1 - same)
+    log_left <- log1p(-pmin(within, 1))
+    lost <- -between * expm1(sigma * log_left)
+    same_gain <- expm1(-(1 - sigma) * log_left - log1p(-lost))
+    # A singleton nest has no same-nest destination after removal.
+    same_gain[within >= 1] <- 0
+    diversion <- tcrossprod(same_gain, s) * same +
+      tcrossprod(lost / (1 - lost), s) * (1 - same)
     diag(diversion) <- -s
     diversion[is.na(diversion)] <- 0
   }
-  list(shares = s, jacobian = jacobian, diversion = diversion,
-    active = active)
+  list(shares = s, jacobian = jacobian, diversion = diversion)
 }
 
 .vertical_policy_foc <- function(object, priceCand, shadow = NULL,
@@ -388,7 +398,7 @@ setMethod("as_vertical_trade_fit", "VerticalFit",
     for (method in c("Broyden", "Newton")) {
       candidate <- tryCatch(nleqslv::nleqslv(solver_start, equation,
         method = method, control = list(ftol = min(controls$tol * .01, 1e-10),
-          maxit = as.integer(controls$maxit), allowSingular = TRUE)),
+          xtol = 1e-13, maxit = as.integer(controls$maxit), allowSingular = TRUE)),
         error = function(e) list(error = conditionMessage(e)))
       residual <- if (is.numeric(candidate$x) && all(is.finite(candidate$x)))
         tryCatch(max(abs(equation(candidate$x))), error = function(e) Inf) else Inf
@@ -574,7 +584,11 @@ setMethod("simulate_steps", "VerticalTradeFit",
 #'   quota multiplier, capacity and physical quantity, slack, scarcity value
 #'   per unit, complementarity and first-order residuals, and solver status.
 #'   The solver summary reports convergence and, for a solved policy, maximum
-#'   residuals under its numerical scaling.
+#'   residuals under its numerical scaling. Slack is measured in physical units,
+#'   shadow values in currency per unit and their product in currency.
+#'   The solver divides the maximum absolute complementarity product by
+#'   the larger of one and total market size. Use checkEquilibrium() to
+#'   assess individual equations and bilateral participation at stored prices.
 #' @examples
 #' shares <- c(.15, .20)
 #' markup <- 1 / (1 - shares)

@@ -11,22 +11,21 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-How do supplier consolidation and retailer integration interact in one merger?
-This guide calibrates four linked products and reports a hybrid merger's prices,
-quantities and concentration. It needs `vertical` 0.3.0 and compatible `antitrust`
-(at least 0.99.43). It uses public installed APIs, small in-memory inputs and no
-optional `trade` installation or estimation toolchain.
+A retailer buys a rival. Now suppose the buyer also acquires
+the suppliers of both products. Could the second deal lower prices even
+if the first raises them? Start with a familiar `antitrust` merger.
 
-## Calibrate a coherent four-product market
+## From retail prices to a linked market
 
 Each physical product passes from a supplier to its retailer. The input margin
 at each tier is that tier's operating profit per unit divided by **its own
 price**. The retailer margin is after paying the wholesale price. A wholesale
 price is a transfer within the chain, not an additional physical production cost.
 
-The example chooses Logit price sensitivity -1 and independent firms. Their
-dollar markup is `1 / (1 - share)` at each tier. Equal tier markups imply
-bargaining power .5 here; these are teaching choices, not universal defaults.
+With Logit price sensitivity -1, each independent retailer's
+dollar markup is `1 / (1 - share)`. We construct wholesale prices so that
+the supplier earns the same markup. This makes the bargaining split easy
+to verify.
 
 ```{r market}
 shares <- c(.15, .20, .12, .18)
@@ -38,6 +37,23 @@ prices_down <- prices_up + cost_down + markup
 owners_up <- c("U1", "U2", "U3", "U4")
 owners_down <- c("D1", "D2", "D3", "D4")
 labels <- c("one", "two", "three", "four")
+
+retail_fit <- antitrust::calibrate(
+  "logit", "bertrand", prices = prices_down, shares = shares,
+  margins = markup / prices_down, ownerPre = owners_down,
+  insideSize = 65, labels = labels
+)
+purchase <- antitrust::counterfactual(ownership = c(two = "D1"))
+fixed <- antitrust::simulate(retail_fit, purchase)
+round(100 * antitrust::calcPriceDelta(fixed), 2)
+```
+
+The first price rises about 6.7%. The retailer's marginal cost includes
+the wholesale payment. Holding that cost fixed rules out renegotiation.
+To let the payment respond, split the same cost into the wholesale price
+and the retailer's distribution cost.
+
+```{r linked-fit}
 fit <- vertical::calibrate(
   "logit", conduct = "vertical_bargaining",
   prices = prices_down, shares = shares, margins = markup / prices_down,
@@ -47,7 +63,7 @@ fit <- vertical::calibrate(
 )
 costs <- vertical::calcMC(fit)
 knitr::kable(data.frame(product = labels, supplier_cost = costs$up,
-                        retailer_cost = costs$down), digits = 4,
+                        retailer_cost = costs$down), digits = 4, row.names = FALSE,
              caption = "Recovered physical costs (currency per unit).")
 ```
 
@@ -65,131 +81,130 @@ stopifnot(
 )
 ```
 
-The fitted object retains the observations and calibrated primitives.
+## What determines wholesale prices?
 
-## Change both tiers' ownership
+A supplier and a retailer negotiate a wholesale price $w$. Let $G_U(w)$
+and $G_D(w)$ denote their respective gains from agreement, measured against
+the profits each would earn if this link broke. With retailer bargaining
+weight $b$, the pair chooses $w$ to maximize
 
-Merge the first two suppliers and give their owner the first two retailers.
-The same label across tiers encodes common control; `"U1"` has no intrinsic
-economic meaning beyond those relationships. The other two links remain
-independent.
+$$
+G_U(w)^{1-b} G_D(w)^b .
+$$
 
-```{r hybrid}
-result <- vertical::simulate(
-  fit,
-  ownerPost = list(up = c("U1", "U1", "U3", "U4"),
-                   down = c("U1", "U1", "D3", "D4"))
-)
+Each negotiation takes the other agreements as given. A firm that owns
+another product may recapture sales when negotiations fail. This changes
+its disagreement profit and hence the terms it will accept.
+
+For independent single-product pairs here, the supplier's markup is
+$(1-b)/b$ times the retailer's. Equal dollar markups therefore imply
+$b=0.5$, even though percentage margins differ. The default
+`constrain = "global"` fits one weight across links.
+
+## Change ownership, holding the fitted market fixed
+
+A named entry changes just that product. The same owner ID in both
+tiers integrates a link. In the third scenario each supplier acquires
+its own retailer and the two chains remain independent.
+
+```{r scenarios}
+deal <- function(...) vertical::counterfactual(ownership = list(...))
+hybrid <- deal(up = c(two = "U1"), down = c(one = "U1", two = "U1"))
+result <- vertical::simulate(fit, hybrid)
 vertical::merger_type(result)
-pre <- vertical::calcPrices(fit)
-post <- vertical::calcPrices(result, preMerger = FALSE)
-price_table <- data.frame(
-  product = labels, wholesale_pre = pre$up, wholesale_post = post$up,
-  retail_pre = pre$down, retail_post = post$down
+cases <- list(
+  Retailer = vertical::simulate(fit, deal(down = c(two = "D1"))),
+  Supplier = vertical::simulate(fit, deal(up = c(two = "U1"))),
+  Integration = vertical::simulate(fit, deal(down = c(one = "U1", two = "U2"))),
+  Hybrid = result
 )
-knitr::kable(price_table, digits = 4,
-             caption = "Retail prices and wholesale transfers (currency per unit).")
+prices <- t(vapply(cases, function(x) vertical::calcPriceDelta(x)$down,
+                   numeric(4)))
+prices <- rbind("Retailer, fixed wholesale" = antitrust::calcPriceDelta(fixed),
+                prices)
+colnames(prices) <- labels
+knitr::kable(100 * prices, digits = 2, caption = "Retail price changes (%)")
 ```
 
-Products one and two now pass between units of the same owner. Their wholesale
-entries are **internal transfers**: the model pins them down using zero upstream
-operating margin, so they equal upstream physical cost in this no-policy case.
-These are not independently negotiated market-price forecasts for the integrated
-links. Zero upstream operating margin does not mean the combined owner earns
-zero profit; profit can appear downstream. Assess these links using retail
-prices and combined owner/chain profits, rather than quoting an internal
-wholesale-price reduction as a stand-alone competitive benefit.
+* **Consolidation.** A retailer selling both products recaptures sales that
+  previously went to a rival. Product one's price rises 6.20% with
+  renegotiation, compared with 6.74% at fixed wholesale prices. The supplier
+  merger happens to give the same retail effects as the retailer merger
+  under this equal split and ownership structure.
+* **Integration.** An independent retailer treats the supplier's markup as
+  a cost. A common owner treats that payment as an internal transfer.
+  Removing double marginalization lowers the first two prices by about
+  26% and 23%. The rivals also cut prices as they lose sales.
+* **Hybrid.** Consolidation offsets part of these reductions. Prices still
+  fall by about 12% and 14%. Adding the separate percentage changes would
+  ignore how firms respond to one another's new prices.
 
-This is a hybrid merger: it creates both same-tier consolidation and cross-tier
-integration. Integration can change double-markup incentives while consolidation
-changes competition; the net retail effect is an equilibrium outcome, not a
-universal price-decrease or price-increase result. The originating fit remains
-available for another scenario.
+For integrated products the model sets the upstream operating margin to
+zero. Wholesale transfers equal production costs in this example.
+The combined owner can earn profits downstream.
 
-```{r quantities-concentration}
-knitr::kable(data.frame(
-  product = labels,
-  quantity_pre = vertical::calcQuantities(fit),
-  quantity_post = vertical::calcQuantities(result, preMerger = FALSE)
-), digits = 4, caption = "Physical quantities: one flow through both tiers.")
-hhi_pre <- c(
-  Upstream = vertical::hhi(result, preMerger = TRUE, tier = "upstream"),
-  Downstream = vertical::hhi(result, preMerger = TRUE, tier = "downstream")
-)
-hhi_post <- c(
-  Upstream = vertical::hhi(result, preMerger = FALSE, tier = "upstream"),
-  Downstream = vertical::hhi(result, preMerger = FALSE, tier = "downstream")
-)
-knitr::kable(cbind(before = hhi_pre, after = hhi_post, change = hhi_post - hhi_pre),
-             digits = 2, caption = "HHI from inside physical quantities (0–10,000).")
+## When does the hybrid merger raise prices?
+
+Keep both sets of observed prices, quantities and retailer margins fixed.
+Try smaller supplier margins, using the markup relationship above to
+generate the observations. Each row recalibrates supplier costs and the
+bargaining weight. The merger itself is identical across rows.
+
+```{r sensitivity}
+compare <- function(b) {
+  revised <- update(fit, marginsUp = ((1 - b) / b) * markup / prices_up)
+  x <- vertical::simulate(revised, hybrid)
+  c(retailer_weight = b,
+    price_pct = 100 * vertical::calcPriceDelta(x, market = TRUE)$down,
+    consumer_harm = vertical::CV(x))
+}
+sensitivity <- t(vapply(c(.5, .8, .85, .9), compare, numeric(3)))
+knitr::kable(sensitivity, digits = 2,
+             caption = "Hybrid merger with alternative supplier margins")
 ```
 
-Read HHI by tier: the merger changes the supplier and retailer control
-relationships. Here HHI is `10000 * sum(firm_inside_share^2)`, where each firm's
-share sums its products' physical quantities and divides by total **inside**
-quantity in that state. It excludes the outside option and uses quantity, not
-revenue, weights. Computing it directly from the unconditional shares `.15`,
-`.20`, `.12`, `.18` without first conditioning on their sum would give a different
-index. The pre/post comparison above includes changed output shares as well as
-changed ownership. Equal tier values in this example follow the same product
-partition into owners; they do not establish that supplier and retailer market
-definitions always coincide.
+The Paasche index prices the post-merger basket at both sets of prices.
+With the equal split, the index falls 9.38% and consumers gain about 24
+currency units (negative compensating variation). Inside sales rise from
+65 to about 72.5 units, so total spending can rise despite lower prices.
+Use `index = "laspeyres"` for the original basket.
 
-Physical output passes through both tiers; adding supplier and
-retailer quantities would double-count the same units. When reporting welfare,
-use producer surplus and consumer surplus measures with their stated price and
-market-size conventions, rather than treating wholesale spending as an extra
-social cost.
+With $b=0.85$, the retail index **rises 0.95%**. The supplier earns a
+smaller markup before the deal, leaving less double marginalization to
+eliminate. The loss of horizontal competition now dominates.
 
-## Inspect calibration diagnostics and supported routes
+## Two concentration comparisons
 
-```{r diagnostics-registry}
-knitr::kable(vertical::calcDiagnostics(fit), digits = 6)
-registry <- vertical::supportedModels()
-knitr::kable(registry[, c("demand", "variant", "calibrate", "specify", "simulate")],
-             row.names = FALSE, caption = "Registered vertical_bargaining models.")
+```{r concentration}
+before <- vertical::hhi(result, TRUE)
+after <- vertical::hhi(result, FALSE)
+knitr::kable(cbind(before, after, change = after - before), digits = 1)
 ```
 
-Calibration diagnostics compare fitted and supplied inputs. They help reveal
-inconsistent observations; finite prices or a small input discrepancy alone do
-not prove a counterfactual satisfies every economic FOC. The independent
-economic tests check portfolio bargaining and welfare identities separately.
-The market-elasticity comparison is `NA` here because no observed market
-elasticity was supplied; it is not a zero-elasticity finding.
+Both tiers combine the same products. With inside quantity weights, the
+ownership change alone adds $2(15/65)(20/65)\times 10,000$, or 1,420 points.
+Use `vertical::summary(result, market = TRUE, revenue = FALSE)` for this
+fixed-share comparison. Its default uses baseline revenue shares (1,467
+points). The table uses each equilibrium's inside quantities, so it also
+captures customers switching toward the integrated products (2,299 points).
 
-Only three complete registry routes are implemented: standard Logit, standard
-nested Logit (supply `nests`), and flat Logit second-score auction, all with
-`vertical_bargaining` conduct. They are not a menu of arbitrary demand-by-conduct
-combinations. Different models also change outside-option and allocation
-interpretations; consult their help before replacing this specification.
+## Check the result
 
-| Operation | Meaning here |
-| --- | --- |
-| `calibrate()` | Recover primitives from linked observed inputs |
-| `simulate()` | Solve a scenario using the fitted state |
-| `update(fit, ...)` | Recalibrate revised observations under the same model |
-| `counterfactual()` / `add_step()` | Describe supported scenario/path changes |
-| `specify()` / `respecify()` | Unsupported for these vertical registry models |
+```{r check}
+checks <- vertical::checkEquilibrium(result)
+with(checks, table(stage, status))
+```
 
-Supply `ownerPost` as a list with `up`, `down`, or both. For a complete
-tier use a vector in fitted product order. To change only selected owners,
-name the active products, for example `list(up = c(two = "U1"))`.
-An omitted tier retains its current owners. The vectors encode full control
-of each product. A positive `mcDelta` raises costs proportionally, and a negative
-value reduces them.
+`vertical::calcDiagnostics(fit)` compares fitted and observed inputs.
+The checks above evaluate bargaining and retail pricing equations at
+stored prices. They cannot establish a global optimum.
 
-Known reporting caveat: nested Logit's market-elasticity report inherits an
-inside-share normalization discrepancy from the inner model; its demand
-derivatives and equilibrium calculations retain their existing definitions.
-This Logit example does not fix or exercise that nested reporting issue.
+See `vertical::supportedModels()` for other routes. Nested Logit requires
+a nest for every product and fixes the within-nest scale at 0.1. This
+assumes strong within-group substitution. For second-score auctions
+the shares are winning probabilities.
 
-Read [Tariffs and quotas in a fitted supply chain](vertical-tariffs-quotas.html)
-next in the rendered collection to add policy without recalibrating the market.
-If reading this Rmd source, use the
-[policy guide source](https://github.com/luciu5/vertical/blob/main/vignettes/vertical-tariffs-quotas.Rmd)
-instead; built bundles also provide
-`vignette("vertical-tariffs-quotas", package = "vertical")`.
-See `?vertical::calibrate`,
-`?vertical::vertical.barg` and `?vertical::merger_type` for argument/reference
-details. The economic framework is described in Sheu and Taragin (2021),
-*RAND Journal of Economics*, 52:596-632, doi:10.1111/1756-2171.12385.
+See [Tariffs and quotas in a fitted supply chain](vertical-tariffs-quotas.html)
+for policy experiments. The model follows Sheu and Taragin (2021),
+*RAND Journal of Economics* 52, 596–632,
+[doi:10.1111/1756-2171.12385](https://doi.org/10.1111/1756-2171.12385).

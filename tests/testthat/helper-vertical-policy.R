@@ -116,3 +116,25 @@ policy_expect_kkt <- function(model, quota, original_quantity,
   }
   invisible(diagnostics)
 }
+
+# Construct valid Nash gains for the nested policy tests. Each retailer
+# owns one nest. Removing j shrinks nest mass by (1 - within_j)^sigma.
+# Suppliers sell in both nests and recover some of the lost business.
+nested_policy_fit <- function() {
+  a <- vertical_case_args("nested_bertrand")
+  s <- a$sharesDown
+  total <- ave(s, a$nests, FUN = sum)
+  lost <- total * (1 - (1 - s / total)^.1)
+  m <- 9.5 / (1 - total)
+  gain <- m * lost * (1 - total) / (1 - lost)
+  recaptured <- outer(lost / (1 - lost), s) *
+    outer(a$ownerPreUp, a$ownerPreUp, "==")
+  diag(recaptured) <- 0
+  # Equal bargaining weights equate the two portfolio gains on each link.
+  u <- solve(diag(s) - recaptured, gain)
+  calibrate("logit_nests", prices = a$pricesDown, shares = s,
+    margins = m / a$pricesDown, ownerPre = a$ownerPreDown,
+    pricesUp = a$pricesUp, marginsUp = u / a$pricesUp,
+    ownerPreUp = a$ownerPreUp, insideSize = a$insideSize,
+    priceOutside = a$priceOutside, nests = a$nests)
+}

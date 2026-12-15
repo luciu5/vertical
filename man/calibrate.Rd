@@ -22,8 +22,11 @@ calibrate(
 \item{conduct}{The vertical conduct name; omitted when \code{demand} is a model
 specification.}
 
-\item{prices, shares, margins}{Observed downstream prices, shares, and
-margins.}
+\item{prices, shares, margins}{Observed retail prices, unit shares (win probabilities
+for second-score auctions) and proportional retail margins net of
+wholesale purchases. Divide supplier margins by wholesale prices.
+Use the same product order at both tiers and the same owner ID across
+tiers only for common control.}
 
 \item{ownerPre}{Pre-counterfactual downstream ownership.}
 
@@ -34,7 +37,8 @@ bargaining calibration is share based.}
 \code{"auction2nd"}.}
 
 \item{...}{Upstream observations and model options passed to
-\code{\link[=vertical.barg]{vertical.barg()}}. \code{pricesUp}, \code{marginsUp}, and \code{ownerPreUp} are required.}
+\code{\link[=vertical.barg]{vertical.barg()}}. \code{pricesUp}, \code{marginsUp}, and \code{ownerPreUp} are required.
+Nested Logit requires one nest per product and fixes the scale at 0.1.}
 }
 \value{
 A \code{VerticalFit} retaining the selected model, observed inputs,

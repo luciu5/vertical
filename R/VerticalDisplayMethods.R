@@ -4,7 +4,8 @@
 #' @export
 setMethod("summary", "VertBargBertLogit", function(object, revenue = TRUE,
   levels = FALSE, parameters = FALSE, market = FALSE, insideOnly = FALSE,
-  digits = 2, ...) {
+  digits = 2, index = c("paasche", "laspeyres"), ...) {
+  index <- match.arg(index)
   curWidth <- getOption("width")
   up <- object@up
   down <- object@down
@@ -12,7 +13,7 @@ setMethod("summary", "VertBargBertLogit", function(object, revenue = TRUE,
   priceUpPost <- up@pricePost
   priceDownPre <- down@pricePre
   priceDownPost <- down@pricePost
-  priceDelta <- calcPriceDelta(object, levels = levels, market = market)
+  priceDelta <- calcPriceDelta(object, levels = levels, market = market, index = index)
   if (!levels) priceDelta <- lapply(priceDelta, function(x) x * 100)
   outPre <- calcShares(object, preMerger = TRUE, revenue = revenue) * 100
   outPost <- calcShares(object, preMerger = FALSE, revenue = revenue) * 100
@@ -133,6 +134,14 @@ setMethod("summary", "VertBargBertLogit", function(object, revenue = TRUE,
   options(width = ifelse(market, 25, 100))
   print(round(results, digits), digits = digits, row.names = ifelse(market, FALSE, TRUE))
   options(width = curWidth)
+  if (market) {
+    cat("Price indices use", if (index == "paasche") "post" else "pre",
+        "quantities to value continuing products at both prices.\n")
+    cat("HHI changes hold baseline", if (revenue) "revenue" else "quantity",
+        "shares fixed. Use hhi() by tier for equilibrium shares.\n")
+    if (isVertical && !reportByTier)
+      cat("The legacy vertical HHI groups party products under one owner.\n")
+  }
   if (!market) {
     results <- cbind(isParty, results)
     rownames(results) <- down@labels

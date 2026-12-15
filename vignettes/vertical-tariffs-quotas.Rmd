@@ -11,23 +11,18 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-What changes when a fitted supply chain faces a tariff or a capacity quota?
-This guide produces separate policy scenarios and interprets gross prices,
-seller receipts and capacity diagnostics. It needs `vertical` 0.3.0 and compatible
-`antitrust` (at least 0.99.43); optional `trade` is not required. There is no
-estimation or external data fetch. For ownership and calibration background,
-start with [A linked supply-chain merger](linked-supply-chain-merger.html) in the
-rendered collection. If reading this Rmd source, use the
-[linked-merger guide source](https://github.com/luciu5/vertical/blob/main/vignettes/linked-supply-chain-merger.Rmd)
-instead; built bundles also provide
-`vignette("linked-supply-chain-merger", package = "vertical")`.
+Who bears a tariff when wholesale prices are negotiated? The `trade`
+package studies price responses in a single market. Here we follow the
+payment through two tiers. Compare a 2% tariff on wholesale purchases
+with the same rate on retail purchases, then replace the tax with a quota.
+Only `vertical` and its dependencies are needed.
 
-## Reuse the small fitted market
+## Start from the same four products
 
-This self-contained setup uses the same four-product market as the merger
-guide. The markup and tier costs are currency per physical unit; margins are
-divided by each tier's own price. The inside share .65 and inside quantity 65
-imply 100 total market units.
+In [A linked supply-chain merger](linked-supply-chain-merger.html)
+each supplier negotiates with one independent retailer. Both earn equal
+dollar markups before policy. There are 65 inside purchases and 35 buyers
+who take the outside option.
 
 ```{r market-promotion}
 shares <- c(.15, .20, .12, .18)
@@ -42,50 +37,58 @@ fit <- vertical::calibrate(
   insideSize = 65, labels = c("one", "two", "three", "four")
 )
 policy_fit <- vertical::as_vertical_trade_fit(fit)
+```
+
+`as_vertical_trade_fit()` preserves the calibrated market. It requires
+zero initial tariffs and unconstrained capacity. Each simulation below
+starts from that same baseline.
+
+## Does it matter where the tariff applies?
+
+The tariff is a fraction of the **gross purchaser price**. A supplier
+receives $(1-t_U)w$ from a wholesale payment $w$, and a retailer retains
+$(1-t_D)p$ from a consumer payment $p$ before paying the supplier.
+For a rate $a$ quoted on a net invoice, enter $a/(1+a)$. These are equal
+statutory rates on different tax bases. They will generally raise different
+amounts of revenue.
+
+```{r tariff-comparison}
 tariff_result <- vertical::simulate(
   policy_fit, vertical::counterfactual(tariff = list(up = .02))
 )
-tariff_prices <- vertical::calcPrices(tariff_result, preMerger = FALSE)
-knitr::kable(data.frame(
-  product = c("one", "two", "three", "four"),
-  wholesale_pre = prices_up, wholesale_post = tariff_prices$up,
-  retail_pre = prices_down, retail_post = tariff_prices$down
-), digits = 4, caption = "Gross purchaser prices (currency per unit), upstream tariff .02.")
+retail_tax <- vertical::simulate(
+  policy_fit, vertical::counterfactual(tariff = list(down = .02))
+)
+incidence <- function(x) {
+  change <- vertical::calcPriceDelta(x, market = TRUE)
+  before <- vertical::calcProducerSurplus(x, TRUE)
+  after <- vertical::calcProducerSurplus(x, FALSE)
+  c(wholesale_pct = 100 * change$up, retail_pct = 100 * change$down,
+    supplier_gain = sum(after$up - before$up),
+    retailer_gain = sum(after$down - before$down),
+    consumer_harm = vertical::CV(x))
+}
+knitr::kable(rbind(Wholesale = incidence(tariff_result),
+                   Retail = incidence(retail_tax)), digits = 2,
+             caption = "Price changes (%) and welfare changes (currency units)")
 ```
 
-Promotion copies the complete fitted state without recalibration or an
-equilibrium solve. Only zero baseline tariffs and unconstrained (`Inf`) baseline
-quotas can be promoted: use simulation to introduce new policy, rather than
-relabelling it as a fitted observation.
+Consumers pay more in both cases. Wholesale prices move in opposite
+directions. With the upstream tariff the wholesale index rises 0.89%,
+too little to restore suppliers' original receipts per unit after the 2%
+deduction. With the downstream tariff it falls 1.17%, shifting some of
+the retailer's burden to suppliers. The retail index rises 0.46% and
+0.69%, respectively.
 
-## Tariffs reduce seller receipts
+## Follow the money
 
-The tariff is a fraction of **gross purchaser price**, not an additive rate on
-the seller's net price. With wholesale price `w`, retail price `p`, upstream
-tariff `tu` and downstream tariff `td`, receipts are `(1-tu)*w` and `(1-td)*p`.
-For .02, the upstream seller retains 98% of gross wholesale price. Prices in
-the table remain gross purchaser prices.
-
-If a conventional ad valorem rate `a` is quoted on the seller's **net invoice**,
-convert it to this API's gross-price fraction with `t = a / (1 + a)`; conversely
-`a = t / (1 - t)`. Thus `.02` here corresponds to approximately 2.0408% of the
-net invoice. Entering the same numeric rate under the two conventions would
-describe different policies, especially at larger rates.
-
-Physical operating profits per unit are
-
-```text
-mu_up   = (1-tu)*w - cu
-mu_down = (1-td)*p - w - cd
-```
-
-Physical cost primitives `cu` and `cd` stay fixed when tariffs change. Taxes
-alter bargaining incentives as well as net receipts. The solver retains
-whole-portfolio Nash-in-Nash bargaining and downstream pricing, including
-cross-tier holdings; a single-product margin adjustment is not an equivalent
-replacement.
+For the wholesale tariff, the supplier earns $(1-t_U)w-c_U$ per unit
+and the retailer earns $p-w-c_D$. The physical costs $c_U$ and $c_D$
+stay fixed. The wholesale payment cancels when we add the two profits
+and government receipts.
 
 ```{r tariff-accounting}
+tariff_prices <- vertical::calcPrices(tariff_result, FALSE)
 quantity <- vertical::calcQuantities(tariff_result, preMerger = FALSE)
 costs <- vertical::calcMC(fit)
 ps <- vertical::calcProducerSurplus(tariff_result, preMerger = FALSE)
@@ -93,7 +96,7 @@ duties <- .02 * tariff_prices$up * quantity
 knitr::kable(data.frame(
   product = c("one", "two", "three", "four"), quantity = quantity,
   supplier_PS = ps$up, retailer_PS = ps$down, duties = duties
-), digits = 4, caption = "Physical quantity and producer surplus/duties (currency totals).")
+), digits = 4, row.names = FALSE, caption = "Physical quantity and producer surplus/duties (currency totals).")
 ```
 
 ```{r tariff-accounting-check, include=FALSE}
@@ -141,26 +144,23 @@ stopifnot(
 )
 ```
 
-For each tier inspect capacity and quantity (physical units), slack
-`capacity-quantity`, shadow value (currency per unit), complementarity residual,
-FOC residual and solver status. An unconstrained product's infinite capacity is
-not missing data. A slack constraint has zero shadow value; a binding capacity
-can carry a positive scarcity opportunity cost. Reported producer surplus
-includes the scarcity rent under the model's existing convention.
+Product one sells 12 units, down from 15. The quota binds. Its shadow
+value of about 0.35 currency units measures the marginal value of relaxing
+the constraint in the retailer's pricing condition. The other retailers
+face no limit. Check how they respond as buyers switch to them.
 
-For finite capacities the checks are `q <= capacity`, `lambda >= 0` and
-`lambda*(capacity-q)` approximately zero, alongside stationarity. Feasibility
-alone does not establish optimality; small residuals depend on the physical
-units and numerical tolerance. The package's independent tests reconstruct
-portfolio pricing/bargaining FOCs and KKT conditions instead of reusing only
-the solver residual. The active-set solver rejects failed numerical candidates.
+```{r quota-incidence}
+round(100 * vertical::calcPriceDelta(quota_result)$down, 2)
+round(incidence(quota_result), 2)
+checks <- vertical::checkEquilibrium(quota_result)
+with(subset(checks, stage == "post"), table(check, status))
+```
 
-The tier table's complementarity product `lambda * slack` has currency units.
-The reported FOC residuals are normalized equations, here in currency per
-physical unit; they are not probabilities or universally unit-free errors.
-The solver summary additionally scales its maximum complementarity by
-`max(total_market_size, 1)`, so it need not equal the largest raw tier-table
-complementarity entry. Compare tolerances under the stated normalization.
+Product one's price rises 6.92% and all three rivals raise prices slightly.
+Retailers as a group gain about 2.28 currency units, while suppliers lose
+about 1.88. The model leaves scarcity rents with firms and generates no
+tariff revenue from the quota. A positive shadow value is consistent with
+a binding constraint. A slack constraint must have zero shadow value.
 
 ## Keep policies and anchors straight in a path
 
@@ -199,12 +199,6 @@ quota to the same tariff tier: that combination is deliberately unsupported.
 
 Linked-product exit is a different scenario from a zero quota: it removes the
 upstream and downstream flow together and keeps survivor primitives fixed.
-The policy layer preserves source-model behavior, including the flat-auction
-outside-price normalization and the known nested market-elasticity reporting
-normalization discrepancy. It does not turn inherited reporting differences
-into new policy effects.
 
-See `?vertical::as_vertical_trade_fit` for parameter restrictions and
-`?vertical::vertical_policy_diagnostics` for output. The source repository's
-`docs/vertical-trade-policy.md` retains the technical bargaining/portfolio and
-active-set reference; this article supplies the runnable installed-package task.
+See `?vertical::as_vertical_trade_fit` for policy options and
+`?vertical::vertical_policy_diagnostics` for the units of the residuals.

@@ -8,7 +8,11 @@
 #' @param object A vertical equilibrium object or fitted vertical model.
 #' @param preMerger Whether to evaluate the pre-counterfactual state.
 #' @param level Whether to return margin levels rather than shares of price.
-#' @param market Whether to aggregate results to the market level.
+#' @param market Whether to aggregate results. Summary HHI changes hold
+#'   baseline inside shares fixed, using revenue by default. For separate
+#'   equilibrium HHI values use hhi() at each tier and date. Its default
+#'   weights are physical quantities. Market elasticity measures the response
+#'   of inside sales to a proportional change in retail prices for nested Logit.
 #' @param revenue Whether shares or output should be revenue weighted.
 #' @param insideonly Whether HHI should condition on the inside market.
 #' @param tier HHI market tier: `"auto"`, `"upstream"`, or `"downstream"`.
@@ -19,9 +23,13 @@
 #' @param ssnip The candidate SSNIP.
 #' @param hmg Horizontal Merger Guidelines vintage.
 #' @param levels Whether changes are returned in levels.
-#' @param party Whether to return merging-party results only.
-#' @param isMax Whether to run a local profit-maximum check when supported.
-#' @param index Price-index convention used for market aggregation.
+#' @param party Aggregate over continuing links involved in new common
+#'   control at either tier. An empty basket returns NA.
+#' @param isMax Retained for compatibility. Price changes read stored values.
+#' @param index Price baskets use post quantities for "paasche" (default)
+#'   or pre quantities for "laspeyres". Both price the same continuing products
+#'   at each tier. Level changes are weighted mean differences. Proportional
+#'   changes divide by the weighted baseline price.
 #' @param parameters Whether a summary should print calibrated parameters.
 #' @param insideOnly Whether a summary should condition on inside products.
 #' @param digits Number of digits to display.

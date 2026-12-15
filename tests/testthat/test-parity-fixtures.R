@@ -10,8 +10,8 @@ test_that("flat and vertical merger fixtures retain reviewed economics", {
   }
 })
 
-test_that("second-score, nested, and chain-level fixtures retain reviewed economics", {
-  cases <- c("second_score", "nested_bertrand", "wholesaler", "retailer")
+test_that("second-score and chain-level fixtures retain reviewed economics", {
+  cases <- c("second_score", "wholesaler", "retailer")
   for (case in cases) {
     # Derived summaries can vary slightly across solver/platform builds.
     # Core prices, margins, shares, welfare, and FOCs retain the strict default;

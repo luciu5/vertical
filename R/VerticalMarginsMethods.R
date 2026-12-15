@@ -156,14 +156,9 @@ setMethod(
     up <- object@up
     down <- object@down
     alpha <- down@slopes$alpha
-    nestParm <- 1 - down@slopes$sigma
     active <- .vertical_active_subset(object, preMerger)
     n_total <- length(active)
     nests <- droplevels(down@nests[active])
-    nestParmActive <- unname(nestParm[as.character(nests)])
-    nestMat <- 1 * outer(
-      as.character(nests), as.character(nests), FUN = "=="
-    )
     chain_level <- object@chain_level
     preMerger_chain <- preMerger
     if (chain_level == "wholesaler") {
@@ -196,36 +191,15 @@ setMethod(
     shareDown <- calcShares(
       object, preMerger = preMerger, revenue = FALSE
     )[active]
-    shareBetweenDown <- as.vector(unname(
-      tapply(shareDown, nests, sum)[as.character(nests)]
-    ))
-    shareWithinDown <- shareDown / shareBetweenDown
-    elastDiff <- -alpha * tcrossprod(shareDown)
-    elastSame <- -alpha * tcrossprod(
-      shareDown * (1 + nestParmActive / (1 - nestParmActive) *
-        (1 / shareBetweenDown)), shareDown
-    )
-    elast <- elastSame * nestMat + elastDiff * (1 - nestMat)
-    diag(elast) <- alpha / (1 - nestParmActive) * shareDown *
-      (1 - nestParmActive * shareWithinDown -
-        (1 - nestParmActive) * shareDown)
+    demand <- .vertical_demand_terms(shareDown, alpha, nests, down@slopes$sigma)
+    elast <- demand$jacobian
     elast.inv <- try(solve(ownerDown * elast), silent = TRUE)
     if (any(class(elast.inv) == "try-error")) {
       elast.inv <- MASS::ginv(ownerDown * elast)
     }
     marginsDown <- -as.vector(elast.inv %*% shareDown)
 
-    divSameNest <- (1 - shareWithinDown)^nestParmActive *
-      (1 - shareBetweenDown + shareBetweenDown *
-        (1 - shareWithinDown)^(1 - nestParmActive))
-    divSameNest <- tcrossprod((1 / divSameNest - 1), shareDown)
-    divDiffNest <- shareBetweenDown *
-      (1 - (1 - shareWithinDown)^(1 - nestParmActive))
-    divDiffNest <- tcrossprod(1 / (1 / divDiffNest - 1), shareDown)
-    div <- divSameNest * nestMat + divDiffNest * (1 - nestMat)
-    diag(div) <- -shareDown
-    div[is.na(div)] <- 0
-
+    div <- demand$diversion
     if (chain_level == "retailer" && !preMerger) {
       marginsUp <- (up@pricePre - up@mcPost)[active]
     } else {

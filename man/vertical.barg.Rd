@@ -37,16 +37,21 @@ vertical.barg(
 \arguments{
 \item{supplyDown}{Downstream conduct: \code{"bertrand"} or \code{"2nd"}.}
 
-\item{sharesDown}{Downstream product shares.}
+\item{sharesDown}{Unit shares for Bertrand pricing or win probabilities
+for second-score competition. Any remainder is the outside option.}
 
 \item{pricesDown}{Downstream prices.}
 
-\item{marginsDown}{Downstream margins.}
+\item{marginsDown}{Retailer operating profit per unit after wholesale purchases,
+divided by the retail price. Enter proportions for both games. The
+second-score constructor converts them to currency units internally.}
 
 \item{ownerPreDown, ownerPostDown}{Downstream ownership vectors. Post-merger
 ownership may combine horizontal consolidation with vertical integration.}
 
-\item{nests}{Optional downstream nests.}
+\item{nests}{For nested Bertrand, supply one nonmissing group label
+per product. The within-nest scale is fixed at 0.1. Calibration inverts
+observed within-group and overall shares conditional on that scale.}
 
 \item{diversions}{Optional downstream diversion matrix.}
 
@@ -54,7 +59,8 @@ ownership may combine horizontal consolidation with vertical integration.}
 
 \item{pricesUp}{Upstream prices.}
 
-\item{marginsUp}{Upstream margins.}
+\item{marginsUp}{Supplier operating profit per unit divided by its wholesale
+price. Align both tiers in the same product order.}
 
 \item{ownerPreUp, ownerPostUp}{Upstream ownership vectors. Simultaneous
 upstream/downstream ownership changes are supported.}
@@ -69,18 +75,22 @@ products active. Inactive post-counterfactual products have \code{NA} prices,
 margins, and revenues. Standard and nested Logit report zero shares and
 quantities for them; second-score reports \code{NA} shares and quantities.}
 
-\item{insideSize}{Inside market size.}
+\item{insideSize}{Total inside units sold or awards won across the linked products.}
 
 \item{priceOutside}{Outside-good price.}
 
 \item{priceStartDown, priceStartUp}{Price solver starting values.}
 
-\item{isMax}{Retained for compatibility.}
+\item{isMax}{Retained for compatibility. Use checkEquilibrium() for first-order checks.}
 
-\item{constrain}{Bargaining-power restriction.}
+\item{constrain}{How to pool retailer bargaining weights across contracts.
+Use "global" for one common weight (default), "pair" for each
+supplier-retailer pair, "wholesaler" by supplier, or "retailer" by
+retailer. Separate weights require enough independent margin information.}
 
 \item{chain_level}{Equilibrium level: \code{"full"}, \code{"wholesaler"}, or
-\code{"retailer"}.}
+\code{"retailer"}. Full solves both tiers jointly. Wholesaler fixes retail prices
+and retailer fixes wholesale prices in the Bertrand game.}
 
 \item{control.slopes, control.equ}{Optimizer controls.}
 

@@ -1,5 +1,10 @@
 # vertical 0.3.0
 
+- Correct tier price indices with common physical baskets and distinguish fixed-share HHI changes from equilibrium comparisons.
+- Align auction quantities, revenues, HHI and margin diagnostics with vertical winning probabilities and proportional inputs.
+- Reject incomplete nest labels and correct nested share inversion, bargaining calibration and market elasticity at a fixed scale of 0.1.
+- Check stored bargaining, pricing and quota conditions with checkEquilibrium() from antitrust 1.0.1.
+- Compare alternative supplier margins and tariff incidence in the guides. Remove the unused trade suggestion.
 - Add neutral policy-fit conversion, upstream/downstream tariffs and constrained quotas with independent Nash and KKT validation.
 - Preserve policy state, originating quota capacities and cumulative costs across sequential and resumed simulations.
 - Correct policy-auction concentration reporting using physical winner shares.

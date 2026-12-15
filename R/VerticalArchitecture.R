@@ -86,6 +86,12 @@ setClass(
          ownerPre = ownerPre), extras)
 }
 
+.vertical_validate_nests <- function(nests, n) {
+  if (length(nests) != n || !is.atomic(nests) || !is.null(dim(nests)) ||
+      anyNA(nests) || any(!nzchar(trimws(as.character(nests)))))
+    stop("'nests' must be supplied with one nonmissing nest label per product.")
+}
+
 .vertical_calibration_args <- function(spec, prices, shares, margins,
                                        ownerPre, dots) {
   nests <- dots$nests
@@ -97,9 +103,8 @@ setClass(
       stop("'supplyDown' conflicts with the selected vertical bargaining variant.")
     }
   }
-  if (identical(spec$demand, "logit_nests") && all(is.na(nests))) {
-    stop("'nests' must be supplied for nested vertical bargaining calibration.")
-  }
+  if (identical(spec$demand, "logit_nests"))
+    .vertical_validate_nests(nests, length(prices))
   if (identical(spec$demand, "logit") && !all(is.na(nests))) {
     stop("'nests' is only supported for nested vertical bargaining calibration.")
   }
@@ -133,8 +138,11 @@ setClass(
 #' @param demand A demand-system name or a `vertical_model_spec`.
 #' @param conduct The vertical conduct name; omitted when `demand` is a model
 #'   specification.
-#' @param prices,shares,margins Observed downstream prices, shares, and
-#'   margins.
+#' @param prices,shares,margins Observed retail prices, unit shares (win probabilities
+#'   for second-score auctions) and proportional retail margins net of
+#'   wholesale purchases. Divide supplier margins by wholesale prices.
+#'   Use the same product order at both tiers and the same owner ID across
+#'   tiers only for common control.
 #' @param ownerPre Pre-counterfactual downstream ownership.
 #' @param quantities Retained for lifecycle signature compatibility; vertical
 #'   bargaining calibration is share based.
@@ -142,6 +150,7 @@ setClass(
 #'   `"auction2nd"`.
 #' @param ... Upstream observations and model options passed to
 #'   [vertical.barg()]. `pricesUp`, `marginsUp`, and `ownerPreUp` are required.
+#'   Nested Logit requires one nest per product and fixes the scale at 0.1.
 #' @return A `VerticalFit` retaining the selected model, observed inputs,
 #'   calibrated parameters and equilibrium model. Baseline readers such as
 #'   [calcMC()] return results directly from the fit. For a merger or policy

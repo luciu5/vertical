@@ -14,7 +14,7 @@ Encoding: UTF-8
 Depends:
     R (>= 4.1.0)
 Imports:
-    antitrust (>= 0.99.43),
+    antitrust (>= 1.0.1),
     BB,
     MASS,
     methods,
@@ -22,7 +22,6 @@ Imports:
     stats
 Suggests:
     testthat (>= 3.0.0),
-    trade (>= 0.9.0),
     knitr,
     rmarkdown
 URL: https://github.com/luciu5/vertical
@@ -45,6 +44,7 @@ Collate:
     'VerticalDisplayMethods.R'
     'VerticalCounterfactualMethods.R'
     'VerticalTradePolicy.R'
+    'VerticalEquilibrium.R'
     'reexports.R'
     'vertical-package.R'
 Config/roxygen2/version: 8.0.0

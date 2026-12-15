@@ -17,7 +17,11 @@ A list with \code{up} and \code{down} entries indexed by product and a
 quota multiplier, capacity and physical quantity, slack, scarcity value
 per unit, complementarity and first-order residuals, and solver status.
 The solver summary reports convergence and, for a solved policy, maximum
-residuals under its numerical scaling.
+residuals under its numerical scaling. Slack is measured in physical units,
+shadow values in currency per unit and their product in currency.
+The solver divides the maximum absolute complementarity product by
+the larger of one and total market size. Use checkEquilibrium() to
+assess individual equations and bilateral participation at stored prices.
 }
 \description{
 Inspect vertical policy equilibrium diagnostics

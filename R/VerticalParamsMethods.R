@@ -11,7 +11,8 @@ setMethod(
     up <- object@up
     down <- object@down
     sigma <- 0.1
-    if (grepl("Nest", class(object))) {
+    nests <- NULL
+    if (methods::is(down, "LogitNests")) {
       nests <- down@nests
       sigma <- rep(0.1, nlevels(nests))
       names(sigma) <- levels(nests)
@@ -60,14 +61,32 @@ setMethod(
     alphaStart <- -1 / (marginsDown[firstAvail] * (1 - sharesDown[firstAvail]))
     parmStart <- c(alphaStart, bStart)
 
-    div <- tcrossprod(1 / (1 - sharesDown), sharesDown) * sharesDown
-    diag(div) <- -sharesDown
-    div <- as.vector(div)
+    # Invert the within-nest probabilities before normalizing utility.
+    # With no outside option normalize relative to the chosen product.
+    utility <- log(sharesDown) - log(idxShare)
+    if (!is.null(nests)) {
+      within <- sharesDown / stats::ave(sharesDown, nests, FUN = sum)
+      correction <- (1 - unname(sigma[as.character(nests)])) * log(within)
+      utility <- utility - correction
+      if (!is.na(idx)) utility <- utility - utility[idx]
+    }
+    price_gap <- (if (is2nd) pricesUp else pricesDown) - idxPrice
+    terms <- .vertical_demand_terms(sharesDown, 1, nests, sigma)
+    div <- terms$diversion
 
     vertFirms <- intersect(owner.up.pre, owner.down.pre)
     ownerDownMat <- ownerToMatrix(down, preMerger = TRUE)
     ownerBargUpVert <- ownerToMatrix(up, preMerger = TRUE)
     ownerDownMatVertical <- matrix(0, nrow = nprods, ncol = nprods)
+
+    if (!is.null(nests)) {
+      # At observed shares the nested Jacobian is linear in alpha. Fit
+      # the markup scale instead of exponentiating extreme trial utilities.
+      j <- ownerDownMat * terms$jacobian
+      nested_inverse <- tryCatch(solve(j), error = function(e) MASS::ginv(j))
+      markup_unit <- drop(nested_inverse %*% sharesDown)
+      parmStart[1] <- 1
+    }
 
     minD <- function(theta) {
       alpha <- theta[1]
@@ -91,27 +110,28 @@ setMethod(
         ownerBargDownVert[vertrows, owner.down.pre == v] <- -1
       }
 
-      down@ownerPre <- ownerDownMat
-      if (is2nd) {
-        mval <- log(sharesDown) - log(idxShare) - alpha * (pricesUp - idxPrice)
+      if (!is.null(nests)) {
+        marginsCandDown <- -theta[1] / alphaStart * markup_unit -
+          drop(nested_inverse %*% ((ownerDownMatVertical * terms$jacobian) %*% marginsUp))
+        shareCandDown <- sharesDown
       } else {
-        mval <- log(sharesDown) - log(idxShare) - alpha * (pricesDown - idxPrice)
-      }
-      down@slopes <- list(alpha = alpha, meanval = mval, sigma = sigma)
-      marginsCandDown <- calcMargins(down, preMerger = TRUE, level = TRUE)
-      shareCandDown <- calcShares(down, preMerger = TRUE, revenue = FALSE)
+        down@ownerPre <- ownerDownMat
+        mval <- utility - alpha * price_gap
+        down@slopes <- list(alpha = alpha, meanval = mval, sigma = sigma)
+        marginsCandDown <- calcMargins(down, preMerger = TRUE, level = TRUE)
+        shareCandDown <- calcShares(down, preMerger = TRUE, revenue = FALSE)
 
-      if (!is2nd) {
-        elast <- -alpha * tcrossprod(sharesDown)
-        diag(elast) <- alpha * sharesDown + diag(elast)
-        elast.inv <- try(solve(ownerDownMat * elast), silent = TRUE)
-        if (any(class(elast.inv) == "try-error")) {
-          elast.inv <- MASS::ginv(ownerDownMat * elast)
+        if (!is2nd) {
+          elast <- alpha * terms$jacobian
+          elast.inv <- try(solve(ownerDownMat * elast), silent = TRUE)
+          if (any(class(elast.inv) == "try-error")) {
+            elast.inv <- MASS::ginv(ownerDownMat * elast)
+          }
+          marginsCandDown <- marginsCandDown -
+            elast.inv %*% ((ownerDownMatVertical * elast) %*% marginsUp)
         }
-        marginsCandDown <- marginsCandDown -
-          elast.inv %*% ((ownerDownMatVertical * elast) %*% marginsUp)
-      }
 
+      }
       depVar <- as.vector((ownerBargUpVert * div) %*% marginsUp)
       regressor <- as.vector((ownerBargDownVert * div) %*% marginsCandDown)
       err <- c(depVar - regressor, marginsDown - marginsCandDown,
@@ -123,6 +143,10 @@ setMethod(
     lowerB[1] <- -1e9
     upperB <- rep(0.99, length(parmStart))
     upperB[1] <- -1e-9
+    if (!is.null(nests)) {
+      lowerB[1] <- 1e-9
+      upperB[1] <- 1e9
+    }
     thetaOpt <- BB::BBoptim(
       parmStart, minD, lower = lowerB, upper = upperB,
       control = object@control.slopes, quiet = TRUE
@@ -132,14 +156,8 @@ setMethod(
         thetaOpt$message)
     }
 
-    alphaOpt <- thetaOpt$par[1]
-    if (!is2nd) {
-      mvalOpt <- log(sharesDown) - log(idxShare) -
-        alphaOpt * (pricesDown - idxPrice)
-    } else {
-      mvalOpt <- log(sharesDown) - log(idxShare) -
-        alphaOpt * (pricesUp - idxPrice)
-    }
+    alphaOpt <- if (is.null(nests)) thetaOpt$par[1] else alphaStart / thetaOpt$par[1]
+    mvalOpt <- utility - alphaOpt * price_gap
     bOpt <- thetaOpt$par[-1]
     bargparmPre <- bargparmPost <- bOpt[as.numeric(id)]
     bargparmPre[owner.up.pre == owner.down.pre] <- 1

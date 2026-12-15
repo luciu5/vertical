@@ -12,10 +12,9 @@ setMethod("hhi", "VertBargBertLogit", function(object, preMerger = TRUE,
   ownerUp <- ownerToMatrix(up, preMerger = preMerger)
   ownerDown <- ownerToMatrix(down, preMerger = preMerger)
 
-  # Policy auctions allocate physical output using gross wholesale prices.
+  # All second-score auctions allocate physical output using gross wholesale prices.
   # Match public vertical shares before applying the established HHI weights.
-  if (!is.null(.vertical_policy_state(object)) &&
-      methods::is(object, "VertBarg2ndLogit")) {
+  if (methods::is(object, "VertBarg2ndLogit")) {
     wholesale <- if (preMerger) up@pricePre else up@pricePost
     down@slopes$meanval <- down@slopes$meanval +
       down@slopes$alpha * (wholesale - down@priceOutside)
@@ -128,6 +127,9 @@ setMethod("calcDiagnostics", "VertBargBertLogit", function(object,
   obsUpMargins <- up@margins
   obsDownPrices <- down@prices
   obsDownMargins <- down@margins
+  # The auction constructor stores the observed per-award margin in dollars.
+  if (methods::is(object, "VertBarg2ndLogit"))
+    obsDownMargins <- obsDownMargins / down@prices
   obsShares <- down@shares
   obsShares <- obsShares / sum(obsShares, na.rm = TRUE)
   obsElast <- down@mktElast
@@ -186,63 +188,32 @@ setMethod("HypoMonTest", "VertBargBertLogit", function(object, prodIndex,
 #' @rdname vertical-methods
 #' @export
 setMethod("calcPriceDelta", "VertBargBertLogit", function(object,
-  levels = FALSE, market = FALSE, ...) {
-  up <- object@up
-  down <- object@down
-  if (!is.null(.vertical_policy_state(object))) {
-    delta <- list(up = up@pricePost - up@pricePre,
-      down = down@pricePost - down@pricePre)
-    base <- list(up = up@pricePre, down = down@pricePre)
-    if (market) {
-      s0 <- calcShares(object, TRUE)
-      s1 <- calcShares(object, FALSE)
-      delta <- list(up = sum(up@pricePost * s1, na.rm = TRUE) -
-          sum(up@pricePre * s0, na.rm = TRUE),
-        down = sum(down@pricePost * s1, na.rm = TRUE) -
-          sum(down@pricePre * s0, na.rm = TRUE))
-      base <- lapply(base, function(p) sum(p * s0, na.rm = TRUE))
+  levels = FALSE, market = FALSE, party = FALSE, isMax = FALSE,
+  index = c("paasche", "laspeyres"), ...) {
+  index <- match.arg(index)
+  keep <- .vertical_active_subset(object, TRUE) &
+    .vertical_active_subset(object, FALSE)
+  if (party) {
+    owners <- .vertical_merger_components(object)
+    keep <- keep & (owners$party_up | owners$party_down)
+  }
+  # Common physical weights isolate price changes from changes in volume.
+  if (market || party)
+    weights <- calcShares(object, preMerger = index == "laspeyres",
+                          revenue = FALSE)[keep]
+  change <- function(tier) {
+    p0 <- tier@pricePre
+    p1 <- tier@pricePost
+    if (market || party) {
+      if (!length(weights) || !all(is.finite(weights)) || sum(weights) <= 0)
+        return(NA_real_)
+      p0 <- stats::weighted.mean(p0[keep], weights)
+      p1 <- stats::weighted.mean(p1[keep], weights)
+    } else {
+      p0[!keep] <- p1[!keep] <- NA_real_
     }
-    if (!levels) delta <- Map(`/`, delta, base)
-    return(delta)
+    if (levels) return(p1 - p0)
+    ifelse(p0 > 0, (p1 - p0) / p0, NA_real_)
   }
-  chain_level <- object@chain_level
-  marginsPre <- calcMargins(object, preMerger = TRUE, level = TRUE)
-  marginsPost <- calcMargins(object, preMerger = FALSE, level = TRUE)
-  sharesPre <- calcShares(object, preMerger = TRUE, revenue = FALSE)
-  sharesPost <- calcShares(object, preMerger = FALSE, revenue = FALSE)
-  upMCPre <- ifelse(is.na(up@mcPre), 0, up@mcPre)
-  downMCPre <- ifelse(is.na(down@mcPre), 0, down@mcPre)
-  upPricePre <- up@pricePre
-  upMCPost <- ifelse(is.na(up@mcPost), 0, up@mcPost)
-  downMCPost <- ifelse(is.na(down@mcPost), 0, down@mcPost)
-  upPricePost <- up@pricePost
-  if (!market) {
-    mcDeltaUp <- upMCPost - upMCPre
-    mcDeltaDown <- downMCPost - downMCPre + upPricePost - upPricePre
-    upDelta <- marginsPost$up - marginsPre$up + mcDeltaUp
-    downDelta <- marginsPost$down - marginsPre$down + mcDeltaDown
-    if (chain_level == "retailer") upDelta <- rep(0, length(upDelta))
-    else if (chain_level == "wholesaler") downDelta <- rep(0, length(downDelta))
-    upPricePre <- up@pricePre
-    downPricePre <- down@pricePre
-  } else {
-    mcDeltaUp <- upMCPost * sharesPost - upMCPre * sharesPre
-    mcDeltaDown <- (downMCPost + upPricePost) * sharesPost -
-      (downMCPre + upPricePre) * sharesPre
-    upDelta <- marginsPost$up * sharesPost - marginsPre$up * sharesPre + mcDeltaUp
-    downDelta <- marginsPost$down * sharesPost - marginsPre$down * sharesPre + mcDeltaDown
-    upPricePre <- up@pricePre * sharesPre
-    downPricePre <- down@pricePre * sharesPre
-    upDelta <- sum(upDelta, na.rm = TRUE)
-    downDelta <- sum(downDelta, na.rm = TRUE)
-    if (chain_level == "retailer") upDelta <- 0
-    else if (chain_level == "wholesaler") downDelta <- 0
-    upPricePre <- sum(upPricePre, na.rm = TRUE)
-    downPricePre <- sum(downPricePre, na.rm = TRUE)
-  }
-  if (!levels) {
-    upDelta <- upDelta / upPricePre
-    downDelta <- downDelta / downPricePre
-  }
-  list(up = upDelta, down = downDelta)
+  list(up = change(object@up), down = change(object@down))
 })

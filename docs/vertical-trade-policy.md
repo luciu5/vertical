@@ -172,8 +172,8 @@ and `NA` prices and margins. Second-score products retain the source convention
 of `NA` inactive shares and quantities. Survivor demand and bargaining parameters
 are held fixed. A resumed result's pre-state uses its preceding active market.
 
-Known inherited limitation: nested Logit market elasticity reporting uses the
-inner antitrust normalization, which omits normalization by total inside share.
-This pre-existing reporting discrepancy affects pre and post states and is not
-changed by linked-product exit. Product derivatives, demand and equilibrium
-calculations retain their existing definitions.
+For nested Logit the vertical market elasticity divides the change in
+inside demand by the active inside share. The demand inversion conditions
+on a fixed within-nest scale of 0.1 and the observed within-nest shares.
+Auction quantities, revenues and concentration use the same wholesale
+adjustment to winning probabilities with and without policy.

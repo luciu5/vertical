@@ -102,6 +102,7 @@
   market = FALSE,
   insideOnly = FALSE,
   digits = 2,
+  index = c("paasche", "laspeyres"),
   ...
 )
 
@@ -119,7 +120,11 @@ or equilibrium solver.}
 
 \item{level}{Whether to return margin levels rather than shares of price.}
 
-\item{market}{Whether to aggregate results to the market level.}
+\item{market}{Whether to aggregate results. Summary HHI changes hold
+baseline inside shares fixed, using revenue by default. For separate
+equilibrium HHI values use hhi() at each tier and date. Its default
+weights are physical quantities. Market elasticity measures the response
+of inside sales to a proportional change in retail prices for nested Logit.}
 
 \item{revenue}{Whether shares or output should be revenue weighted.}
 
@@ -139,11 +144,15 @@ Hybrid and both-tier horizontal transactions return both tier values when
 
 \item{levels}{Whether changes are returned in levels.}
 
-\item{party}{Whether to return merging-party results only.}
+\item{party}{Aggregate over continuing links involved in new common
+control at either tier. An empty basket returns NA.}
 
-\item{isMax}{Whether to run a local profit-maximum check when supported.}
+\item{isMax}{Retained for compatibility. Price changes read stored values.}
 
-\item{index}{Price-index convention used for market aggregation.}
+\item{index}{Price baskets use post quantities for "paasche" (default)
+or pre quantities for "laspeyres". Both price the same continuing products
+at each tier. Level changes are weighted mean differences. Proportional
+changes divide by the weighted baseline price.}
 
 \item{parameters}{Whether a summary should print calibrated parameters.}
 

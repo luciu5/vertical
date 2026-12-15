@@ -77,7 +77,7 @@ test_that("A: upstream, downstream and both-tier tariffs satisfy physical net pr
 
 test_that("A: tariffs retain cross-tier portfolio gains and the nested removal outside option", {
   for (case in c("flat_vertical", "nested_bertrand")) {
-    fit <- suppressWarnings(vertical_calibrate(case))
+    fit <- suppressWarnings(if (case == "nested_bertrand") nested_policy_fit() else vertical_calibrate(case))
     tariff <- list(up = c(.08, .03, .06, .01), down = c(.03, .02, .04, 0))
     ownership_cases <- list(
       list(up = rep("U1", 4), down = c("U1", "U1", "D2", "D2")),
@@ -123,7 +123,7 @@ test_that("A: quota scarcity rents meet independent stationarity, feasibility an
 
 test_that("A: nested and integrated multiproduct quotas retain opposite-tier tariff opportunity costs", {
   for (case in c("flat_vertical", "nested_bertrand")) {
-    fit <- suppressWarnings(vertical_calibrate(case))
+    fit <- suppressWarnings(if (case == "nested_bertrand") nested_policy_fit() else vertical_calibrate(case))
     promoted <- as_vertical_trade_fit(fit)
     original <- policy_quantities(fit@model, retail = fit@model@down@pricePre, preMerger = TRUE)
     quota <- list(up = rep(Inf, 4), down = c(.8, Inf, .9, Inf))

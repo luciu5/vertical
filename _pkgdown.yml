@@ -32,6 +32,7 @@ reference:
   - merger_type
   - vertical_path_prices
   - vertical-methods
+  - vertical-equilibrium
   - vertical-reexports
 - title: Apply tariffs and quotas
   contents:
