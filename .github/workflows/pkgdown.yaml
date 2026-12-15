@@ -30,6 +30,13 @@ jobs:
           packages: any::pkgdown, any::knitr, any::rmarkdown, any::bookdown, any::ggplot2, any::BB, any::numDeriv, any::nleqslv, any::SQUAREM, any::MASS, github::luciu5/antitrust@master
           dependencies: '"hard"'
       - run: R CMD INSTALL .
+      - name: Link the site home page to rendered guides
+        run: |
+          sed -E \
+            -e 's@\((https://github.com/luciu5/vertical/blob/main/)?vignettes/([[:alnum:]_-]+)\.Rmd\)@(articles/\2.html)@g' \
+            -e 's@\(NEWS\.md\)@(news/index.html)@g' \
+            -e 's@\(doc/@(https://github.com/luciu5/vertical/blob/main/doc/@g' \
+            README.md > index.md
       - run: Rscript -e 'pkgdown::build_site_github_pages(dest_dir = ".scratch/pkgdown")'
       - uses: actions/upload-pages-artifact@v3
         with:
