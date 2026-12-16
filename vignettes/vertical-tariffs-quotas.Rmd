@@ -16,7 +16,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 Who bears a tariff when wholesale prices are negotiated? The `trade`
 package studies price responses in a single market. Here we follow the
-payment through two tiers. Compare a 2% tariff on wholesale purchases
+payment through two tiers. Compare a 2% deduction from gross wholesale payments
 with the same rate on retail purchases, then replace the tax with a quota.
 Only `vertical` and its dependencies are needed.
 
@@ -56,9 +56,11 @@ The [merger guide](linked-supply-chain-merger.html) illustrates this sensitivity
 The tariff is a fraction of the **gross purchaser price**. A supplier
 receives $(1-t_U)w$ from a wholesale payment $w$, and a retailer retains
 $(1-t_D)p$ from a consumer payment $p$ before paying the supplier.
-For a rate $a$ quoted on a net invoice, enter $a/(1+a)$. These are equal
-statutory rates on different tax bases. They will generally raise different
-amounts of revenue.
+For a statutory rate $a$ quoted on a net invoice, enter $a/(1+a)$.
+A 25% duty therefore requires `.25 / 1.25`, or `.20`. Entering `.25`
+directly implies a statutory rate of one third. The example uses a 2%
+gross deduction at each tier in turn. The tax bases differ, so revenue
+can differ too.
 
 ```{r tariff-comparison}
 tariff_result <- vertical::simulate(

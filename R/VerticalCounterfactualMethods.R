@@ -71,6 +71,24 @@
   current
 }
 
+.vertical_check_solver <- function(solver, isMax) {
+  if (!is.null(solver)) stop("Custom 'solver' selection is unsupported for vertical bargaining.")
+  if (!identical(isMax, FALSE))
+    stop("'isMax' must be FALSE. checkEquilibrium() checks first-order conditions only.")
+}
+
+.vertical_price_start <- function(model, start) {
+  n <- length(model@down@prices)
+  if (!is.list(start) || length(start) != 2L ||
+      !setequal(names(start), c("up", "down")) ||
+      !all(vapply(start, function(x)
+        is.numeric(x) && is.null(dim(x)) && length(x) == n && all(is.finite(x)),
+        logical(1)))) {
+    stop("'priceStart' requires a list of finite 'up' and 'down' vectors in fitted product order.")
+  }
+  start
+}
+
 .vertical_validate_costs <- function(model, mcDelta) {
   if (is.null(mcDelta)) {
     return(list(up = rep(0, length(model@up@prices)),
@@ -129,7 +147,15 @@
   model@up@mcPost <- costs$up
   model@down@mcPost <- costs$down
   if (is.null(.vertical_policy_state(model))) {
-    prices <- do.call(calcPrices, c(list(model, preMerger = FALSE), dots))
+    # Keep overrides local to the solve, including when a path is resumed.
+    trial <- model
+    if ("priceStart" %in% names(dots)) {
+      start <- .vertical_price_start(model, dots[["priceStart"]])
+      trial@up@priceStart <- start$up
+      trial@down@priceStart <- start$down
+      dots$priceStart <- NULL
+    }
+    prices <- do.call(calcPrices, c(list(trial, preMerger = FALSE), dots))
   } else {
     prices <- do.call(.vertical_policy_solve,
       c(list(model, preMerger = FALSE), dots))
@@ -278,16 +304,21 @@ setMethod("simulate_steps", "VerticalFit",
 #'   its current ownership. Simultaneous same-tier consolidation and
 #'   cross-tier integration are classified as a hybrid merger.
 #' @param mcDelta A list of upstream and downstream cost changes with `up` and `down`
-#'   vectors.
+#'   vectors. In fitted simulations, `mcDelta` and counterfactual `costs` use
+#'   proportional changes upstream and for Bertrand retailers. Second-score
+#'   downstream changes are additive currency per unit. Product summaries
+#'   report proportional shocks as percentages and additive shocks in levels.
 #' @param subset A logical vector selecting products that remain active in the
 #'   post-counterfactual state. It is intersected with the model's existing
 #'   active-product mask. Exiting a linked product removes both tiers' prices.
 #'   Inactive post-counterfactual products have `NA` prices,
 #'   margins, and revenues. Standard and nested Logit report zero shares and
 #'   quantities for them; second-score reports `NA` shares and quantities.
-#' @param priceStart,solver,isMax Retained for compatibility with the antitrust
-#'   lifecycle; the legacy vertical solver determines its own starting values,
-#'   algorithm, and checks.
+#' @param priceStart Optional list of finite `up` and `down` price vectors in
+#'   fitted product order, including exited products. Each step uses the supplied
+#'   starts for active prices being solved. Fixed prices are unchanged.
+#' @param solver Must be `NULL`. The vertical model selects its solver.
+#' @param isMax Must be `FALSE`. [checkEquilibrium()] checks first-order conditions only.
 #' @param capacitiesPost,bargpowerPost Unsupported non-vertical scenario
 #'   arguments that produce a deliberate error instead of being ignored.
 #' @param ... Additional arguments passed to the vertical price solver.
@@ -324,12 +355,13 @@ setMethod("simulate", "VerticalFit",
   function(object, ownerPost = NULL, mcDelta = NULL, subset = NULL,
            priceStart, capacitiesPost = NULL, bargpowerPost = NULL,
            solver = NULL, isMax = FALSE, ...) {
+    .vertical_check_solver(solver, isMax)
     dots <- list(...)
+    if (!missing(priceStart)) dots["priceStart"] <- list(priceStart)
     if (methods::is(ownerPost, "Counterfactual")) {
       conflicts <- c(
         if (!is.null(mcDelta)) "mcDelta",
         if (!is.null(subset)) "subset",
-        if (!missing(priceStart)) "priceStart",
         if (!is.null(capacitiesPost)) "capacitiesPost",
         if (!is.null(bargpowerPost)) "bargpowerPost"
       )

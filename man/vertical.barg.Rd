@@ -12,7 +12,7 @@ vertical.barg(
   ownerPreDown,
   ownerPostDown,
   nests = rep(NA, length(pricesDown)),
-  diversions = diversions,
+  diversions = NULL,
   mcDeltaDown = rep(0, length(pricesDown)),
   pricesUp,
   marginsUp,
@@ -54,9 +54,11 @@ ownership may combine horizontal consolidation with vertical integration.}
 \item{nests}{For nested Bertrand, supply one nonmissing group label
 per product. Singleton nests have scale one.}
 
-\item{diversions}{Optional downstream diversion matrix.}
+\item{diversions}{Unsupported. Link losses are computed from modeled demand.}
 
-\item{mcDeltaDown}{Downstream proportional cost changes.}
+\item{mcDeltaDown}{Downstream proportional cost changes in this direct
+constructor. In contrast, fitted second-score simulations take downstream
+cost changes in currency per unit.}
 
 \item{pricesUp}{Upstream prices.}
 
@@ -82,7 +84,7 @@ quantities for them; second-score reports \code{NA} shares and quantities.}
 
 \item{priceStartDown, priceStartUp}{Price solver starting values.}
 
-\item{isMax}{Retained for compatibility. Use checkEquilibrium() for first-order checks.}
+\item{isMax}{Must be \code{FALSE}. \code{\link[=checkEquilibrium]{checkEquilibrium()}} checks first-order conditions only.}
 
 \item{constrain}{How to pool retailer bargaining weights across contracts.
 Use "global" for one common weight (default), "pair" for each
@@ -101,7 +103,7 @@ differ even at zero tariffs and unrestricted quotas.}
 
 \item{labels}{Product labels.}
 
-\item{...}{Additional solver options.}
+\item{...}{Reserved. Additional arguments are rejected.}
 
 \item{sigma}{Supply one unnamed scale in (0, 1] or a numeric vector named
 by nest, including every non-singleton nest. One gives flat Logit.
@@ -131,7 +133,8 @@ It jointly minimizes squared retail markup and bargaining residuals
 in currency units, profiling bargaining weights within their bounds.
 Each negotiated supplier margin must be observed. The Jacobian of
 observed retail markup predictions with respect to demand parameters
-must have full column rank at initialization and at the solution.
+must have full column rank at the solution. If the initial scale of
+0.5 gives deficient rank, calibration tries alternative starting scales.
 This local check cannot establish strong or global identification.
 If a retailer controls an entire nest, its markup may contain no
 information about substitution within that nest. Supply external

@@ -1,5 +1,5 @@
 .vertical_policy_solve <- function(object, preMerger = TRUE,
-                                   policy_control = list(), ...) {
+                                   policy_control = list(), priceStart, ...) {
   if (length(list(...))) stop("unsupported vertical policy solver argument")
   controls <- utils::modifyList(list(tol = 1e-8, maxit = 500L,
     max_active_sets = 100L), policy_control)
@@ -24,6 +24,11 @@
   fixed <- start
   solve_indices <- switch(object@chain_level, full = seq_len(2L * n),
     retailer = n + seq_len(n), wholesaler = seq_len(n))
+  if (!missing(priceStart)) {
+    supplied <- .vertical_price_start(object, priceStart)
+    trial <- c(supplied$up[active], supplied$down[active])
+    start[solve_indices] <- trial[solve_indices]
+  }
   capacity <- pmin(values$capacity$up[active], values$capacity$down[active])
   finite <- is.finite(capacity)
   binding <- rep(FALSE, n)

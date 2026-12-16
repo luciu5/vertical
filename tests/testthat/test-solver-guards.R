@@ -93,3 +93,35 @@ test_that("quota cycling and invalid stationary candidates cannot be accepted", 
   shadow <- 1
   expect_error(simulate(fit, change), "failed FOC or quota complementarity")
 })
+
+test_that("tier starts reach both solvers without changing the baseline or fixed prices", {
+  fit <- reporting_fit()
+  policy <- as_vertical_trade_fit(fit)
+  original <- stored_prices(fit)
+  starts <- lapply(original, function(x) 1.01 * x)
+  attempt <- vertical:::.vertical_solver_attempt
+  testthat::local_mocked_bindings(.vertical_solver_attempt = function(start, ...) {
+    if (is.null(first)) first <<- start
+    attempt(start, ...)
+  }, .package = "vertical")
+  owner <- list(down = c("D1", "D1", "D3", "D4"))
+  cf <- counterfactual(ownership = owner)
+  for (obj in list(fit, policy)) {
+    first <- NULL
+    result <- simulate(obj, cf, priceStart = starts)
+    expect_equal(unname(first), unname(c(starts$up, starts$down)))
+    expect_equal(stored_prices(result), original)
+    expect_equal(stored_prices(result, FALSE), stored_prices(simulate(fit, owner), FALSE),
+                 tolerance = 1e-6)
+    expect_error(simulate(obj, cf, priceStart = list(up = 1)), "priceStart")
+    expect_error(simulate(obj, cf, solver = "zeta"), "solver")
+    expect_error(simulate(obj, cf, isMax = TRUE), "isMax")
+  }
+  partial <- update(fit, chain_level = "retailer")
+  first <- NULL
+  result <- simulate(partial, owner, priceStart = starts)
+  expect_equal(unname(first), unname(starts$down))
+  expect_equal(unname(result@up@pricePost), unname(partial@model@up@prices))
+  expect_error(simulate(fit, owner, isMax = TRUE), "isMax")
+  expect_error(simulate(fit, owner, solver = "zeta"), "solver")
+})

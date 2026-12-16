@@ -28,7 +28,10 @@ its current ownership. Simultaneous same-tier consolidation and
 cross-tier integration are classified as a hybrid merger.}
 
 \item{mcDelta}{A list of upstream and downstream cost changes with \code{up} and \code{down}
-vectors.}
+vectors. In fitted simulations, \code{mcDelta} and counterfactual \code{costs} use
+proportional changes upstream and for Bertrand retailers. Second-score
+downstream changes are additive currency per unit. Product summaries
+report proportional shocks as percentages and additive shocks in levels.}
 
 \item{subset}{A logical vector selecting products that remain active in the
 post-counterfactual state. It is intersected with the model's existing
@@ -37,12 +40,16 @@ Inactive post-counterfactual products have \code{NA} prices,
 margins, and revenues. Standard and nested Logit report zero shares and
 quantities for them; second-score reports \code{NA} shares and quantities.}
 
-\item{priceStart, solver, isMax}{Retained for compatibility with the antitrust
-lifecycle; the legacy vertical solver determines its own starting values,
-algorithm, and checks.}
+\item{priceStart}{Optional list of finite \code{up} and \code{down} price vectors in
+fitted product order, including exited products. Each step uses the supplied
+starts for active prices being solved. Fixed prices are unchanged.}
 
 \item{capacitiesPost, bargpowerPost}{Unsupported non-vertical scenario
 arguments that produce a deliberate error instead of being ignored.}
+
+\item{solver}{Must be \code{NULL}. The vertical model selects its solver.}
+
+\item{isMax}{Must be \code{FALSE}. \code{\link[=checkEquilibrium]{checkEquilibrium()}} checks first-order conditions only.}
 
 \item{...}{Additional arguments passed to the vertical price solver.}
 }

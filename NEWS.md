@@ -1,5 +1,10 @@
 # vertical 0.3.0
 
+- Report fitted second-score downstream cost shocks in currency per unit in product summaries.
+- Reject unused calibration arguments, empirical diversion matrices and unsupported solver or maximum checks.
+- Use `priceStart = list(up = ..., down = ...)` for merger and policy simulations.
+- Try alternative nesting scales when the initial Jacobian lacks rank and report local identification diagnostics.
+
 - Second-score auctions now require `chain_level = "full"`. Earlier ordinary
   simulations silently solved both tiers for partial-chain requests.
 - Bertrand pricing now stops with solver diagnostics when no candidate

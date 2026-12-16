@@ -59,7 +59,7 @@
 
   # Test local identification from retail margins alone. Pooled bargaining
   # restrictions must not be the sole source of information about nesting.
-  check_rank <- function(x) {
+  spectrum <- function(x) {
     h <- 1e-5
     base <- evaluate(x)$md
     jac <- vapply(seq_along(x), function(i) {
@@ -67,13 +67,14 @@
       shifted[i] <- x[i] - h
       (base - evaluate(shifted)$md) / h
     }, numeric(length(base)))
-    d <- svd(jac, nu = 0, nv = 0)$d
-    if (min(d) <= max(d) * 1e-7) unidentified()
+    svd(jac, nu = 0, nv = 0)$d
   }
   initial <- stats::median(abs(md_obs[observed]))
   if (initial <= 0) stop("Calibrating sigma requires nonzero downstream margins.")
-  start <- c(log(initial), rep(log(.5), nscale))
-  check_rank(start)
+  full_rank <- function(d) min(d) > max(d) * 1e-7
+  # Equal scales can conceal variation available at distinct scales.
+  start <- .vertical_nesting_start(initial, nscale, function(x) full_rank(spectrum(x)))
+  if (is.null(start)) unidentified()
   opt <- stats::nlminb(start, function(x) evaluate(x)$loss / initial^2,
     lower = c(-Inf, rep(log(1e-6), nscale)), upper = c(Inf, rep(0, nscale)),
     control = list(rel.tol = 1e-9, abs.tol = 1e-18,
@@ -82,6 +83,23 @@
     stop("Nested calibration failed: ", opt$message, ". Supply 'sigma' or review margins.")
   if (any(opt$par[-1L] <= log(1e-6) + 1e-7))
     stop("Nesting scale reached the numerical lower bound. Supply 'sigma'.")
-  check_rank(opt$par)
-  evaluate(opt$par)
+  d <- spectrum(opt$par)
+  if (!full_rank(d)) unidentified()
+  result <- evaluate(opt$par)
+  result$identification <- list(initial_scales = exp(start[-1L]),
+    singular_values = d, condition_number = max(d) / min(d))
+  result
+}
+
+.vertical_nesting_start <- function(initial, nscale, acceptable) {
+  candidates <- list(rep(.5, nscale), rep(.25, nscale), rep(.8, nscale))
+  if (nscale > 1L) {
+    distinct <- seq(.2, .9, length.out = nscale)
+    candidates <- c(candidates, list(distinct, rev(distinct)))
+  }
+  for (scales in candidates) {
+    x <- log(c(initial, scales))
+    if (acceptable(x)) return(x)
+  }
+  NULL
 }

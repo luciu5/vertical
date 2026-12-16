@@ -23,7 +23,11 @@ setMethod("summary", "VertBargBertLogit", function(object, revenue = TRUE,
   }
   sumlabels <- paste("shares", c("Pre", "Post"), sep = "")
   mcDeltaUp <- up@mcDelta * 100
-  mcDeltaDown <- down@mcDelta * 100
+  # Fitted auction paths use an additive downstream cost primitive.
+  # Direct legacy calls still take proportional shocks at both tiers.
+  additive <- object@supplyDown == "2nd" &&
+    isTRUE(attr(object, "vertical_cost_state_initialized"))
+  mcDeltaDown <- if (additive) down@mcDelta else down@mcDelta * 100
   outDelta <- if (levels) outPost - outPre else (outPost / outPre - 1) * 100
 
   components <- .vertical_merger_components(object)
@@ -146,7 +150,13 @@ setMethod("summary", "VertBargBertLogit", function(object, revenue = TRUE,
     results <- cbind(isParty, results)
     rownames(results) <- down@labels
     cat("\n\tNotes: '*' indicates merging parties' products.\n ")
-    if (levels) cat("\tDeltas are level changes.\n") else cat("\tDeltas are percent changes.\n")
+    if (levels) cat("\tPrice changes are in levels. Share changes are in percentage points.\n") else
+      cat("\tPrice and share changes are percentages.\n")
+    if (any(mcDeltaUp != 0)) cat("\tmcDeltaUp is a percentage.\n")
+    if (any(mcDeltaDown != 0)) {
+      if (additive) cat("\tmcDeltaDown is in currency per unit.\n") else
+        cat("\tmcDeltaDown is a percentage.\n")
+    }
     if (revenue) cat("\tOutput is based on revenues.\n") else cat("\tOutput is based on units sold.\n")
   }
   cat("\n\n")

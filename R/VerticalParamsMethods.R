@@ -79,6 +79,7 @@ setMethod(
     if (fitted_nests) {
       fit <- .vertical_fit_nesting(spec, nests, sharesDown, marginsDown, marginsUp,
         od, ou, buyer, seller, integrated, id, down@control.slopes)
+      attr(down, "vertical_identification") <- fit$identification
       sigma <- fit$sigma
       alphaOpt <- fit$alpha
       bOpt <- fit$b

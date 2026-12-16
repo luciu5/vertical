@@ -92,3 +92,35 @@ test_that("internal transfers do not identify a bargaining weight or distort nes
   expect_equal(fit@parameters$down$sigma, c(red = .6, blue = .6), tolerance = 1e-5)
   expect_equal(unname(fit@parameters$bargpowerPre), c(1, .5, .5, .5), tolerance = 1e-5)
 })
+
+test_that("calibration cannot silently discard an attempted nesting or diversion restriction", {
+  a <- nest_data()
+  expect_error(do.call(calibrate, c(a, list(sigam = .4))), "sigam")
+  expect_error(do.call(calibrate, c(a, list(extra = 1, extra = 2))), "unique")
+  expect_error(do.call(calibrate, c(a, list(quantities = a$shares))), "quantities")
+  expect_error(do.call(calibrate, c(a, list(diversions = diag(4)))), "diversions")
+  expect_error(vertical.barg(diversions = diag(4)), "diversions")
+  expect_error(vertical.barg(sigam = .4), "sigam")
+  fit <- do.call(calibrate, a)
+  expect_error(update(fit, nest_contraint = FALSE), "nest_contraint")
+  expect_error(update(fit, isMax = TRUE), "isMax")
+})
+
+test_that("a singular pooled start does not preclude identified separate scales", {
+  start <- .vertical_nesting_start(2, 2L, function(x) x[2] != x[3])
+  expect_equal(exp(start[1]), 2)
+  expect_true(start[2] != start[3])
+  a <- nest_data(c(.4, .7))
+  fit <- do.call(calibrate, c(a, list(nest_constraint = FALSE)))
+  d <- fit@diagnostics$nesting_identification
+  # Independently differentiate the single-product markup formula.
+  s <- a$shares
+  w <- s / ave(s, a$nests, FUN = sum)
+  z <- c(.4, .4, .7, .7)
+  m <- a$margins * a$prices
+  dz <- m * (1 - w) / (1 - w + z * (w - s))
+  jac <- cbind(m, dz * (a$nests == "red"), dz * (a$nests == "blue"))
+  expect_equal(d$singular_values, svd(jac)$d, tolerance = 2e-5)
+  expect_equal(d$condition_number, kappa(jac, exact = TRUE), tolerance = 2e-5)
+  expect_null(update(fit, sigma = .6)@diagnostics$nesting_identification)
+})

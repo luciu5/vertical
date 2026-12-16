@@ -25,8 +25,10 @@
 #' @param nest_constraint With `sigma = NULL`, estimate one scale across
 #'   non-singleton nests (`TRUE`) or one per non-singleton nest (`FALSE`).
 #'   The separate `constrain` argument pools bargaining weights.
-#' @param diversions Optional downstream diversion matrix.
-#' @param mcDeltaDown Downstream proportional cost changes.
+#' @param diversions Unsupported. Link losses are computed from modeled demand.
+#' @param mcDeltaDown Downstream proportional cost changes in this direct
+#'   constructor. In contrast, fitted second-score simulations take downstream
+#'   cost changes in currency per unit.
 #' @param pricesUp Upstream prices.
 #' @param marginsUp Supplier operating profit per unit divided by its wholesale
 #'   price. Align both tiers in the same product order.
@@ -42,7 +44,7 @@
 #' @param insideSize Total inside units sold or awards won across the linked products.
 #' @param priceOutside Outside-good price.
 #' @param priceStartDown,priceStartUp Price solver starting values.
-#' @param isMax Retained for compatibility. Use checkEquilibrium() for first-order checks.
+#' @param isMax Must be `FALSE`. [checkEquilibrium()] checks first-order conditions only.
 #' @param constrain How to pool retailer bargaining weights across contracts.
 #'   Use "global" for one common weight (default), "pair" for each
 #'   supplier-retailer pair, "wholesaler" by supplier, or "retailer" by
@@ -56,13 +58,14 @@
 #'   differ even at zero tariffs and unrestricted quotas.
 #' @param control.slopes,control.equ Optimizer controls.
 #' @param labels Product labels.
-#' @param ... Additional solver options.
+#' @param ... Reserved. Additional arguments are rejected.
 #' @details Nested calibration inverts shares at each candidate scale.
 #'   It jointly minimizes squared retail markup and bargaining residuals
 #'   in currency units, profiling bargaining weights within their bounds.
 #'   Each negotiated supplier margin must be observed. The Jacobian of
 #'   observed retail markup predictions with respect to demand parameters
-#'   must have full column rank at initialization and at the solution.
+#'   must have full column rank at the solution. If the initial scale of
+#'   0.5 gives deficient rank, calibration tries alternative starting scales.
 #'   This local check cannot establish strong or global identification.
 #'   If a retailer controls an entire nest, its markup may contain no
 #'   information about substitution within that nest. Supply external
@@ -99,7 +102,7 @@ vertical.barg <- function(
     sharesDown, pricesDown, marginsDown,
     ownerPreDown, ownerPostDown,
     nests = rep(NA, length(pricesDown)),
-    diversions = diversions,
+    diversions = NULL,
     mcDeltaDown = rep(0, length(pricesDown)),
     pricesUp, marginsUp,
     ownerPreUp, ownerPostUp,
@@ -128,6 +131,9 @@ vertical.barg <- function(
     )
   }
 
+  if (...length()) stop("Unsupported vertical.barg() argument(s): ", paste(...names(), collapse = ", "))
+  if (!missing(diversions)) stop("Empirical 'diversions' are unsupported. Vertical models derive link losses from demand.")
+  .vertical_check_solver(NULL, isMax)
   supplyDown <- match.arg(supplyDown)
   constrain <- match.arg(constrain)
   chain_level <- match.arg(chain_level)
@@ -164,10 +170,8 @@ vertical.barg <- function(
     }
   }
 
-  if (missing(diversions)) {
-    diversions <- tcrossprod(1 / (1 - sharesDown), sharesDown)
-    diag(diversions) <- -1
-  }
+  diversions <- tcrossprod(1 / (1 - sharesDown), sharesDown)
+  diag(diversions) <- -1
 
   trapWarning(up <- new(
     "Bargaining", prices = pricesUp, shares = sharesDown,

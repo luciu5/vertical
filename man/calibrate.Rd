@@ -32,17 +32,21 @@ tiers only for common control.}
 
 \item{ownerPre}{Pre-counterfactual downstream ownership.}
 
-\item{quantities}{Retained for lifecycle signature compatibility; vertical
-bargaining calibration is share based.}
+\item{quantities}{Must be \code{NULL}. Vertical calibration uses shares.}
 
 \item{variant}{The vertical model variant, either \code{"standard"} or
 \code{"auction2nd"}. Second-score auctions require \code{chain_level = "full"}.}
 
 \item{...}{Upstream observations and model options passed to
 \code{\link[=vertical.barg]{vertical.barg()}}. \code{pricesUp}, \code{marginsUp}, and \code{ownerPreUp} are required.
+Use unique names. Unknown options and empirical \code{diversions} are rejected.
 For nested Logit pass \code{nests}. See \code{\link[=vertical.barg]{vertical.barg()}} for
 identification requirements. Read the fitted scales from
-\code{fit@parameters$down$sigma} and the mode from \code{fit@diagnostics$nesting}.}
+\code{fit@parameters$down$sigma} and the mode from \code{fit@diagnostics$nesting}.
+When estimating scales, \code{fit@diagnostics$nesting_identification} reports
+the initial scales and the singular values and condition number of the
+fitted retail markup Jacobian in log inverse price sensitivity and log
+scales. Larger condition numbers suggest weaker separation of parameters.}
 
 \item{sigma}{Supply one unnamed scale in (0, 1] or a numeric vector named
 by nest, including every non-singleton nest. One gives flat Logit.

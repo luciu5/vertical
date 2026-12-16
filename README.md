@@ -65,7 +65,10 @@ vertical::calcMC(fit)
 ```
 
 `calcMC(fit)` reports the recovered
-upstream and downstream costs.
+upstream and downstream costs. Calibration rejects unknown options and
+empirical diversion matrices. Diversion follows the fitted demand model.
+When estimating nested Logit scales, inspect
+`fit@diagnostics$nesting_identification` for local conditioning.
 
 ## Separate consolidation from integration
 

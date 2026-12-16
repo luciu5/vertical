@@ -14,7 +14,8 @@ setClass("VerticalTradeFit", contains = "VerticalFit",
 #'
 #' Promotion copies the fitted model without calibration or an equilibrium
 #' solve. Tariffs are fractions of gross purchaser prices, with seller
-#' receipts `(1 - tariff) * price`. Quotas are multiples of the originating
+#' receipts `(1 - tariff) * price`. Convert a statutory rate `a` using
+#' `a / (1 + a)`, so a 25 percent duty is entered as 0.20. Quotas are multiples of the originating
 #' fitted physical quantity. Missing tiers default to zero tariffs and
 #' infinite quotas. Policy changes use the antitrust Counterfactual API.
 #' @param object A fitted `VerticalFit`.
@@ -24,7 +25,9 @@ setClass("VerticalTradeFit", contains = "VerticalFit",
 #' @param counterfactual An antitrust `Counterfactual` containing supported
 #'   ownership, costs, tariff and quota changes.
 #' @param ownerPost A `Counterfactual` for the simulation method.
-#' @param mcDelta,subset,priceStart,capacitiesPost,bargpowerPost,solver,isMax
+#' @param priceStart Optional list of finite `up` and `down` price vectors in
+#'   fitted product order. Only active prices being solved use these starts.
+#' @param mcDelta,subset,capacitiesPost,bargpowerPost,solver,isMax
 #'   Legacy scenario arguments; supplying these with a policy counterfactual
 #'   is rejected. Linked-product exit removes both tiers through the antitrust Counterfactual API.
 #' @param last_result Last solved vertical policy model when resuming.
@@ -303,12 +306,14 @@ setMethod("simulate", "VerticalTradeFit",
     if (!methods::is(ownerPost, "Counterfactual")) {
       stop("VerticalTradeFit simulation requires an antitrust Counterfactual")
     }
-    if (!is.null(mcDelta) || !is.null(subset) || !missing(priceStart) ||
-        !is.null(capacitiesPost) || !is.null(bargpowerPost) ||
-        !is.null(solver) || isTRUE(isMax)) {
+    .vertical_check_solver(solver, isMax)
+    if (!is.null(mcDelta) || !is.null(subset) ||
+        !is.null(capacitiesPost) || !is.null(bargpowerPost)) {
       stop("cannot combine a vertical policy Counterfactual with legacy scenario arguments")
     }
-    .vertical_run_counterfactual(object, ownerPost, list(...))
+    dots <- list(...)
+    if (!missing(priceStart)) dots["priceStart"] <- list(priceStart)
+    .vertical_run_counterfactual(object, ownerPost, dots)
   })
 
 #' @rdname as_vertical_trade_fit

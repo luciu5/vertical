@@ -131,12 +131,16 @@ setClass(
     insideSize = if (is.null(dots$insideSize)) NA_real_ else dots$insideSize,
     priceOutside = if (is.null(dots$priceOutside)) 0 else dots$priceOutside
   )
-  optional <- intersect(names(dots), c(
-    "diversions", "normIndex", "subset", "priceStartDown", "priceStartUp",
+  optional <- c(
+    "diversions", "normIndex", "priceStartDown", "priceStartUp",
     "isMax", "constrain", "chain_level", "control.slopes", "control.equ",
     "labels", "sigma", "nest_constraint"
-  ))
-  c(args, dots[optional])
+  )
+  unsupported <- setdiff(names(dots), c(optional, "supplyDown", "nests",
+    "pricesUp", "marginsUp", "ownerPreUp", "insideSize", "priceOutside"))
+  if (length(unsupported))
+    stop("Unknown vertical calibration argument(s): ", paste(unsupported, collapse = ", "))
+  c(args, dots[intersect(names(dots), optional)])
 }
 
 #' Calibrate a vertical bargaining model
@@ -150,16 +154,20 @@ setClass(
 #'   Use the same product order at both tiers and the same owner ID across
 #'   tiers only for common control.
 #' @param ownerPre Pre-counterfactual downstream ownership.
-#' @param quantities Retained for lifecycle signature compatibility; vertical
-#'   bargaining calibration is share based.
+#' @param quantities Must be `NULL`. Vertical calibration uses shares.
 #' @param variant The vertical model variant, either `"standard"` or
 #'   `"auction2nd"`. Second-score auctions require `chain_level = "full"`.
 #' @inheritParams vertical.barg
 #' @param ... Upstream observations and model options passed to
 #'   [vertical.barg()]. `pricesUp`, `marginsUp`, and `ownerPreUp` are required.
+#'   Use unique names. Unknown options and empirical `diversions` are rejected.
 #'   For nested Logit pass `nests`. See [vertical.barg()] for
 #'   identification requirements. Read the fitted scales from
 #'   `fit@parameters$down$sigma` and the mode from `fit@diagnostics$nesting`.
+#'   When estimating scales, `fit@diagnostics$nesting_identification` reports
+#'   the initial scales and the singular values and condition number of the
+#'   fitted retail markup Jacobian in log inverse price sensitivity and log
+#'   scales. Larger condition numbers suggest weaker separation of parameters.
 #' @return A `VerticalFit` retaining the selected model, observed inputs,
 #'   calibrated parameters and equilibrium model. Baseline readers such as
 #'   [calcMC()] return results directly from the fit. For a merger or policy
@@ -183,6 +191,10 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
                       variant = "standard", ..., sigma = NULL,
                       nest_constraint = TRUE) {
   dots <- list(...)
+  if (!is.null(quantities)) stop("Vertical calibration uses 'shares', not 'quantities'.")
+  if (length(dots) && (is.null(names(dots)) || any(!nzchar(names(dots))) ||
+                       anyDuplicated(names(dots))))
+    stop("Supply unique, nonempty names for vertical calibration options.")
   if (!missing(sigma)) dots["sigma"] <- list(sigma)
   if (!missing(nest_constraint)) dots$nest_constraint <- nest_constraint
   if (inherits(demand, "vertical_model_spec")) {
@@ -242,6 +254,7 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
     diagnostics = list(
       status = "completed", source = "calibrated", route = "vertical",
       nesting = attr(model@down, "vertical_nesting")$mode,
+      nesting_identification = attr(model@down, "vertical_identification"),
       model_class = class(model)[[1L]], calibration_args = calibration_args,
       calibration_call = match.call(), warnings = captured$warnings,
       messages = captured$messages
@@ -287,6 +300,7 @@ update.VerticalFit <- function(object, ..., evaluate = TRUE) {
     if (length(specification_changes)) {
       stop("update() reruns the same demand, conduct, and variant calibration; vertical respecification is not supported")
     }
+    if (anyDuplicated(names(changes))) stop("update() requires unique argument names")
     call_args[names(changes)] <- changes
   }
   if (!isTRUE(evaluate)) {

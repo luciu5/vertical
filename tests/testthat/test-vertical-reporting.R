@@ -119,3 +119,13 @@ test_that("A: auction reports use wholesale-adjusted win odds and comparable mar
       expect_equal(hhi(x, pre, tier = tier), as.vector(HHI(q / sum(q), owner = if (tier == "downstream") a$ownerPreDown else if (pre) a$ownerPreUp else a$ownerPostUp)))
   }
 })
+
+test_that("fitted auction summaries distinguish downstream currency from upstream percent", {
+  fit <- vertical_calibrate("second_score")
+  shock <- rep(-.01, 4)
+  x <- simulate(fit, counterfactual(costs = list(up = shock, down = shock)))
+  report <- capture.output(tab <- summary(x))
+  expect_equal(tab$mcDeltaDown, unname(calcMC(x, FALSE)$down - calcMC(fit)$down))
+  expect_equal(tab$mcDeltaUp, rep(-1, 4))
+  expect_true(any(grepl("mcDeltaDown is in currency per unit", report)))
+})

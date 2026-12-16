@@ -25,6 +25,18 @@ at each tier is that tier's operating profit per unit divided by **its own
 price**. The retailer margin is after paying the wholesale price. A wholesale
 price is a transfer within the chain, not an additional physical production cost.
 
+Use `vertical::calibrate()` for both tiers and `antitrust::calibrate()` for
+the retail-only comparison, regardless of package attachment order. The
+linked model takes proportional margins even for second-score auctions.
+For example, a conditional markup of 2 on a winning price of 10 enters as
+.20 here and as 2 in the standalone `antitrust` Logit auction. Enter a
+missing margin as `NA` where permitted. Zero asserts zero markup.
+
+For a fitted second-score model, a `costs` entry of `-.10` cuts an upstream
+cost by 10% or a downstream cost by 0.10 currency units, depending on
+the tier. For Bertrand fits and the direct `vertical.barg()` constructor,
+both tiers take proportional cost changes.
+
 With Logit price sensitivity -1, each independent retailer's
 dollar markup is `1 / (1 - share)`. We construct wholesale prices so that
 the supplier earns the same markup. This makes the bargaining split easy
@@ -146,6 +158,21 @@ For integrated products the model sets the upstream operating margin to
 zero. Wholesale transfers equal production costs in this example.
 The combined owner can earn profits downstream.
 
+To check sensitivity to starting values, solve the same merger from higher
+prices. Only the initial guess changes. Agreement provides evidence of
+numerical stability but does not establish uniqueness or optimality.
+
+```{r price-start}
+retry <- vertical::simulate(fit, hybrid, priceStart = list(
+  up = 1.05 * prices_up, down = 1.05 * prices_down))
+gap <- vertical::calcPriceDelta(retry)$down - vertical::calcPriceDelta(result)$down
+stopifnot(max(abs(gap)) < 1e-6)
+```
+
+The model selects its solver. Requests for another `solver` or
+`isMax = TRUE` fail explicitly. Use `vertical::checkEquilibrium()` for
+first-order checks.
+
 ## When does the hybrid merger raise prices?
 
 Keep both sets of observed prices, quantities and retailer margins fixed.
@@ -262,6 +289,14 @@ provide enough independent information. If one retailer owns every
 product in a nest, switching within that nest can leave its total sales
 unchanged. To impose external estimates use, for example,
 `sigma = c(A = .7, B = .9)`. The former fixed scale requires `sigma = .1`.
+
+Calibration derives diversion from the demand model and rejects supplied
+diversion matrices. Inspect `nested@diagnostics$nesting_identification` for
+the starting scales, singular values and condition number. Here the condition
+number is `r signif(nested@diagnostics$nesting_identification$condition_number, 3)`.
+A large value means the predicted retail markups respond much less to some
+parameter combinations than to others. The rank check is local. It cannot
+rule out another fit elsewhere.
 
 See [Tariffs and quotas in a fitted supply chain](vertical-tariffs-quotas.html)
 for policy experiments. The model follows Sheu and Taragin (2021),

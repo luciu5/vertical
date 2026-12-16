@@ -45,8 +45,11 @@ ownership, costs, tariff and quota changes.}
 
 \item{ownerPost}{A \code{Counterfactual} for the simulation method.}
 
-\item{mcDelta, subset, priceStart, capacitiesPost, bargpowerPost, solver, isMax}{Legacy scenario arguments; supplying these with a policy counterfactual
+\item{mcDelta, subset, capacitiesPost, bargpowerPost, solver, isMax}{Legacy scenario arguments; supplying these with a policy counterfactual
 is rejected. Linked-product exit removes both tiers through the antitrust Counterfactual API.}
+
+\item{priceStart}{Optional list of finite \code{up} and \code{down} price vectors in
+fitted product order. Only active prices being solved use these starts.}
 
 \item{last_result}{Last solved vertical policy model when resuming.}
 
@@ -66,7 +69,8 @@ counterfactual invisibly.
 \description{
 Promotion copies the fitted model without calibration or an equilibrium
 solve. Tariffs are fractions of gross purchaser prices, with seller
-receipts \code{(1 - tariff) * price}. Quotas are multiples of the originating
+receipts \code{(1 - tariff) * price}. Convert a statutory rate \code{a} using
+\code{a / (1 + a)}, so a 25 percent duty is entered as 0.20. Quotas are multiples of the originating
 fitted physical quantity. Missing tiers default to zero tariffs and
 infinite quotas. Policy changes use the antitrust Counterfactual API.
 }
