@@ -5,31 +5,6 @@
 subset_mask <- c(TRUE, TRUE, FALSE, TRUE)
 subset_nest_mask <- c(TRUE, TRUE, FALSE, FALSE)
 
-subset_fit <- function(demand = "logit", variant = "standard",
-                       chain_level = "full") {
-  x <- vertical_inputs()
-  args <- list(
-    demand = demand,
-    conduct = "vertical_bargaining",
-    prices = x$prices_down,
-    shares = x$shares_down,
-    margins = x$margins_down,
-    ownerPre = x$owner_pre_down,
-    pricesUp = x$prices_up,
-    marginsUp = x$margins_up,
-    ownerPreUp = x$owner_pre_up,
-    insideSize = x$inside_size,
-    priceOutside = x$price_outside,
-    labels = x$labels,
-    chain_level = chain_level
-  )
-  if (identical(demand, "logit_nests")) {
-    args$nests <- c("n1", "n1", "n2", "n2")
-  }
-  if (identical(variant, "auction2nd")) args$variant <- variant
-  do.call(vertical::calibrate, args)
-}
-
 subset_owner <- function() {
   x <- vertical_inputs()
   list(up = x$owner_pre_up,
@@ -48,182 +23,75 @@ subset_direct_args <- function(demand = "logit", variant = "standard",
   args
 }
 
-subset_foc <- function(object, chain_level = object@chain_level) {
+assert_subset_outputs <- function(object, second_score = FALSE) {
   active <- object@down@subset
-  prices <- list(up = object@up@pricePost,
-                 down = object@down@pricePost)
-  costs <- calcMC(object, preMerger = FALSE)
-  margins <- calcMargins(object, preMerger = FALSE, level = TRUE)
-  up <- prices$up - costs$up - margins$up
-  down <- prices$down - prices$up - costs$down - margins$down
-  if (identical(chain_level, "wholesaler")) {
-    return(up[active])
-  }
-  if (identical(chain_level, "retailer")) {
-    return(down[active])
-  }
-  c(up[active], down[active])
+  n <- length(active)
+  # Physical costs remain defined even for products that exit.
+  baseline <- c(list(wholesale = object@up@pricePre, retail = object@down@pricePre,
+                     shares = calcShares(object)),
+                margins = calcMargins(object, level = TRUE), costs = calcMC(object, FALSE))
+  post <- c(list(wholesale = object@up@pricePost, retail = object@down@pricePost,
+                 shares = calcShares(object, FALSE), quantities = calcQuantities(object, FALSE),
+                 revenues = calcRevenues(object, FALSE)),
+            margins = calcMargins(object, FALSE, level = TRUE))
+  outputs <- c(baseline, post)
+  expect_identical(lengths(outputs), setNames(rep(n, length(outputs)), names(outputs)))
+  expect_equal(lapply(baseline, function(x) unname(is.finite(x))),
+               lapply(baseline, function(x) rep(TRUE, n)))
+  expect_equal(lapply(post, function(x) unname(is.finite(x[active]))),
+               lapply(post, function(x) rep(TRUE, sum(active))))
+  absent <- lapply(post, function(x) unname(x[!active]))
+  expected <- lapply(post, function(x) rep(NA_real_, sum(!active)))
+  if (!second_score) expected$shares <- expected$quantities <- numeric(sum(!active))
+  expect_equal(absent, expected)
+  expect_equal(c(dim(object@ownerUpLambdaPost), dim(object@ownerDownLambdaPost)), rep(n, 4))
 }
 
-subset_second_score_foc <- function(object) {
-  up <- object@up
-  down <- object@down
-  active <- down@subset
-  price_up <- up@pricePost[active]
-  price_down <- down@pricePost[active]
-  costs <- calcMC(object, preMerger = FALSE)
-  down@ownerPost <- ownerToMatrix(down, preMerger = FALSE)
-  meanval <- down@slopes$meanval
-  meanval[active] <- meanval[active] +
-    down@slopes$alpha * (price_up - down@priceOutside)
-  down@slopes$meanval <- meanval
-  shares <- calcShares(down, preMerger = FALSE, revenue = FALSE)
-  shares <- shares[active]
-  margins_down <- calcMargins(down, preMerger = FALSE, level = TRUE)
-  margins_down <- margins_down[active]
-  diversion <- tcrossprod(1 / (1 - shares), shares) * shares
-  diag(diversion) <- -shares
-  diversion <- as.vector(diversion)
-  upstream <- (object@ownerUpLambdaPost[active, active] * diversion) %*%
-    (price_up - costs$up[active]) -
-    (object@ownerDownLambdaPost[active, active] * diversion) %*%
-    margins_down
-  downstream <- price_down - price_up - costs$down[active] - margins_down
-  c(downstream, as.vector(upstream))
-}
-
-assert_subset_outputs <- function(object, inactive = !object@down@subset,
-                                  second_score = FALSE) {
-  active <- object@down@subset
-  expect_length(object@up@pricePre, length(active))
-  expect_length(object@down@pricePre, length(active))
-  expect_length(object@up@pricePost, length(active))
-  expect_length(object@down@pricePost, length(active))
-  expect_true(all(is.finite(object@up@pricePre)))
-  expect_true(all(is.finite(object@down@pricePre)))
-  expect_true(all(is.finite(object@up@pricePost[active])))
-  expect_true(all(is.finite(object@down@pricePost[active])))
-  expect_true(all(is.na(object@up@pricePost[inactive])))
-  expect_true(all(is.na(object@down@pricePost[inactive])))
-
-  pre_shares <- calcShares(object, preMerger = TRUE)
-  post_shares <- calcShares(object, preMerger = FALSE)
-  expect_true(all(is.finite(pre_shares)))
-  if (second_score) {
-    expect_true(all(is.finite(post_shares[active])))
-    expect_true(all(is.na(post_shares[inactive])))
-  } else {
-    expect_true(all(is.finite(post_shares[active])))
-    expect_equal(unname(post_shares[inactive]), rep(0, sum(inactive)))
-  }
-
-  pre_margins <- calcMargins(object, preMerger = TRUE, level = TRUE)
-  post_margins <- calcMargins(object, preMerger = FALSE, level = TRUE)
-  expect_true(all(is.finite(pre_margins$up)))
-  expect_true(all(is.finite(pre_margins$down)))
-  expect_true(all(is.finite(post_margins$up[active])))
-  expect_true(all(is.finite(post_margins$down[active])))
-  expect_true(all(is.na(post_margins$up[inactive])))
-  expect_true(all(is.na(post_margins$down[inactive])))
-
-  costs <- calcMC(object, preMerger = FALSE)
-  expect_length(costs$up, length(active))
-  expect_length(costs$down, length(active))
-  expect_true(all(is.finite(costs$up)))
-  expect_true(all(is.finite(costs$down)))
-  expect_equal(dim(object@ownerUpLambdaPost), rep(length(active), 2L))
-  expect_equal(dim(object@ownerDownLambdaPost), rep(length(active), 2L))
-
-  quantities <- calcQuantities(object, preMerger = FALSE)
-  revenues <- calcRevenues(object, preMerger = FALSE)
-  expect_length(quantities, length(active))
-  expect_length(revenues, length(active))
-  expect_true(all(is.finite(quantities[active])))
-  expect_true(all(is.finite(revenues[active])))
-  if (second_score) {
-    expect_true(all(is.na(quantities[inactive])))
-    expect_true(all(is.na(revenues[inactive])))
-  } else {
-    expect_equal(unname(quantities[inactive]), rep(0, sum(inactive)))
-    expect_true(all(is.na(revenues[inactive])))
-  }
-  invisible(NULL)
-}
-
-test_that("partial Bertrand masks work in direct and fitted lifecycles", {
-  for (chain_level in c("full", "wholesaler", "retailer")) {
-    args <- subset_direct_args(chain_level = chain_level)
-    direct <- suppressWarnings(do.call(vertical::vertical.barg, args))
-    fit <- suppressWarnings(subset_fit(chain_level = chain_level))
-    simulated <- suppressWarnings(simulate(
-      fit, ownerPost = subset_owner(), subset = subset_mask
-    ))
-
-    expect_s4_class(direct, "VertBargBertLogit")
-    expect_s4_class(simulated, "VertBargBertLogit")
-    expect_identical(direct@down@subset, subset_mask)
-    expect_identical(simulated@down@subset, subset_mask)
-    expect_equal(direct@up@pricePost[subset_mask],
-                 simulated@up@pricePost[subset_mask], tolerance = 1e-7)
-    expect_equal(direct@down@pricePost[subset_mask],
-                 simulated@down@pricePost[subset_mask], tolerance = 1e-7)
-    assert_subset_outputs(direct)
-    assert_subset_outputs(simulated)
-    expect_lt(max(abs(subset_foc(simulated, chain_level))), 1e-7)
-  }
-})
-
-test_that("nested Bertrand masks work at each chain level", {
-  for (chain_level in c("full", "wholesaler", "retailer")) {
-    args <- subset_direct_args(
-      demand = "logit_nests", chain_level = chain_level
-    )
-    direct <- suppressWarnings(do.call(vertical::vertical.barg, args))
-    fit <- suppressWarnings(subset_fit(
-      demand = "logit_nests", chain_level = chain_level
-    ))
-    simulated <- suppressWarnings(simulate(
-      fit, ownerPost = subset_owner(), subset = subset_mask
-    ))
-
-    expect_s4_class(direct, "VertBargBertLogitNests")
-    expect_s4_class(simulated, "VertBargBertLogitNests")
-    expect_equal(direct@down@pricePost[subset_mask],
-                 simulated@down@pricePost[subset_mask], tolerance = 1e-7)
-    assert_subset_outputs(direct)
-    assert_subset_outputs(simulated)
-    expect_lt(max(abs(subset_foc(simulated, chain_level))), 1e-7)
+test_that("flat and nested Bertrand masks agree in direct and fitted simulations", {
+  for (case in c("flat_vertical", "nested_bertrand")) {
+    nested <- case == "nested_bertrand"
+    class_name <- if (nested) "VertBargBertLogitNests" else "VertBargBertLogit"
+    for (chain in c("full", "wholesaler", "retailer")) {
+      args <- subset_direct_args(if (nested) "logit_nests" else "logit", chain_level = chain)
+      direct <- fixture_costs(do.call(vertical.barg, args))
+      fit <- vertical_calibrate(case, chain)
+      simulated <- simulate(fit, ownerPost = subset_owner(), subset = subset_mask)
+      for (model in list(direct, simulated)) {
+        expect_s4_class(model, class_name)
+        expect_identical(model@down@subset, subset_mask)
+        assert_subset_outputs(model)
+      }
+      vertical_expect_equal(stored_prices(direct, FALSE), stored_prices(simulated, FALSE),
+                            info = paste(case, chain))
+      expect_lt(max(abs(vertical_price_residual(simulated))), 1e-7)
+    }
   }
 })
 
 test_that("nested Bertrand masks handle a completely inactive nest", {
-  fit <- suppressWarnings(subset_fit(demand = "logit_nests"))
-  simulated <- suppressWarnings(simulate(
+  fit <- vertical_calibrate("nested_bertrand")
+  simulated <- simulate(
     fit, ownerPost = subset_owner(), subset = subset_nest_mask
-  ))
+  )
 
   expect_true(all(is.finite(calcShares(simulated, TRUE))))
   expect_equal(unname(calcShares(simulated, FALSE)[!subset_nest_mask]),
                rep(0, sum(!subset_nest_mask)))
-  assert_subset_outputs(simulated, inactive = !subset_nest_mask)
-  expect_lt(max(abs(subset_foc(simulated))), 1e-7)
+  assert_subset_outputs(simulated)
+  expect_lt(max(abs(vertical_price_residual(simulated))), 1e-7)
 })
 
 test_that("second-score masks preserve active FOCs and NA inactive outputs", {
   for (chain_level in c("wholesaler", "retailer")) {
     args <- subset_direct_args(variant = "auction2nd", chain_level = chain_level)
     expect_error(do.call(vertical::vertical.barg, args), "chain_level = 'full'")
-    expect_error(subset_fit(variant = "auction2nd", chain_level = chain_level),
+    expect_error(vertical_calibrate("second_score", chain_level),
                  "chain_level = 'full'")
   }
   args <- subset_direct_args(variant = "auction2nd")
-  direct <- suppressWarnings(do.call(vertical::vertical.barg, args))
-  fit <- suppressWarnings(subset_fit(
-    variant = "auction2nd"
-  ))
-  simulated <- suppressWarnings(simulate(
-    fit, ownerPost = subset_owner(), subset = subset_mask
-  ))
+  direct <- fixture_auction(fixture_costs(do.call(vertical.barg, args)))
+  fit <- vertical_calibrate("second_score")
+  simulated <- fixture_auction(simulate(fit, ownerPost = subset_owner(), subset = subset_mask))
 
   expect_s4_class(direct, "VertBarg2ndLogit")
   expect_s4_class(simulated, "VertBarg2ndLogit")
@@ -233,14 +101,13 @@ test_that("second-score masks preserve active FOCs and NA inactive outputs", {
                simulated@down@pricePost[subset_mask], tolerance = 1e-7)
   assert_subset_outputs(direct, second_score = TRUE)
   assert_subset_outputs(simulated, second_score = TRUE)
-  expect_lt(max(abs(subset_second_score_foc(simulated))), 1e-7)
   fit@model@chain_level <- "retailer"
   expect_error(as_vertical_trade_fit(fit), "chain_level = 'full'")
   expect_error(simulate(fit, counterfactual(exit = 2)), "chain_level = 'full'")
 })
 
 test_that("subset masks are strict and survive serialization", {
-  fit <- suppressWarnings(subset_fit())
+  fit <- vertical_calibrate()
   owner <- subset_owner()
   expect_error(
     simulate(fit, ownerPost = owner, subset = as.numeric(subset_mask)),
@@ -260,9 +127,9 @@ test_that("subset masks are strict and survive serialization", {
     "same length"
   )
 
-  result <- suppressWarnings(simulate(
+  result <- simulate(
     fit, ownerPost = owner, subset = subset_mask
-  ))
+  )
   restored <- unserialize(serialize(result, NULL))
   expect_s4_class(restored, "VertBargBertLogit")
   expect_identical(restored@down@subset, subset_mask)

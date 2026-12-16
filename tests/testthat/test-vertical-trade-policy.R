@@ -2,7 +2,7 @@
 # distinct material failure; none uses the private policy residual as its oracle.
 
 test_that("A: neutral promotion cannot relabel unmodelled baseline tax receipts or rationing", {
-  fit <- suppressWarnings(vertical_calibrate())
+  fit <- vertical_calibrate()
   before <- serialize(fit, NULL)
   promoted <- as_vertical_trade_fit(fit)
   expect_identical(serialize(fit, NULL), before)
@@ -20,15 +20,7 @@ test_that("A: neutral promotion cannot relabel unmodelled baseline tax receipts 
 
 test_that("A: zero policy preserves ordinary simulation equilibria across all registered demand variants", {
   for (case in c("flat_vertical", "nested_bertrand", "second_score")) {
-    if (case == "second_score") {
-      x <- vertical_inputs()
-      fit <- suppressWarnings(vertical::calibrate("logit", prices = x$prices_down,
-        shares = x$shares_down, margins = x$margins_down,
-        ownerPre = x$owner_pre_down, pricesUp = x$prices_up,
-        marginsUp = x$margins_up, ownerPreUp = x$owner_pre_up,
-        insideSize = x$inside_size, priceOutside = x$price_outside,
-        variant = "auction2nd"))
-    } else fit <- suppressWarnings(vertical_calibrate(case))
+    fit <- vertical_calibrate(case)
     promoted <- as_vertical_trade_fit(fit)
     zero <- simulate(promoted, counterfactual(tariff = list(up = 0, down = 0)))
     # Second-score legacy pre/post outside-price normalization can differ.
@@ -36,7 +28,8 @@ test_that("A: zero policy preserves ordinary simulation equilibria across all re
     expect_equal(zero@up@pricePost, fit@model@up@pricePost, tolerance = 1e-6)
     expect_equal(zero@down@pricePost, fit@model@down@pricePost, tolerance = 1e-6)
     owners <- list(up = rep("U1", 4), down = fit@model@down@ownerPre)
-    plain <- suppressWarnings(simulate(fit, counterfactual(ownership = owners)))
+    ordinary <- function() simulate(fit, counterfactual(ownership = owners))
+    plain <- if (case == "second_score") fixture_auction(ordinary()) else ordinary()
     policy <- simulate(promoted, counterfactual(ownership = owners))
     expect_equal(policy@up@pricePost, plain@up@pricePost, tolerance = 1e-6)
     expect_equal(policy@down@pricePost, plain@down@pricePost, tolerance = 1e-6)
@@ -48,7 +41,7 @@ test_that("A: zero policy preserves ordinary simulation equilibria across all re
 })
 
 test_that("A: upstream, downstream and both-tier tariffs satisfy physical net profits and portfolio Nash FOCs", {
-  fit <- suppressWarnings(vertical_calibrate())
+  fit <- vertical_calibrate()
   promoted <- as_vertical_trade_fit(fit)
   policies <- list(list(up = c(.1, .03, 0, .04), down = 0),
     list(up = 0, down = c(.02, .05, 0, .03)),
@@ -77,7 +70,7 @@ test_that("A: upstream, downstream and both-tier tariffs satisfy physical net pr
 
 test_that("A: tariffs retain cross-tier portfolio gains and the nested removal outside option", {
   for (case in c("flat_vertical", "nested_bertrand")) {
-    fit <- suppressWarnings(if (case == "nested_bertrand") nested_policy_fit() else vertical_calibrate(case))
+    fit <- if (case == "nested_bertrand") nested_policy_fit() else vertical_calibrate(case)
     tariff <- list(up = c(.08, .03, .06, .01), down = c(.03, .02, .04, 0))
     ownership_cases <- list(
       list(up = rep("U1", 4), down = c("U1", "U1", "D2", "D2")),
@@ -87,8 +80,8 @@ test_that("A: tariffs retain cross-tier portfolio gains and the nested removal o
     for (ownership in ownership_cases) {
       model <- simulate(as_vertical_trade_fit(fit),
         counterfactual(tariff = tariff, ownership = ownership))
-      policy_expect_stationarity(model, tariff)
-      expect_equal(unname(calcQuantities(model, FALSE)), policy_quantities(model),
+      q <- policy_expect_stationarity(model, tariff)
+      expect_equal(unname(calcQuantities(model, FALSE)), q,
         tolerance = 1e-7)
       integrated <- ownership$up == ownership$down
       expect_equal((1 - tariff$up[integrated]) * model@up@pricePost[integrated],
@@ -98,7 +91,7 @@ test_that("A: tariffs retain cross-tier portfolio gains and the nested removal o
 })
 
 test_that("A: quota scarcity rents meet independent stationarity, feasibility and complementarity by tier", {
-  fit <- suppressWarnings(vertical_calibrate())
+  fit <- vertical_calibrate()
   promoted <- as_vertical_trade_fit(fit)
   original <- policy_quantities(fit@model, retail = fit@model@down@pricePre,
     wholesale = fit@model@up@pricePre, preMerger = TRUE)
@@ -119,11 +112,12 @@ test_that("A: quota scarcity rents meet independent stationarity, feasibility an
   mixed <- list(up = c(.8, Inf, Inf, Inf), down = c(Inf, Inf, .9, Inf))
   model <- simulate(promoted, counterfactual(quota = mixed))
   policy_expect_kkt(model, mixed, original)
+  expect_equal(calcPrices(model, FALSE), stored_prices(model, FALSE), tolerance = 1e-7)
 })
 
 test_that("A: nested and integrated multiproduct quotas retain opposite-tier tariff opportunity costs", {
   for (case in c("flat_vertical", "nested_bertrand")) {
-    fit <- suppressWarnings(if (case == "nested_bertrand") nested_policy_fit() else vertical_calibrate(case))
+    fit <- if (case == "nested_bertrand") nested_policy_fit() else vertical_calibrate(case)
     promoted <- as_vertical_trade_fit(fit)
     original <- policy_quantities(fit@model, retail = fit@model@down@pricePre, preMerger = TRUE)
     quota <- list(up = rep(Inf, 4), down = c(.8, Inf, .9, Inf))
@@ -141,7 +135,7 @@ test_that("A: nested and integrated multiproduct quotas retain opposite-tier tar
 })
 
 test_that("A: policy sequences and direct/path resume preserve original capacities and compounded costs", {
-  fit <- suppressWarnings(vertical_calibrate())
+  fit <- vertical_calibrate()
   promoted <- as_vertical_trade_fit(fit)
   first <- counterfactual(costs = list(up = rep(-.03, 4), down = rep(-.02, 4)),
     quota = list(up = c(.85, Inf, Inf, Inf)))
@@ -178,17 +172,12 @@ test_that("A: policy sequences and direct/path resume preserve original capaciti
 })
 
 test_that("A: second-score upstream tariffs retain winner probabilities and auction payment identities", {
-  x <- vertical_inputs()
-  fit <- suppressWarnings(vertical::calibrate("logit", prices = x$prices_down,
-    shares = x$shares_down, margins = x$margins_down,
-    ownerPre = x$owner_pre_down, pricesUp = x$prices_up,
-    marginsUp = x$margins_up, ownerPreUp = x$owner_pre_up,
-    insideSize = x$inside_size, priceOutside = x$price_outside,
-    variant = "auction2nd"))
+  fit <- vertical_calibrate("second_score")
   promoted <- as_vertical_trade_fit(fit)
   tariff <- list(up = c(.05, .1, 0, .02), down = 0)
   model <- simulate(promoted, counterfactual(tariff = tariff))
   q <- policy_expect_stationarity(model, tariff)
+  expect_equal(calcPrices(model, FALSE), stored_prices(model, FALSE), tolerance = 1e-7)
   shares <- q / model@down@mktSize
   firm <- vapply(seq_along(shares), function(j)
     sum(shares[model@down@ownerPost == model@down@ownerPost[j]]), numeric(1))
@@ -205,7 +194,7 @@ test_that("A: second-score upstream tariffs retain winner probabilities and auct
 })
 
 test_that("A: unsupported rationing and exit fail before solving an economically different model", {
-  fit <- as_vertical_trade_fit(suppressWarnings(vertical_calibrate()))
+  fit <- as_vertical_trade_fit(vertical_calibrate())
   expect_error(simulate(fit, counterfactual(tariff = list(up = .1),
     quota = list(up = c(Inf, .8, Inf, Inf)))), "same tier")
   expect_error(simulate(fit, counterfactual(quota = list(up = .8, down = .9))),
@@ -224,13 +213,7 @@ test_that("A: unsupported rationing and exit fail before solving an economically
 # Category A: inner auction demand omits the negotiated-transfer adjustment;
 # an HHI report can otherwise stay fixed while actual winner shares change.
 test_that("A: policy auction concentration uses physical winner shares", {
-  x <- vertical_inputs()
-  fit <- suppressWarnings(vertical::calibrate("logit", prices = x$prices_down,
-    shares = x$shares_down, margins = x$margins_down,
-    ownerPre = x$owner_pre_down, pricesUp = x$prices_up,
-    marginsUp = x$margins_up, ownerPreUp = x$owner_pre_up,
-    insideSize = x$inside_size, priceOutside = x$price_outside,
-    variant = "auction2nd"))
+  fit <- vertical_calibrate("second_score")
   result <- simulate(as_vertical_trade_fit(fit),
     counterfactual(tariff = list(up = c(.2, .1, 0, .04))))
   quantity <- policy_quantities(result)
@@ -247,7 +230,7 @@ test_that("A: policy auction concentration uses physical winner shares", {
 })
 
 test_that("A: a tariff and a resumed named ownership change retain gross prices and Nash incentives", {
-  fit <- suppressWarnings(as_vertical_trade_fit(vertical_calibrate()))
+  fit <- as_vertical_trade_fit(vertical_calibrate())
   tariff <- list(up = c(.08, .04, .05, .02), down = .03)
   update_up <- counterfactual(
     tariff = tariff, ownership = list(up = c(product2 = "U1")), label = "Tariff and merger"
@@ -256,7 +239,7 @@ test_that("A: a tariff and a resumed named ownership change retain gross prices 
     up = c("U1", "U1", "U1", "U2"), down = c("D1", "D1", "D2", "D2")
   )))
   single <- simulate(fit, update_up)
-  vertical_expect_equal(calcPrices(single, FALSE), calcPrices(positional, FALSE))
+  vertical_expect_equal(stored_prices(single, FALSE), stored_prices(positional, FALSE))
   policy_expect_stationarity(single, tariff)
 
   path <- simulate(fit, add_step(update_up, exit = "product3", label = "Linked exit"))

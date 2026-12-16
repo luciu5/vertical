@@ -99,20 +99,21 @@ policy_expect_stationarity <- function(model, tariff = list(up = 0, down = 0),
 policy_expect_kkt <- function(model, quota, original_quantity,
                               tariff = list(up = 0, down = 0)) {
   diagnostics <- vertical_policy_diagnostics(model)
-  q <- policy_quantities(model)
   shadow <- lapply(diagnostics[c("up", "down")], `[[`, "shadow_value")
-  policy_expect_stationarity(model, tariff, shadow)
+  q <- policy_expect_stationarity(model, tariff, shadow)
   for (tier in c("up", "down")) {
     cap <- ifelse(is.infinite(quota[[tier]]), Inf,
       quota[[tier]] * original_quantity)
     finite <- is.finite(cap)
     expect_equal(unname(diagnostics[[tier]]$capacity), unname(cap), tolerance = 1e-8)
     expect_equal(unname(diagnostics[[tier]]$quantity), unname(q), tolerance = 1e-8)
-    expect_true(all(q[finite] <= cap[finite] + 1e-7))
     expect_true(all(shadow[[tier]] >= -1e-9))
     expect_equal(shadow[[tier]][!finite], rep(0, sum(!finite)))
-    expect_equal(shadow[[tier]][finite] * (cap[finite] - q[finite]),
-      rep(0, sum(finite)), tolerance = 1e-6)
+    if (any(finite)) {
+      slack <- cap[finite] - q[finite]
+      expect_true(all(slack >= -1e-7))
+      expect_equal(shadow[[tier]][finite] * slack, rep(0, sum(finite)), tolerance = 1e-6)
+    }
   }
   invisible(diagnostics)
 }
@@ -132,9 +133,9 @@ nested_policy_fit <- function() {
   diag(recaptured) <- 0
   # Equal bargaining weights equate the two portfolio gains on each link.
   u <- solve(diag(s) - recaptured, gain)
-  calibrate("logit_nests", prices = a$pricesDown, shares = s,
+  fixture_costs(calibrate("logit_nests", labels = a$labels, prices = a$pricesDown, shares = s,
     margins = m / a$pricesDown, ownerPre = a$ownerPreDown,
     pricesUp = a$pricesUp, marginsUp = u / a$pricesUp,
     ownerPreUp = a$ownerPreUp, insideSize = a$insideSize,
-    priceOutside = a$priceOutside, nests = a$nests)
+    priceOutside = a$priceOutside, nests = a$nests))
 }

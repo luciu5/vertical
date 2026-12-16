@@ -1,5 +1,5 @@
 test_that("vertical lifecycle dispatch is explicit", {
-  fit <- vertical_calibrate()
+  fit <- vertical_calibrate(fresh = TRUE)
   x <- vertical_inputs()
   owner_post <- list(up = rep("U1", 4L), down = x$owner_pre_down)
 
@@ -30,7 +30,7 @@ test_that("vertical lifecycle dispatch is explicit", {
   testthat::expect_s4_class(result, "VertBargBertLogit")
   testthat::expect_true(all(is.finite(result@down@pricePost)))
 
-  updated <- stats::update(fit, prices = x$prices_down)
+  updated <- fixture_costs(stats::update(fit, prices = x$prices_down))
   testthat::expect_s4_class(updated, "VerticalFit")
   testthat::expect_error(stats::update(fit, demand = "logit_nests"),
                          "same demand, conduct, and variant")
@@ -71,9 +71,9 @@ test_that("vertical sequential simulation and resume preserve baseline fixtures"
   for (i in seq_len(2L)) {
     actual <- path@results[[i]]
     baseline <- expected[[paste0("step", i)]]
-    vertical_expect_equal(calcPrices(actual, TRUE), baseline$prices$pre,
+    vertical_expect_equal(stored_prices(actual, TRUE), baseline$prices$pre,
                           info = paste("sequential step", i, "pre prices"))
-    vertical_expect_equal(calcPrices(actual, FALSE), baseline$prices$post,
+    vertical_expect_equal(stored_prices(actual, FALSE), baseline$prices$post,
                           info = paste("sequential step", i, "post prices"))
     vertical_expect_equal(calcMC(actual, FALSE), baseline$costs$post,
                           info = paste("sequential step", i, "post costs"))
@@ -90,7 +90,8 @@ test_that("vertical sequential simulation and resume preserve baseline fixtures"
 })
 
 test_that("baseline readers preserve vertical tiers and reserve changes for scenarios", {
-  fit <- vertical_calibrate()
+  fit <- reporting_fit()
+  expect_equal(antitrust::calcPrices(fit), stored_prices(fit))
   expect_equal(antitrust::calcMC(fit), calcMC(fit@model, TRUE))
   expect_equal(antitrust::calcMargins(fit, level = TRUE),
                calcMargins(fit@model, TRUE, level = TRUE))

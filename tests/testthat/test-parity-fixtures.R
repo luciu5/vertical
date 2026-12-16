@@ -1,27 +1,11 @@
-# Reviewed pre-extraction numerical fixtures remain transition benchmarks.
-# Independent FOC tests guard the active games; the fixture retains selected
-# welfare and price behavior until independent vertical accounts are tested.
-
-test_that("flat and vertical merger fixtures retain reviewed economics", {
-  cases <- c("flat_upstream_horizontal", "flat_vertical",
-             "flat_downstream_horizontal")
-  for (case in cases) {
-    testthat::expect_no_error(vertical_expect_fixture(case))
-  }
-})
-
-test_that("second-score and chain-level fixtures retain reviewed economics", {
-  cases <- c("second_score", "wholesaler", "retailer")
-  for (case in cases) {
-    # Derived summaries can vary slightly across solver/platform builds.
-    # Core prices, margins, shares, welfare, and FOCs retain the strict default;
-    # only the derived, rounded market-summary comparison gets this tolerance.
-    testthat::expect_no_error(vertical_expect_fixture(
-      case,
-      summary_tolerance = 1e-4
-    ))
-  }
-})
+# Historical comparisons cover both tiers, including partial-chain pricing.
+# Only derived, rounded market summaries use the looser tolerance.
+for (case in c("flat_upstream_horizontal", "flat_vertical", "flat_downstream_horizontal",
+               "second_score", "wholesaler", "retailer")) {
+  test_that(paste("reviewed economic fixture matches", case), {
+    vertical_expect_fixture(case)
+  })
+}
 
 test_that("reviewed vertical corner-case errors remain deliberate", {
   args <- vertical_case_args("flat_vertical")
@@ -44,4 +28,11 @@ test_that("reviewed vertical corner-case errors remain deliberate", {
     normalize_quotes(conditionMessage(cmcr_error)),
     normalize_quotes(vertical_fixture$errors$cmcr)
   )
+})
+
+test_that("calibration records the archived market's negative downstream costs", {
+  fit <- vertical_calibrate(fresh = TRUE)
+  expect_identical(unname(which(fit@model@down@mcPre < 0)), 1:2)
+  expect_match(fit@diagnostics$warnings,
+    "^Negative downstream marginal costs were calibrated for the following firms: product1,product2$")
 })

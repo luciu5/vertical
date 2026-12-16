@@ -11,14 +11,14 @@ test_that("two-tier bargaining prices satisfy independent Logit best responses",
   wholesale_pre <- upstream_cost + upstream_markup
   retail_pre <- wholesale_pre + downstream_cost + downstream_markup
 
-  fit <- suppressWarnings(vertical::vertical.barg(
+  expect_warning(fit <- vertical::vertical.barg(
     sharesDown = shares, pricesDown = retail_pre,
     marginsDown = downstream_markup / retail_pre,
     ownerPreDown = c("D1", "D2"), ownerPostDown = c("D1", "D2"),
     pricesUp = wholesale_pre, marginsUp = upstream_markup / wholesale_pre,
     ownerPreUp = c("U1", "U2"), ownerPostUp = c("U1", "U2"),
     mcDeltaUp = c(.1, 0), priceOutside = 0, insideSize = 35
-  ))
+  ), "positive values of 'mcDelta' imply an INCREASE")
 
   # The observed market was constructed from known demand, costs, and
   # bargaining power. Calibration must recover those primitives.

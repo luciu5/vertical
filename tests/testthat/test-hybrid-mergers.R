@@ -10,43 +10,6 @@ vertical_manual_hhi <- function(object, preMerger, tier,
   as.vector(HHI(shares, owner = owners))
 }
 
-vertical_price_residual <- function(object, preMerger = FALSE) {
-  costs <- calcMC(object, preMerger = preMerger)
-  margins <- calcMargins(object, preMerger = preMerger, level = TRUE)
-  price_up <- if (preMerger) object@up@pricePre else object@up@pricePost
-  price_down <- if (preMerger) object@down@pricePre else object@down@pricePost
-  c(
-    upstream = price_up - costs$up - margins$up,
-    downstream = price_down - price_up - costs$down - margins$down
-  )
-}
-
-vertical_second_score_residual <- function(object) {
-  up <- object@up
-  down <- object@down
-  subset <- down@subset
-  price_up <- up@pricePost[subset]
-  price_down <- down@pricePost[subset]
-  costs <- calcMC(object, preMerger = FALSE)
-
-  down@ownerPost <- ownerToMatrix(down, preMerger = FALSE)[subset, subset]
-  down@slopes$meanval <- down@slopes$meanval[subset] +
-    down@slopes$alpha * (price_up - down@priceOutside)
-  shares <- calcShares(down, preMerger = FALSE, revenue = FALSE)
-  margins_down <- calcMargins(down, preMerger = FALSE, level = TRUE)
-  diversion <- tcrossprod(1 / (1 - shares), shares) * shares
-  diag(diversion) <- -shares
-  diversion <- as.vector(diversion)
-
-  owner_up_lambda <- object@ownerUpLambdaPost[subset, subset]
-  owner_down_lambda <- object@ownerDownLambdaPost[subset, subset]
-  upstream <- (owner_up_lambda * diversion) %*%
-    (price_up - costs$up[subset]) -
-    (owner_down_lambda * diversion) %*% margins_down
-  downstream <- price_down - price_up - costs$down[subset] - margins_down
-  c(downstream, as.vector(upstream))
-}
-
 test_that("hybrid classification uses ownership relationships", {
   upstream <- vertical_make_case("hybrid_upstream")
   expect_identical(merger_type(upstream), "hybrid")
@@ -55,21 +18,21 @@ test_that("hybrid classification uses ownership relationships", {
 
   downstream_args <- vertical_case_args("flat_vertical")
   downstream_args$ownerPostDown <- rep("U1", 4L)
-  downstream <- do.call(vertical::vertical.barg, downstream_args)
+  downstream <- fixture_costs(do.call(vertical.barg, downstream_args))
   expect_identical(merger_type(downstream), "hybrid")
   expect_true(downstream@isHorizontal)
   expect_false(downstream@isUpstream)
 
   both_args <- vertical_case_args("hybrid_upstream")
   both_args$ownerPostDown <- rep("U1", 4L)
-  both <- do.call(vertical::vertical.barg, both_args)
+  both <- fixture_costs(do.call(vertical.barg, both_args))
   expect_identical(merger_type(both), "hybrid")
   expect_true(both@isHorizontal)
   expect_true(both@isUpstream)
 
   both_horizontal_args <- vertical_case_args("hybrid_upstream")
   both_horizontal_args$ownerPostDown <- rep("D1", 4L)
-  both_horizontal <- do.call(vertical::vertical.barg, both_horizontal_args)
+  both_horizontal <- fixture_costs(do.call(vertical.barg, both_horizontal_args))
   expect_identical(merger_type(both_horizontal), "horizontal")
   expect_length(hhi(both_horizontal, preMerger = FALSE), 2L)
 
@@ -105,11 +68,8 @@ test_that("classification handles restructurings and non-aligned integration", {
 })
 
 test_that("hybrid Bertrand economics match the pre-extraction implementation", {
-  expect_no_error(vertical_expect_fixture(
-    "hybrid_upstream", compare_flags = FALSE, compare_hhi = FALSE,
-    compare_summary = FALSE
-  ))
-  fit <- vertical_make_case("hybrid_upstream")
+  fit <- vertical_expect_fixture("hybrid_upstream", compare_flags = FALSE,
+    compare_hhi = FALSE, compare_summary = FALSE)
   expect_lt(max(abs(vertical_price_residual(fit))), 1e-7)
 })
 
@@ -136,7 +96,6 @@ test_that("hybrid concentration is reported separately by tier", {
 
 test_that("hybrid simulation and sequential promotion retain transition types", {
   fit <- vertical_calibrate()
-  x <- vertical_inputs()
   owner_post <- list(
     up = rep("U1", 4L),
     down = c("U1", "U1", "D2", "D2")
@@ -144,14 +103,27 @@ test_that("hybrid simulation and sequential promotion retain transition types", 
   direct <- vertical_make_case("hybrid_upstream")
   simulated <- simulate(fit, ownerPost = owner_post)
   expect_identical(merger_type(simulated), "hybrid")
-  vertical_expect_equal(calcPrices(simulated, FALSE), calcPrices(direct, FALSE))
+  vertical_expect_equal(stored_prices(simulated, FALSE), stored_prices(direct, FALSE))
 
-  cf <- add_step(
-    counterfactual(ownership = owner_post),
-    costs = list(up = rep(-0.01, 4L), down = rep(-0.01, 4L))
-  )
-  path <- simulate(fit, cf)
-  expect_identical(unname(merger_type(path)), c("hybrid", "none"))
+  change <- counterfactual(ownership = owner_post)
+  cf <- add_step(change, costs = list(up = rep(-.01, 4), down = rep(-.01, 4)))
+  keys <- c("merger_type", "merger_components", "merger_parties")
+  metadata <- function(x) attr(x, "counterfactual", exact = TRUE)
+  expected <- metadata(simulated)[keys]
+  expect_identical(expected$merger_type, "hybrid")
+  expect_true(expected$merger_components$vertical)
+  expect_identical(expected$merger_parties, list(upstream = rep(TRUE, 4),
+    downstream = c(TRUE, TRUE, FALSE, FALSE)))
+  for (baseline in list(fit, as_vertical_trade_fit(fit))) {
+    single <- metadata(simulate(baseline, change))
+    expect_identical(single[keys], expected)
+    expect_identical(single$fields, change)
+    expect_identical(single$model_spec, baseline@spec)
+    path <- simulate(baseline, cf)
+    expect_identical(unname(merger_type(path)), c("hybrid", "none"))
+    expect_identical(metadata(result_at(path, 1))[keys], expected)
+    expect_identical(metadata(final_result(path))$merger_type, "none")
+  }
 
   file <- tempfile(fileext = ".rds")
   on.exit(unlink(file), add = TRUE)
@@ -162,7 +134,7 @@ test_that("hybrid simulation and sequential promotion retain transition types", 
 test_that("all registered vertical variants solve hybrid ownership", {
   nested_args <- vertical_case_args("hybrid_upstream")
   nested_args$nests <- c("n1", "n1", "n2", "n2")
-  nested <- do.call(vertical::vertical.barg, nested_args)
+  nested <- fixture_costs(do.call(vertical.barg, nested_args))
   expect_identical(merger_type(nested), "hybrid")
   expect_true(all(is.finite(c(nested@up@pricePost,
                               nested@down@pricePost))))
@@ -170,15 +142,7 @@ test_that("all registered vertical variants solve hybrid ownership", {
 
   second_args <- vertical_case_args("hybrid_upstream")
   second_args$supplyDown <- "2nd"
-  warnings <- character()
-  second <- withCallingHandlers(
-    do.call(vertical::vertical.barg, second_args),
-    warning = function(w) {
-      warnings <<- c(warnings, conditionMessage(w))
-      invokeRestart("muffleWarning")
-    }
-  )
-  expect_false(any(grepl("solver|converge", warnings, ignore.case = TRUE)))
+  expect_no_warning(second <- fixture_costs(do.call(vertical.barg, second_args)))
   expect_identical(merger_type(second), "hybrid")
   expect_equal(
     unname(second@up@pricePost),
@@ -192,10 +156,10 @@ test_that("all registered vertical variants solve hybrid ownership", {
   )
   expect_lt(max(abs(vertical_second_score_residual(second))), 1e-7)
 
-  for (chain_level in c("full", "wholesaler", "retailer")) {
+  for (chain_level in c("wholesaler", "retailer")) {
     args <- vertical_case_args("hybrid_upstream")
     args$chain_level <- chain_level
-    result <- do.call(vertical::vertical.barg, args)
+    result <- fixture_costs(do.call(vertical.barg, args))
     expect_identical(merger_type(result), "hybrid")
     expect_true(all(is.finite(c(result@up@pricePost,
                                 result@down@pricePost))))

@@ -1,5 +1,5 @@
 test_that("vertical Logit welfare obeys demand and transfer accounting", {
-  fit <- suppressWarnings(vertical_make_case("flat_vertical"))
+  fit <- vertical_make_case("flat_vertical")
   down <- fit@down
   alpha <- down@slopes$alpha
   mean_utility <- down@slopes$meanval

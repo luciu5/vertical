@@ -301,6 +301,9 @@ jobs:
       - name: R CMD check vertical
         run: R CMD check --no-manual --as-cran "${PACKAGE_TARBALL}"
 
+      - name: Check trade counterfactual interoperability
+        run: Rscript --vanilla ci/check-trade.R
+
       - name: Upload dependency provenance
         if: always()
         uses: actions/upload-artifact@v4

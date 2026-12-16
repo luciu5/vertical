@@ -200,7 +200,8 @@
       diagnostics = list(fit = object, cumulative_costs = solved$cumulative_costs)))
   }
   result <- solved$results[[1L]]
-  attr(result, "counterfactual") <- list(model_spec = object@spec, fields = scenario)
+  attr(result, "counterfactual")$model_spec <- object@spec
+  attr(result, "counterfactual")$fields <- scenario
   result
 }
 

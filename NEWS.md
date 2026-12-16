@@ -7,6 +7,7 @@
 - Speed up full-chain Bertrand pricing and calibration with direct equations,
   precomputed demand terms and one solve for unchanged full-chain baselines.
 - Treat a missing upstream margin on an internal transfer as zero in calibration.
+- Preserve merger type, components and parties on single-step counterfactuals.
 - Correct promoted cost reporting and partial-chain policy stationarity checks.
   Ordinary and policy simulations share the same path and resume workflow.
 
