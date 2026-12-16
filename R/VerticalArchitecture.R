@@ -304,7 +304,7 @@ update.VerticalFit <- function(object, ..., evaluate = TRUE) {
     call_args[names(changes)] <- changes
   }
   if (!isTRUE(evaluate)) {
-    return(as.call(c(list(as.name("calibrate")), call_args)))
+    return(as.call(c(list(quote(vertical::calibrate)), call_args)))
   }
   do.call(calibrate, call_args)
 }

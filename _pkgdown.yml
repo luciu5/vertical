@@ -35,6 +35,7 @@ reference:
   - vertical-package
   - supportedModels
   - model_spec
+  - calibrate_model
   - calibrate
   - update.VerticalFit
   - "summary,VerticalFit-method"

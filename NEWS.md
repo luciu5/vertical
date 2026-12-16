@@ -1,5 +1,7 @@
 # vertical 0.3.0
 
+- Re-export `calibrate_model()` and `specify_model()` for specification-based dispatch. Saved update calls use `vertical::calibrate()`.
+
 - Re-export `tariff_rate()` and `combine_counterfactuals()` from antitrust. Policy rates remain fractions of buyer prices.
 - Report fitted second-score downstream cost shocks in currency per unit in product summaries.
 - Reject unused calibration arguments, empirical diversion matrices and unsupported solver or maximum checks.

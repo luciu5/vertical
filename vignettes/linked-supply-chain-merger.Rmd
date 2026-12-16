@@ -25,8 +25,10 @@ at each tier is that tier's operating profit per unit divided by **its own
 price**. The retailer margin is after paying the wholesale price. A wholesale
 price is a transfer within the chain, not an additional physical production cost.
 
-Use `vertical::calibrate()` for both tiers and `antitrust::calibrate()` for
-the retail-only comparison, regardless of package attachment order. The
+The specification from `vertical::model_spec()` selects both tiers when
+passed to `calibrate_model()`. It uses the same equations as
+`vertical::calibrate()`. Use `antitrust::calibrate()` for the retail-only
+comparison. The
 linked model takes proportional margins even for second-score auctions.
 For example, a conditional markup of 2 on a winning price of 10 enters as
 .20 here and as 2 in the standalone `antitrust` Logit auction. Enter a
@@ -69,8 +71,8 @@ To let the payment respond, split the same cost into the wholesale price
 and the retailer's distribution cost.
 
 ```{r linked-fit}
-fit <- vertical::calibrate(
-  "logit", conduct = "vertical_bargaining",
+linked <- vertical::model_spec("logit")
+fit <- vertical::calibrate_model(linked,
   prices = prices_down, shares = shares, margins = markup / prices_down,
   ownerPre = owners_down, pricesUp = prices_up,
   marginsUp = markup / prices_up, ownerPreUp = owners_up,

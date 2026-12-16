@@ -124,3 +124,16 @@ test_that("a singular pooled start does not preclude identified separate scales"
   expect_equal(d$condition_number, kappa(jac, exact = TRUE), tolerance = 2e-5)
   expect_null(update(fit, sigma = .6)@diagnostics$nesting_identification)
 })
+
+test_that("typed calibration preserves the linked specification and imposed scales on replay", {
+  spec <- model_spec("logit_nests")
+  args <- nest_data()
+  args$demand <- NULL
+  x <- do.call(calibrate_model, c(list(spec), args, list(sigma = .6)))
+  cl <- update(x, evaluate = FALSE)
+  expect_identical(cl[[1]], quote(vertical::calibrate))
+  expect_equal(eval(cl)@parameters, x@parameters)
+  expect_equal(calcMC(x), calcMC(do.call(calibrate, c(list(spec),args,list(sigma=.6)))))
+  expect_error(calibrate_model(spec, variant = "auction2nd"), "variant")
+  expect_error(specify_model(spec), "unsupported")
+})

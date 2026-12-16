@@ -27,6 +27,7 @@ BugReports: https://github.com/luciu5/vertical/issues
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
 Collate:
+    'ModelConstruction.R'
     'VerticalRegistry.R'
     'VerticalClasses.R'
     'VerticalArchitecture.R'
