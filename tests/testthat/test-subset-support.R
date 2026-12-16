@@ -210,28 +210,33 @@ test_that("nested Bertrand masks handle a completely inactive nest", {
 })
 
 test_that("second-score masks preserve active FOCs and NA inactive outputs", {
-  for (chain_level in c("full", "wholesaler", "retailer")) {
+  for (chain_level in c("wholesaler", "retailer")) {
     args <- subset_direct_args(variant = "auction2nd", chain_level = chain_level)
-    direct <- suppressWarnings(do.call(vertical::vertical.barg, args))
-    fit <- suppressWarnings(subset_fit(
-      variant = "auction2nd", chain_level = chain_level
-    ))
-    simulated <- suppressWarnings(simulate(
-      fit, ownerPost = subset_owner(), subset = subset_mask
-    ))
-
-    expect_s4_class(direct, "VertBarg2ndLogit")
-    expect_s4_class(simulated, "VertBarg2ndLogit")
-    expect_equal(direct@up@pricePost[subset_mask],
-                 simulated@up@pricePost[subset_mask], tolerance = 1e-7)
-    expect_equal(direct@down@pricePost[subset_mask],
-                 simulated@down@pricePost[subset_mask], tolerance = 1e-7)
-    assert_subset_outputs(direct, second_score = TRUE)
-    assert_subset_outputs(simulated, second_score = TRUE)
-    if (identical(chain_level, "full")) {
-      expect_lt(max(abs(subset_second_score_foc(simulated))), 1e-7)
-    }
+    expect_error(do.call(vertical::vertical.barg, args), "chain_level = 'full'")
+    expect_error(subset_fit(variant = "auction2nd", chain_level = chain_level),
+                 "chain_level = 'full'")
   }
+  args <- subset_direct_args(variant = "auction2nd")
+  direct <- suppressWarnings(do.call(vertical::vertical.barg, args))
+  fit <- suppressWarnings(subset_fit(
+    variant = "auction2nd"
+  ))
+  simulated <- suppressWarnings(simulate(
+    fit, ownerPost = subset_owner(), subset = subset_mask
+  ))
+
+  expect_s4_class(direct, "VertBarg2ndLogit")
+  expect_s4_class(simulated, "VertBarg2ndLogit")
+  expect_equal(direct@up@pricePost[subset_mask],
+               simulated@up@pricePost[subset_mask], tolerance = 1e-7)
+  expect_equal(direct@down@pricePost[subset_mask],
+               simulated@down@pricePost[subset_mask], tolerance = 1e-7)
+  assert_subset_outputs(direct, second_score = TRUE)
+  assert_subset_outputs(simulated, second_score = TRUE)
+  expect_lt(max(abs(subset_second_score_foc(simulated))), 1e-7)
+  fit@model@chain_level <- "retailer"
+  expect_error(as_vertical_trade_fit(fit), "chain_level = 'full'")
+  expect_error(simulate(fit, counterfactual(exit = 2)), "chain_level = 'full'")
 })
 
 test_that("subset masks are strict and survive serialization", {

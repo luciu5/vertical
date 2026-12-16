@@ -20,10 +20,16 @@ setClass(
   )
 )
 
+.vertical_validate_chain <- function(supply, chain) {
+  if (supply == "2nd" && chain != "full")
+    stop("second-score auctions require chain_level = 'full'")
+}
+
 .vertical_assert_model <- function(model) {
   if (!methods::is(model, "VertBargBertLogit")) {
     stop("vertical model must inherit from 'VertBargBertLogit'")
   }
+  .vertical_validate_chain(model@supplyDown, model@chain_level)
   invisible(model)
 }
 
@@ -147,7 +153,7 @@ setClass(
 #' @param quantities Retained for lifecycle signature compatibility; vertical
 #'   bargaining calibration is share based.
 #' @param variant The vertical model variant, either `"standard"` or
-#'   `"auction2nd"`.
+#'   `"auction2nd"`. Second-score auctions require `chain_level = "full"`.
 #' @param ... Upstream observations and model options passed to
 #'   [vertical.barg()]. `pricesUp`, `marginsUp`, and `ownerPreUp` are required.
 #'   Nested Logit requires one nest per product and fixes the scale at 0.1.

@@ -34,7 +34,7 @@ tiers only for common control.}
 bargaining calibration is share based.}
 
 \item{variant}{The vertical model variant, either \code{"standard"} or
-\code{"auction2nd"}.}
+\code{"auction2nd"}. Second-score auctions require \code{chain_level = "full"}.}
 
 \item{...}{Upstream observations and model options passed to
 \code{\link[=vertical.barg]{vertical.barg()}}. \code{pricesUp}, \code{marginsUp}, and \code{ownerPreUp} are required.

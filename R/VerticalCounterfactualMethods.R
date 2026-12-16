@@ -146,6 +146,13 @@
 .vertical_promote <- function(model) {
   .vertical_assert_model(model)
   attr(model, "vertical_pre_subset") <- model@down@subset
+  if (model@supplyDown == "2nd") {
+    # Antitrust applies the cumulative additive auction shock relative to
+    # the outside option only in the post state. Preserve it for pre readers.
+    d <- model@down
+    reference <- if (is.na(d@normIndex)) d@priceOutside else d@mcDelta[d@normIndex]
+    attr(model, "vertical_auction_shift") <- d@slopes$alpha * (d@mcDelta - reference)
+  }
   model@up@ownerPre <- model@up@ownerPost
   model@down@ownerPre <- model@down@ownerPost
   model@up@bargpowerPre <- model@up@bargpowerPost
@@ -168,28 +175,48 @@
   )
 }
 
-.vertical_solve_steps <- function(object, state, steps, cumulative = NULL,
-                                  dots = list()) {
+.vertical_solve_steps <- function(state, steps, cumulative = NULL, dots = list()) {
   results <- vector("list", length(steps))
+  policy <- !is.null(.vertical_policy_state(state))
   for (i in seq_along(steps)) {
     changes <- steps[[i]]@changes
-    if (!is.null(changes$costs)) {
-      if (!is.null(cumulative) && !is.null(changes$costs)) {
-        ## Validation occurs in .vertical_step_costs; retain this explicit
-        ## branch so malformed first-step costs are not silently ignored.
-        invisible(.vertical_validate_costs(state, changes$costs))
-      }
-      cumulative <- .vertical_step_costs(state, cumulative, changes$costs)
-    }
-    result <- .vertical_simulate_model(
-      state, ownerPost = changes$ownership, mcDelta = cumulative,
-      subset = .vertical_exit_subset(state, changes$exit), dots = dots
-    )
-    result <- .vertical_attach_merger_metadata(result)
-    results[[i]] <- result
-    state <- .vertical_promote(result)
+    cumulative <- .vertical_step_costs(state, cumulative, changes$costs)
+    subset <- .vertical_exit_subset(state, changes$exit)
+    if (policy) state <- .vertical_policy_update(state, changes, subset, cumulative)
+    result <- .vertical_simulate_model(state, ownerPost = changes$ownership,
+      mcDelta = cumulative, subset = subset, dots = dots)
+    results[[i]] <- .vertical_attach_merger_metadata(result)
+    if (i < length(steps)) state <- .vertical_promote(results[[i]])
   }
   list(results = results, cumulative_costs = cumulative)
+}
+
+.vertical_run_counterfactual <- function(object, scenario, dots) {
+  validate_counterfactual(object, scenario)
+  solved <- .vertical_solve_steps(object@model, scenario@steps, dots = dots)
+  if (length(scenario@steps) > 1L) {
+    return(new("CounterfactualPath", initial = object@model,
+      steps = scenario@steps, results = solved$results,
+      diagnostics = list(fit = object, cumulative_costs = solved$cumulative_costs)))
+  }
+  result <- solved$results[[1L]]
+  attr(result, "counterfactual") <- list(model_spec = object@spec, fields = scenario)
+  result
+}
+
+.vertical_resume <- function(object, last_result, steps, cumulative, dots) {
+  if (!is.list(steps) || !length(steps) ||
+      !all(vapply(steps, methods::is, logical(1), "CounterfactualStep")))
+    stop("'steps' must be a non-empty list of CounterfactualStep objects")
+  object@model <- last_result
+  validate_counterfactual(object, new("Counterfactual", steps = steps))
+  state <- .vertical_promote(last_result)
+  if (is.null(cumulative)) {
+    policy <- .vertical_policy_state(last_result)
+    cumulative <- if (!is.null(policy)) policy$cumulative_costs else
+      list(up = last_result@up@mcDelta, down = last_result@down@mcDelta)
+  }
+  .vertical_solve_steps(state, steps, .vertical_validate_costs(state, cumulative), dots)
 }
 
 #' Validate a vertical counterfactual
@@ -228,24 +255,15 @@ setMethod("validate_counterfactual", "VerticalFit",
 #' @param last_result The final vertical equilibrium from the existing path.
 #' @param steps A non-empty list of `CounterfactualStep` objects.
 #' @param cumulative_costs Existing cumulative upstream and downstream cost
-#'   shocks, when resuming a path.
+#'   shocks, when resuming a path. If omitted, the retained shocks from
+#'   `last_result` carry forward.
 #' @param ... Additional arguments passed to the vertical price solver.
 #' @return A list containing solved results and cumulative cost shocks.
 #' @export
 setMethod("simulate_steps", "VerticalFit",
   function(object, last_result, steps, cumulative_costs = NULL, ...) {
     .vertical_assert_model(last_result)
-    if (!is.list(steps) || !length(steps) ||
-        !all(vapply(steps, methods::is, logical(1), "CounterfactualStep"))) {
-      stop("'steps' must be a non-empty list of CounterfactualStep objects")
-    }
-    current <- object
-    current@model <- last_result
-    validate_counterfactual(current, new("Counterfactual", steps = steps))
-    state <- .vertical_promote(last_result)
-    cumulative <- cumulative_costs
-    if (!is.null(cumulative)) cumulative <- .vertical_validate_costs(state, cumulative)
-    .vertical_solve_steps(object, state, steps, cumulative, list(...))
+    .vertical_resume(object, last_result, steps, cumulative_costs, list(...))
   }
 )
 
@@ -318,29 +336,7 @@ setMethod("simulate", "VerticalFit",
         stop("cannot combine a Counterfactual with legacy scenario argument(s): ",
              paste(conflicts, collapse = ", "))
       }
-      validate_counterfactual(object, ownerPost)
-      if (length(ownerPost@steps) > 1L) {
-        solved <- .vertical_solve_steps(
-          object, object@model, ownerPost@steps, dots = dots
-        )
-        return(new(
-          "CounterfactualPath", initial = object@model,
-          steps = ownerPost@steps, results = solved$results,
-          diagnostics = list(fit = object,
-                             cumulative_costs = solved$cumulative_costs)
-        ))
-      }
-      step <- ownerPost@steps[[1L]]
-      changes <- step@changes
-      result <- .vertical_simulate_model(
-        object@model, ownerPost = changes$ownership,
-        mcDelta = changes$costs,
-        subset = .vertical_exit_subset(object@model, changes$exit), dots = dots
-      )
-      attr(result, "counterfactual") <- list(model_spec = object@spec,
-                                               fields = ownerPost)
-      result <- .vertical_attach_merger_metadata(result)
-      return(result)
+      return(.vertical_run_counterfactual(object, ownerPost, dots))
     }
     if (!is.null(capacitiesPost)) {
       stop("'capacitiesPost' is not supported for vertical bargaining fits.")

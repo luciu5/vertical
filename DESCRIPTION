@@ -21,7 +21,7 @@ Imports:
     nleqslv,
     stats
 Suggests:
-    testthat (>= 3.0.0),
+    testthat (>= 3.2.0),
     knitr,
     rmarkdown
 URL: https://github.com/luciu5/vertical
@@ -36,7 +36,10 @@ Collate:
     'VerticalFunctions.R'
     'VerticalOwnershipMethods.R'
     'VerticalCostMethods.R'
+    'VerticalDemand.R'
+    'VerticalEquations.R'
     'VerticalParamsMethods.R'
+    'VerticalSolvers.R'
     'VerticalPricesMethods.R'
     'VerticalMarginsMethods.R'
     'VerticalOutputMethods.R'
@@ -44,6 +47,7 @@ Collate:
     'VerticalDisplayMethods.R'
     'VerticalCounterfactualMethods.R'
     'VerticalTradePolicy.R'
+    'VerticalQuotaSolver.R'
     'VerticalEquilibrium.R'
     'reexports.R'
     'vertical-package.R'

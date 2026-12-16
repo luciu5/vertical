@@ -14,7 +14,8 @@
 \item{steps}{A non-empty list of \code{CounterfactualStep} objects.}
 
 \item{cumulative_costs}{Existing cumulative upstream and downstream cost
-shocks, when resuming a path.}
+shocks, when resuming a path. If omitted, the retained shocks from
+\code{last_result} carry forward.}
 
 \item{...}{Additional arguments passed to the vertical price solver.}
 }

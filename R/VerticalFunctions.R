@@ -42,10 +42,19 @@
 #'   retailer. Separate weights require enough independent margin information.
 #' @param chain_level Equilibrium level: `"full"`, `"wholesaler"`, or
 #'   `"retailer"`. Full solves both tiers jointly. Wholesaler fixes retail prices
-#'   and retailer fixes wholesale prices in the Bertrand game.
+#'   and retailer fixes wholesale prices in the Bertrand game. Second-score
+#'   auctions require `chain_level = "full"`. Ordinary wholesaler-only
+#'   bargaining uses implied downstream markups. A policy simulation uses
+#'   realized downstream profit at fixed retail prices, so the two can
+#'   differ even at zero tariffs and unrestricted quotas.
 #' @param control.slopes,control.equ Optimizer controls.
 #' @param labels Product labels.
 #' @param ... Additional solver options.
+#' @details Full-chain Bertrand pricing solves the bargaining and retail
+#'   equations directly and verifies the resulting dollar margins. The
+#'   margin equations also support partial chains and serve as a fallback
+#'   for singular systems. If no solver returns a verified candidate,
+#'   pricing stops and reports the attempted methods and residuals.
 #' @return A `VertBargBertLogit`, `VertBargBertLogitNests`, or
 #'   `VertBarg2ndLogit` object containing both tiers and their baseline and
 #'   simulated states. Use [calibrate()] to retain a fit for several scenarios.
@@ -101,6 +110,7 @@ vertical.barg <- function(
   supplyDown <- match.arg(supplyDown)
   constrain <- match.arg(constrain)
   chain_level <- match.arg(chain_level)
+  .vertical_validate_chain(supplyDown, chain_level)
 
   classification <- .vertical_classify_ownership(
     owner_pre_up = ownerPreUp, owner_post_up = ownerPostUp,
@@ -180,24 +190,37 @@ vertical.barg <- function(
     isHorizontal = isHorizontal, isUpstream = isUpstream
   )
 
-  result <- calcSlopes(result)
+  unchanged <- identical(ownerPreUp, ownerPostUp) &&
+    identical(ownerPreDown, ownerPostDown) && all(subset) &&
+    all(mcDeltaUp == 0) && all(mcDeltaDown == 0)
+  .vertical_initialize_equilibrium(calcSlopes(result), unchanged)
+}
 
-  # Keep legacy vertical cost timing. Fit-level lifecycle code initializes
-  # common antitrust cost state after this constructor completes.
-  mcPre <- calcMC(result, TRUE)
-  mcPost <- calcMC(result, FALSE)
-  result@down@mcPre <- mcPre$down
-  result@down@mcPost <- mcPost$down
-  result@up@mcPre <- mcPre$up
-  result@up@mcPost <- mcPost$up
+.vertical_initialize_equilibrium <- function(result, unchanged) {
+  # Infer both physical costs once, before initializing antitrust cost state.
+  costs <- calcMC(result, TRUE)
+  result@down@mcPre <- costs$down
+  result@up@mcPre <- costs$up
+  result@down@mcPost <- costs$down * (1 + result@down@mcDelta)
+  result@up@mcPost <- costs$up * (1 + result@up@mcDelta)
+  pre <- calcPrices(result, TRUE)
+  result@down@pricePre <- pre$down
+  result@up@pricePre <- pre$up
 
-  resultsPre <- calcPrices(result, preMerger = TRUE)
-  result@down@pricePre <- resultsPre$down
-  result@up@pricePre <- resultsPre$up
-
-  resultsPost <- calcPrices(result, preMerger = FALSE)
-  result@down@pricePost <- resultsPost$down
-  result@up@pricePost <- resultsPost$up
-
+  # Auctions can change outside-price normalization. Partial Bertrand
+  # objectives can change their markup convention, so verify before reuse.
+  reuse <- unchanged && result@supplyDown == "bertrand"
+  if (reuse && result@chain_level != "full") {
+    result@down@pricePost <- pre$down
+    result@up@pricePost <- pre$up
+    m <- calcMargins(result, FALSE, level = TRUE)
+    gap <- if (result@chain_level == "retailer")
+      pre$down - pre$up - costs$down - m$down else pre$up - costs$up - m$up
+    tol <- .vertical_solver_controls(result@down@control.equ)$tolerance
+    reuse <- isTRUE(max(abs(gap)) <= tol)
+  }
+  post <- if (reuse) pre else calcPrices(result, FALSE)
+  result@down@pricePost <- post$down
+  result@up@pricePost <- post$up
   result
 }

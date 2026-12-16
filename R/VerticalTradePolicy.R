@@ -51,7 +51,11 @@ setClass("VerticalTradeFit", contains = "VerticalFit",
 #'   the full-chain Bertrand model. Tariffs and finite quotas on the same tier,
 #'   two finite quota tiers on one product, and zero quotas on positive fitted
 #'   output are rejected. Flat second-score auctions support upstream tariffs;
-#'   downstream tariffs and finite quotas require an unimplemented allocation
+#'   only the full chain is supported for auctions. Wholesaler-only Bertrand
+#'   policy bargaining uses realized downstream profit at fixed retail prices.
+#'   Even a neutral policy can therefore differ from ordinary wholesaler-only
+#'   bargaining, which uses implied markups. For auctions, downstream tariffs
+#'   and finite quotas require an unimplemented allocation
 #'   derivation and fail explicitly.
 #' @seealso The runnable policy task in
 #'   `vignette("vertical-tariffs-quotas", package = "vertical")`; the repository
@@ -163,6 +167,7 @@ setMethod("as_vertical_trade_fit", "VerticalFit",
       stop("object is already a VerticalTradeFit; change policy with simulate()")
     }
     model <- object@model
+    .vertical_assert_model(model)
     n <- length(model@down@prices)
     tariff <- .vertical_policy_list(tariffPre, n, "tariff", "tariffPre")
     quota <- .vertical_policy_list(quotaPre, n, "quota", "quotaPre")
@@ -230,230 +235,9 @@ setMethod("as_vertical_trade_fit", "VerticalFit",
   alpha <- object@down@slopes$alpha
   nests <- if (methods::is(object@down, "LogitNests"))
     droplevels(object@down@nests[active])
-  result <- .vertical_demand_terms(s, alpha, nests, object@down@slopes$sigma)
+  result <- .vertical_demand_terms(s, alpha, .vertical_nests(nests, object@down@slopes$sigma))
   result$active <- active
   result
-}
-
-# Use the same share derivatives and lost-link diversion in calibration
-# and policy simulations. Each row corresponds to the removed product.
-.vertical_demand_terms <- function(s, alpha, nests = NULL, scales = NULL) {
-  if (is.null(nests)) {
-    jacobian <- -alpha * tcrossprod(s)
-    diag(jacobian) <- alpha * s + diag(jacobian)
-    diversion <- tcrossprod(1 / (1 - s), s) * s
-    diag(diversion) <- -s
-  } else {
-    sigma <- unname(scales[as.character(nests)])
-    between <- unname(tapply(s, nests, sum)[as.character(nests)])
-    within <- s / between
-    same <- 1 * outer(as.character(nests), as.character(nests), "==")
-    jacobian <- (-alpha * tcrossprod(s *
-      (1 + (1 - sigma) / sigma / between), s)) * same +
-      (-alpha * tcrossprod(s)) * (1 - same)
-    diag(jacobian) <- alpha / sigma * s *
-      (1 - (1 - sigma) * within - sigma * s)
-    # Exact product-removal shares: sigma is the inclusive-value scale,
-    # so removing within share z multiplies the nest mass by (1-z)^sigma.
-    log_left <- log1p(-pmin(within, 1))
-    lost <- -between * expm1(sigma * log_left)
-    same_gain <- expm1(-(1 - sigma) * log_left - log1p(-lost))
-    # A singleton nest has no same-nest destination after removal.
-    same_gain[within >= 1] <- 0
-    diversion <- tcrossprod(same_gain, s) * same +
-      tcrossprod(lost / (1 - lost), s) * (1 - same)
-    diag(diversion) <- -s
-    diversion[is.na(diversion)] <- 0
-  }
-  list(shares = s, jacobian = jacobian, diversion = diversion)
-}
-
-.vertical_policy_foc <- function(object, priceCand, shadow = NULL,
-                                 preMerger = FALSE) {
-  active <- .vertical_active_subset(object, preMerger)
-  n <- sum(active)
-  pu <- priceCand[seq_len(n)]
-  pd <- priceCand[n + seq_len(n)]
-  if (preMerger) {
-    object@up@pricePre[active] <- pu
-    object@down@pricePre[active] <- pd
-    a <- object@ownerUpLambdaPre[active, active, drop = FALSE]
-    b <- object@ownerDownLambdaPre[active, active, drop = FALSE]
-    v <- object@ownerDownPre[active, active, drop = FALSE]
-  } else {
-    object@up@pricePost[active] <- pu
-    object@down@pricePost[active] <- pd
-    a <- object@ownerUpLambdaPost[active, active, drop = FALSE]
-    b <- object@ownerDownLambdaPost[active, active, drop = FALSE]
-    v <- object@ownerDownPost[active, active, drop = FALSE]
-  }
-  values <- .vertical_policy_values(object, preMerger)
-  ru <- values$retention$up[active]
-  rd <- values$retention$down[active]
-  margins <- .vertical_policy_margins(object, preMerger, level = TRUE)
-  mu <- margins$up[active]
-  md <- margins$down[active]
-  if (is.null(shadow)) shadow <- values$shadow
-  mu <- mu - shadow$up[active]
-  md <- md - shadow$down[active]
-  demand <- .vertical_policy_demand(object, preMerger)
-  ou <- ownerToMatrix(object@up, preMerger)[active, active, drop = FALSE]
-  od <- ownerToMatrix(object@down, preMerger)[active, active, drop = FALSE]
-  # Buyer-owned upstream disagreement profits acquire the seller's
-  # transfer-receipt derivative at this link; own upstream gains keep weight 1.
-  a <- ou + ru * (a - ou)
-  bargaining_power <- if (preMerger) object@up@bargpowerPre[active] else
-    object@up@bargpowerPost[active]
-  buyer_weight <- (1 - bargaining_power) / bargaining_power
-  # Seller-owned downstream disagreement profits have coefficient -1,
-  # independent of the tariff on the negotiated transfer. Only the buyer
-  # payoff weight acquires the seller's transfer-revenue derivative.
-  b <- b + (ru - 1) * buyer_weight * od
-  up_owner <- if (preMerger) object@up@ownerPre else object@up@ownerPost
-  down_owner <- if (preMerger) object@down@ownerPre else object@down@ownerPost
-  integrated <- (up_owner == down_owner)[active]
-  for (j in which(integrated)) {
-    # Preserve the source model's zero operating-margin convention for
-    # internal transfers, including the quota opportunity cost.
-    a[j, ] <- 0
-    a[j, j] <- 1
-    b[j, ] <- 0
-  }
-  upstream <- as.vector((a * demand$diversion) %*% mu -
-    (b * demand$diversion) %*% md) / pmax(demand$shares, 1e-100)
-  if (object@supplyDown == "2nd") {
-    down <- object@down
-    if (preMerger) down@ownerPre <- ownerToMatrix(down, TRUE) else
-      down@ownerPost <- ownerToMatrix(down, FALSE)
-    down@slopes$meanval[active] <- down@slopes$meanval[active] +
-      down@slopes$alpha * (pu - down@priceOutside)
-    auction_margin <- calcMargins(down, preMerger, level = TRUE)[active]
-    downstream <- md - rd * auction_margin
-  } else {
-    downstream <- as.vector(rd * demand$shares +
-      (od * demand$jacobian) %*% md +
-      (v * demand$jacobian) %*% mu) /
-      pmax(abs(diag(demand$jacobian)), 1e-100)
-  }
-  list(up = upstream, down = downstream, shares = demand$shares)
-}
-
-.vertical_policy_solve <- function(object, preMerger = TRUE,
-                                   policy_control = list(), ...) {
-  if (length(list(...))) stop("unsupported vertical policy solver argument")
-  controls <- utils::modifyList(list(tol = 1e-8, maxit = 500L,
-    max_active_sets = 100L), policy_control)
-  if (!is.numeric(controls$tol) || length(controls$tol) != 1L ||
-      !is.finite(controls$tol) || controls$tol <= 0 ||
-      !is.numeric(controls$maxit) || length(controls$maxit) != 1L ||
-      !is.finite(controls$maxit) || controls$maxit < 1 ||
-      !is.numeric(controls$max_active_sets) ||
-      length(controls$max_active_sets) != 1L ||
-      !is.finite(controls$max_active_sets) || controls$max_active_sets < 1) {
-    stop("invalid policy_control: tol, maxit and max_active_sets must be positive finite scalars")
-  }
-  active <- .vertical_active_subset(object, preMerger)
-  n <- sum(active)
-  values <- .vertical_policy_values(object, preMerger)
-  size <- object@down@mktSize
-  if (is.na(size)) size <- 1
-  pu <- if (preMerger) object@up@pricePre else object@up@pricePre
-  pd <- if (preMerger) object@down@pricePre else object@down@pricePre
-  start <- c(pu[active], pd[active])
-  fixed <- start
-  solve_indices <- switch(object@chain_level, full = seq_len(2L * n),
-    retailer = n + seq_len(n), wholesaler = seq_len(n))
-  residual_indices <- switch(object@chain_level, full = seq_len(2L * n),
-    retailer = n + seq_len(n), wholesaler = seq_len(n))
-  capacity <- pmin(values$capacity$up[active], values$capacity$down[active])
-  finite <- is.finite(capacity)
-  binding <- rep(FALSE, n)
-  seen <- character()
-  attempts <- list()
-  shadow <- list(up = rep(0, length(active)), down = rep(0, length(active)))
-  for (iteration in seq_len(as.integer(controls$max_active_sets))) {
-    key <- paste(as.integer(binding), collapse = "")
-    if (key %in% seen) stop("vertical quota active-set solver cycled; no verified constrained equilibrium")
-    seen <- c(seen, key)
-    binding_indices <- which(binding)
-    equation <- function(x) {
-      prices <- fixed
-      prices[solve_indices] <- x[seq_along(solve_indices)]
-      shadows <- shadow
-      if (length(binding_indices)) {
-        full_indices <- which(active)[binding_indices]
-        lambda <- x[length(solve_indices) + seq_along(binding_indices)]
-        upstream_cap <- is.finite(values$capacity$up[full_indices])
-        shadows$up[full_indices[upstream_cap]] <- lambda[upstream_cap]
-        shadows$down[full_indices[!upstream_cap]] <- lambda[!upstream_cap]
-      }
-      foc <- .vertical_policy_foc(object, prices, shadows, preMerger)
-      quantity <- foc$shares * size
-      c(c(foc$up, foc$down)[residual_indices],
-        (quantity[binding] - capacity[binding]) /
-          pmax(size, abs(capacity[binding]), 1))
-    }
-    solver_start <- c(start[solve_indices], rep(0, sum(binding)))
-    solved <- NULL
-    for (method in c("Broyden", "Newton")) {
-      candidate <- tryCatch(nleqslv::nleqslv(solver_start, equation,
-        method = method, control = list(ftol = min(controls$tol * .01, 1e-10),
-          xtol = 1e-13, maxit = as.integer(controls$maxit), allowSingular = TRUE)),
-        error = function(e) list(error = conditionMessage(e)))
-      residual <- if (is.numeric(candidate$x) && all(is.finite(candidate$x)))
-        tryCatch(max(abs(equation(candidate$x))), error = function(e) Inf) else Inf
-      attempts[[length(attempts) + 1L]] <- list(method = method,
-        active_set = binding_indices, status = candidate$termcd,
-        error = candidate$error, residual = residual)
-      if (is.finite(residual) && residual <= controls$tol) {
-        solved <- candidate
-        break
-      }
-    }
-    if (is.null(solved)) {
-      stop("vertical policy solver failed: no finite candidate with FOC residual <= ",
-        controls$tol, "; best residual = ",
-        min(vapply(attempts, function(x) x$residual, numeric(1))))
-    }
-    start[solve_indices] <- solved$x[seq_along(solve_indices)]
-    lambda <- solved$x[length(solve_indices) + seq_along(binding_indices)]
-    foc <- .vertical_policy_foc(object, start, preMerger = preMerger)
-    quantity <- foc$shares * size
-    violating <- finite & !binding & quantity > capacity +
-      controls$tol * pmax(size, capacity, 1)
-    negative <- binding_indices[lambda < -controls$tol]
-    if (any(violating) || length(negative)) {
-      binding[violating] <- TRUE
-      binding[negative] <- FALSE
-      next
-    }
-    if (length(binding_indices)) {
-      full_indices <- which(active)[binding_indices]
-      upstream_cap <- is.finite(values$capacity$up[full_indices])
-      lambda <- pmax(lambda, 0)
-      shadow$up[full_indices[upstream_cap]] <- lambda[upstream_cap]
-      shadow$down[full_indices[!upstream_cap]] <- lambda[!upstream_cap]
-    }
-    verified <- .vertical_policy_foc(object, start, shadow, preMerger)
-    residual <- max(abs(c(verified$up, verified$down)[residual_indices]))
-    slack <- capacity[finite] - verified$shares[finite] * size
-    lambda_full <- (shadow$up + shadow$down)[active][finite]
-    complementarity <- abs(lambda_full * slack) / pmax(size, 1)
-    if (residual > controls$tol || any(slack < -controls$tol * pmax(size, 1)) ||
-        any(complementarity > controls$tol * pmax(abs(lambda_full), 1))) {
-      stop("vertical policy candidate failed FOC or quota complementarity verification")
-    }
-    result_up <- result_down <- rep(NA_real_, length(active))
-    result_up[active] <- start[seq_len(n)]
-    result_down[active] <- start[n + seq_len(n)]
-    return(list(up = result_up, down = result_down, shadow = shadow,
-      solver = list(status = "converged", strategy = "primal-dual active set",
-        iterations = iteration, active_set = which(active)[binding],
-        max_foc_residual = residual, max_complementarity_residual =
-          if (length(complementarity)) max(complementarity) else 0,
-        attempts = attempts, tolerance = controls$tol)))
-  }
-  stop("vertical quota active-set iteration limit exceeded")
 }
 
 .vertical_policy_promote <- function(model) {
@@ -466,38 +250,21 @@ setMethod("as_vertical_trade_fit", "VerticalFit",
   model
 }
 
-.vertical_policy_simulate_step <- function(state, changes, cumulative, dots) {
+.vertical_policy_update <- function(state, changes, subset, cumulative) {
   policy <- .vertical_policy_state(state)
-  n <- length(state@down@prices)
-  tariff <- .vertical_policy_list(changes$tariff, n, "tariff", "tariff",
+  n <- length(subset)
+  policy$tariffPost <- .vertical_policy_list(changes$tariff, n, "tariff", "tariff",
     policy$tariffPost)
-  quota <- .vertical_policy_list(changes$quota, n, "quota", "quota",
+  policy$quotaPost <- .vertical_policy_list(changes$quota, n, "quota", "quota",
     policy$quotaPost)
-  subset <- .vertical_exit_subset(state, changes$exit)
-  .vertical_policy_check(state, tariff, quota, policy$baseline_quantity, subset)
-  policy$tariffPost <- tariff
-  policy$quotaPost <- quota
-  policy$capacityPost <- lapply(quota, .vertical_policy_capacity,
+  .vertical_policy_check(state, policy$tariffPost, policy$quotaPost,
+    policy$baseline_quantity, subset)
+  policy$capacityPost <- lapply(policy$quotaPost, .vertical_policy_capacity,
     quantity = policy$baseline_quantity)
-  policy$shadowPost <- lapply(quota, function(x) rep(0, length(x)))
+  policy$shadowPost <- lapply(policy$quotaPost, function(x) rep(0, n))
+  policy$cumulative_costs <- cumulative
   attr(state, "vertical_trade_policy") <- policy
-  result <- .vertical_simulate_model(state, ownerPost = changes$ownership,
-    mcDelta = cumulative, subset = subset, dots = dots)
-  .vertical_attach_merger_metadata(result)
-}
-
-.vertical_policy_steps <- function(state, steps, cumulative = NULL, dots = list()) {
-  results <- vector("list", length(steps))
-  for (i in seq_along(steps)) {
-    changes <- steps[[i]]@changes
-    cumulative <- .vertical_step_costs(state, cumulative, changes$costs)
-    results[[i]] <- .vertical_policy_simulate_step(state, changes, cumulative, dots)
-    policy <- .vertical_policy_state(results[[i]])
-    policy$cumulative_costs <- cumulative
-    attr(results[[i]], "vertical_trade_policy") <- policy
-    state <- .vertical_promote(results[[i]])
-  }
-  list(results = results, cumulative_costs = cumulative)
+  state
 }
 
 #' @rdname as_vertical_trade_fit
@@ -541,16 +308,7 @@ setMethod("simulate", "VerticalTradeFit",
         !is.null(solver) || isTRUE(isMax)) {
       stop("cannot combine a vertical policy Counterfactual with legacy scenario arguments")
     }
-    validate_counterfactual(object, ownerPost)
-    solved <- .vertical_policy_steps(object@model, ownerPost@steps, dots = list(...))
-    if (length(ownerPost@steps) > 1L) {
-      return(new("CounterfactualPath", initial = object@model,
-        steps = ownerPost@steps, results = solved$results,
-        diagnostics = list(fit = object, cumulative_costs = solved$cumulative_costs)))
-    }
-    result <- solved$results[[1L]]
-    attr(result, "counterfactual") <- list(model_spec = object@spec, fields = ownerPost)
-    result
+    .vertical_run_counterfactual(object, ownerPost, list(...))
   })
 
 #' @rdname as_vertical_trade_fit
@@ -560,20 +318,7 @@ setMethod("simulate_steps", "VerticalTradeFit",
     .vertical_assert_model(last_result)
     if (is.null(.vertical_policy_state(last_result)))
       stop("last_result does not contain vertical policy state")
-    if (!is.list(steps) || !length(steps) ||
-        !all(vapply(steps, methods::is, logical(1), "CounterfactualStep")))
-      stop("'steps' must be a non-empty list of CounterfactualStep objects")
-    # Validate against the last result's current policies, including any
-    # change of policy family since the initial promotion.
-    current <- object
-    current@model <- last_result
-    validate_counterfactual(current, new("Counterfactual", steps = steps))
-    state <- .vertical_promote(last_result)
-    if (is.null(cumulative_costs)) {
-      cumulative_costs <- .vertical_policy_state(last_result)$cumulative_costs
-    }
-    cumulative_costs <- .vertical_validate_costs(state, cumulative_costs)
-    .vertical_policy_steps(state, steps, cumulative_costs, list(...))
+    .vertical_resume(object, last_result, steps, cumulative_costs, list(...))
   })
 
 #' Inspect vertical policy equilibrium diagnostics
@@ -611,8 +356,7 @@ vertical_policy_diagnostics <- function(object, preMerger = FALSE) {
   active <- .vertical_active_subset(object, preMerger)
   pu <- if (preMerger) object@up@pricePre else object@up@pricePost
   pd <- if (preMerger) object@down@pricePre else object@down@pricePost
-  foc <- .vertical_policy_foc(object, c(pu[active], pd[active]),
-    preMerger = preMerger)
+  foc <- .vertical_foc(.vertical_market(object, preMerger), c(pu[active], pd[active]))
   size <- object@down@mktSize
   if (is.na(size)) size <- 1
   quantity <- calcShares(object, preMerger) * size

@@ -1,246 +1,64 @@
-# Vertical equilibrium margin methods.
+# Recover implied markups independently of the direct price equations.
+.vertical_bargaining_margins <- function(object, pre, market, w, p) {
+  active <- market$active
+  demand <- .vertical_demand_terms(calcShares(object, pre)[active],
+    market$alpha, market$nest)
+  j <- demand$jacobian
+  div <- demand$diversion
+  # Solve for the unit markup and the response to upstream margins together.
+  response <- .vertical_solve_linear(market$od * j,
+    cbind(-demand$shares, market$v * j))
+  down <- response[, 1L]
+  adjustment <- response[, -1L, drop = FALSE]
+  if (!is.null(market$auction)) {
+    down <- .vertical_auction_terms(market, w, p)$margin
+  } else if (!pre && object@chain_level == "wholesaler" && is.null(market$nest)) {
+    # Historical flat wholesaler bargaining uses the pre-merger retailer
+    # portfolio, even when the post-merger active set is smaller.
+    retailer <- object@down
+    retailer@ownerPre <- ownerToMatrix(retailer, TRUE)
+    previous <- .vertical_active_subset(object, TRUE)
+    if (any(!previous)) retailer <- .vertical_reduced_down(retailer, previous)
+    down <- calcMargins(retailer, TRUE, level = TRUE)[active[previous]]
+  }
+
+  if (!pre && object@chain_level == "retailer") {
+    up <- object@up@pricePre[active] - market$cu
+  } else {
+    ratio <- .vertical_solve_linear(market$a * div, market$b * div)
+    up <- drop(.vertical_solve_linear(diag(market$n) + ratio %*% adjustment,
+      ratio %*% down))
+  }
+  if (is.null(market$auction)) {
+    down <- if (!pre && object@chain_level == "wholesaler")
+      object@down@pricePre[active] - market$cd - w else down - drop(adjustment %*% up)
+  }
+  list(up = up, down = down)
+}
+
+.vertical_format_margins <- function(m, active, w, p, level) {
+  up <- down <- rep(NA_real_, length(active))
+  up[active] <- if (level) m$up else m$up / w
+  down[active] <- if (level) m$down else m$down / p
+  list(up = up, down = down)
+}
 
 #' @rdname vertical-methods
 #' @export
-setMethod(
-  f = "calcMargins",
-  signature = "VertBargBertLogit",
-  definition = function(object, preMerger = TRUE, level = FALSE) {
-    if (!is.null(.vertical_policy_state(object))) {
+setMethod("calcMargins", "VertBargBertLogit",
+  function(object, preMerger = TRUE, level = FALSE) {
+    if (!is.null(.vertical_policy_state(object)))
       return(.vertical_policy_margins(object, preMerger, level))
-    }
-    if (preMerger && any(!.vertical_active_subset(object, TRUE))) {
-      # This pre-state is a promoted, already solved market. Evaluate its
-      # physical profit identity directly, excluding links absent there,
-      # rather than asking an inner all-products pre-state to price NA goods.
-      active <- .vertical_active_subset(object, TRUE)
-      up <- object@up@pricePre - object@up@mcPre
-      down <- object@down@pricePre - object@up@pricePre - object@down@mcPre
-      if (!level) {
-        up <- up / object@up@pricePre
-        down <- down / object@down@pricePre
-      }
-      up[!active] <- down[!active] <- NA_real_
-      return(list(up = as.vector(up), down = as.vector(down)))
-    }
-    is2nd <- any(grepl("2nd", class(object)))
-    up <- object@up
-    down <- object@down
-    alpha <- down@slopes$alpha
-    chain_level <- object@chain_level
     active <- .vertical_active_subset(object, preMerger)
-    n_total <- length(active)
-    preMerger_chain <- preMerger
-    if (chain_level == "wholesaler") {
-      preMerger_chain <- TRUE
-      if (!preMerger) down@ownerPre <- ownerToMatrix(down, preMerger = TRUE)
-    }
-
-    ownerDownFull <- ownerToMatrix(down, preMerger = preMerger)
-    ownerDown <- ownerDownFull[active, active, drop = FALSE]
-    nprods <- sum(active)
-    if (preMerger) {
-      priceUp <- up@pricePre[active]
-      priceDown <- down@pricePre[active]
-      ownerDownLambda <- object@ownerDownLambdaPre[
-        active, active, drop = FALSE]
-      ownerUpLambda <- object@ownerUpLambdaPre[
-        active, active, drop = FALSE]
-      ownerVDown <- object@ownerDownPre[active, active, drop = FALSE]
-      down@ownerPre <- ownerDownFull
+    w <- (if (preMerger) object@up@pricePre else object@up@pricePost)[active]
+    p <- (if (preMerger) object@down@pricePre else object@down@pricePost)[active]
+    if (preMerger && any(!active)) {
+      # A promoted baseline after exit already has physical costs and prices.
+      m <- list(up = w - object@up@mcPre[active],
+        down = p - w - object@down@mcPre[active])
     } else {
-      priceUp <- up@pricePost[active]
-      priceDown <- down@pricePost[active]
-      ownerDownLambda <- object@ownerDownLambdaPost[
-        active, active, drop = FALSE]
-      ownerUpLambda <- object@ownerUpLambdaPost[
-        active, active, drop = FALSE]
-      ownerVDown <- object@ownerDownPost[active, active, drop = FALSE]
-      down@ownerPost <- ownerDownFull
+      market <- .vertical_market(object, preMerger)
+      m <- .vertical_bargaining_margins(object, preMerger, market, w, p)
     }
-
-    shareDown <- calcShares(
-      object, preMerger = preMerger, revenue = FALSE
-    )[active]
-    elast <- -alpha * tcrossprod(shareDown)
-    diag(elast) <- alpha * shareDown + diag(elast)
-    elast.inv <- try(solve(ownerDown * elast), silent = TRUE)
-    if (any(class(elast.inv) == "try-error")) {
-      elast.inv <- MASS::ginv(ownerDown * elast)
-    }
-
-    if (is2nd) {
-      alpha <- down@slopes$alpha
-      meanval <- down@slopes$meanval
-      meanval[active] <- meanval[active] +
-        alpha * (priceUp - down@priceOutside)
-      down@slopes$meanval <- meanval
-    }
-    marginsDown <- calcMargins(
-      down, preMerger = preMerger_chain, level = TRUE
-    )[active]
-
-    div <- tcrossprod(1 / (1 - shareDown), shareDown) * shareDown
-    diag(div) <- -shareDown
-    div <- as.vector(div)
-
-    if (chain_level == "retailer" && !preMerger) {
-      marginsUp <- (up@pricePre - up@mcPost)[active]
-    } else {
-      marginsUpPart <- try(
-        solve(ownerUpLambda * div) %*% (ownerDownLambda * div),
-        silent = TRUE
-      )
-      if (any(class(marginsUpPart) == "try-error")) {
-        marginsUpPart <- MASS::ginv(ownerUpLambda * div) %*%
-          (ownerDownLambda * div)
-      }
-      marginsUp <- try(
-        solve(diag(nprods) +
-          (marginsUpPart %*% elast.inv %*% (ownerVDown * elast))),
-        silent = TRUE
-      )
-      if (any(class(marginsUp) == "try-error")) {
-        marginsUp <- MASS::ginv(diag(nprods) +
-          (marginsUpPart %*% elast.inv %*% (ownerVDown * elast)))
-      }
-      marginsUp <- drop(marginsUp %*% marginsUpPart %*% marginsDown)
-    }
-
-    if (!is2nd) {
-      if (chain_level == "wholesaler" && !preMerger) {
-        marginsDown <- (down@pricePre - down@mcPost)[active] - priceUp
-      } else {
-        marginsDown <- marginsDown -
-          elast.inv %*% ((ownerVDown * elast) %*% marginsUp)
-      }
-    }
-    if (!level) {
-      marginsUp <- marginsUp / priceUp
-      marginsDown <- marginsDown / priceDown
-    }
-    resultUp <- rep(NA_real_, n_total)
-    resultDown <- rep(NA_real_, n_total)
-    resultUp[active] <- as.vector(marginsUp)
-    resultDown[active] <- as.vector(marginsDown)
-    names(resultUp) <- up@labels
-    names(resultDown) <- down@labels
-    list(up = as.vector(resultUp), down = as.vector(resultDown))
-  }
-)
-
-#' @rdname vertical-methods
-#' @export
-setMethod(
-  f = "calcMargins",
-  signature = "VertBargBertLogitNests",
-  definition = function(object, preMerger = TRUE, level = FALSE) {
-    if (!is.null(.vertical_policy_state(object))) {
-      return(.vertical_policy_margins(object, preMerger, level))
-    }
-    if (preMerger && any(!.vertical_active_subset(object, TRUE))) {
-      # This pre-state is a promoted, already solved market. Evaluate its
-      # physical profit identity directly, excluding links absent there,
-      # rather than asking an inner all-products pre-state to price NA goods.
-      active <- .vertical_active_subset(object, TRUE)
-      up <- object@up@pricePre - object@up@mcPre
-      down <- object@down@pricePre - object@up@pricePre - object@down@mcPre
-      if (!level) {
-        up <- up / object@up@pricePre
-        down <- down / object@down@pricePre
-      }
-      up[!active] <- down[!active] <- NA_real_
-      return(list(up = as.vector(up), down = as.vector(down)))
-    }
-    is2nd <- any(grepl("2nd", class(object)))
-    up <- object@up
-    down <- object@down
-    alpha <- down@slopes$alpha
-    active <- .vertical_active_subset(object, preMerger)
-    n_total <- length(active)
-    nests <- droplevels(down@nests[active])
-    chain_level <- object@chain_level
-    preMerger_chain <- preMerger
-    if (chain_level == "wholesaler") {
-      preMerger_chain <- TRUE
-      if (!preMerger) down@ownerPre <- ownerToMatrix(down, preMerger = TRUE)
-    }
-    ownerDownFull <- ownerToMatrix(down, preMerger = preMerger)
-    ownerDown <- ownerDownFull[active, active, drop = FALSE]
-    nprods <- sum(active)
-    if (preMerger) {
-      priceUp <- up@pricePre[active]
-      priceDown <- down@pricePre[active]
-      ownerDownLambda <- object@ownerDownLambdaPre[
-        active, active, drop = FALSE]
-      ownerUpLambda <- object@ownerUpLambdaPre[
-        active, active, drop = FALSE]
-      ownerVDown <- object@ownerDownPre[active, active, drop = FALSE]
-      down@ownerPre <- ownerDownFull
-    } else {
-      priceUp <- up@pricePost[active]
-      priceDown <- down@pricePost[active]
-      ownerDownLambda <- object@ownerDownLambdaPost[
-        active, active, drop = FALSE]
-      ownerUpLambda <- object@ownerUpLambdaPost[
-        active, active, drop = FALSE]
-      ownerVDown <- object@ownerDownPost[active, active, drop = FALSE]
-      down@ownerPost <- ownerDownFull
-    }
-
-    shareDown <- calcShares(
-      object, preMerger = preMerger, revenue = FALSE
-    )[active]
-    demand <- .vertical_demand_terms(shareDown, alpha, nests, down@slopes$sigma)
-    elast <- demand$jacobian
-    elast.inv <- try(solve(ownerDown * elast), silent = TRUE)
-    if (any(class(elast.inv) == "try-error")) {
-      elast.inv <- MASS::ginv(ownerDown * elast)
-    }
-    marginsDown <- -as.vector(elast.inv %*% shareDown)
-
-    div <- demand$diversion
-    if (chain_level == "retailer" && !preMerger) {
-      marginsUp <- (up@pricePre - up@mcPost)[active]
-    } else {
-      marginsUpPart <- try(
-        solve(ownerUpLambda * div) %*% (ownerDownLambda * div),
-        silent = TRUE
-      )
-      if (any(class(marginsUpPart) == "try-error")) {
-        marginsUpPart <- MASS::ginv(ownerUpLambda * div) %*%
-          (ownerDownLambda * div)
-      }
-      marginsUp <- try(
-        solve(diag(nprods) +
-          (marginsUpPart %*% elast.inv %*% (ownerVDown * elast))),
-        silent = TRUE
-      )
-      if (any(class(marginsUp) == "try-error")) {
-        marginsUp <- MASS::ginv(diag(nprods) +
-          (marginsUpPart %*% elast.inv %*% (ownerVDown * elast)))
-      }
-      marginsUp <- drop(marginsUp %*% marginsUpPart %*% marginsDown)
-    }
-
-    if (!is2nd) {
-      if (chain_level == "wholesaler" && !preMerger) {
-        marginsDown <- (down@pricePre - down@mcPost)[active] - priceUp
-      } else {
-        marginsDown <- marginsDown -
-          elast.inv %*% ((ownerVDown * elast) %*% marginsUp)
-      }
-    }
-    if (!level) {
-      marginsUp <- marginsUp / priceUp
-      marginsDown <- marginsDown / priceDown
-    }
-    resultUp <- rep(NA_real_, n_total)
-    resultDown <- rep(NA_real_, n_total)
-    resultUp[active] <- as.vector(marginsUp)
-    resultDown[active] <- as.vector(marginsDown)
-    names(resultUp) <- up@labels
-    names(resultDown) <- down@labels
-    list(up = as.vector(resultUp), down = as.vector(resultDown))
-  }
-)
+    .vertical_format_margins(m, active, w, p, level)
+  })

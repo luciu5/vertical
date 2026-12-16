@@ -15,7 +15,6 @@
 \alias{calcPrices,VertBargBertLogit-method}
 \alias{calcPrices,VertBarg2ndLogit-method}
 \alias{calcMargins,VertBargBertLogit-method}
-\alias{calcMargins,VertBargBertLogitNests-method}
 \alias{calcRevenues,VertBargBertLogit-method}
 \alias{calcQuantities,VertBargBertLogit-method}
 \alias{calcShares,VertBargBertLogit-method}
@@ -50,8 +49,6 @@
 \S4method{calcPrices}{VertBarg2ndLogit}(object, preMerger = TRUE, ...)
 
 \S4method{calcMargins}{VertBargBertLogit}(object, preMerger = TRUE, level = FALSE)
-
-\S4method{calcMargins}{VertBargBertLogitNests}(object, preMerger = TRUE, level = FALSE)
 
 \S4method{calcRevenues}{VertBargBertLogit}(object, preMerger = TRUE, market = FALSE)
 

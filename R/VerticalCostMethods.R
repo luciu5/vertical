@@ -6,10 +6,11 @@ setMethod(
   f = "calcMC",
   signature = "VertBargBertLogit",
   definition = function(object, preMerger = TRUE) {
-    # Policy states explicitly promote physical pre-state costs between steps.
+    # Both ordinary and policy paths promote physical costs between steps.
     # The inner antitrust primitive remains anchored at its originating fit;
     # reading that primitive for a promoted pre-state would lose prior shocks.
-    if (preMerger && !is.null(.vertical_policy_state(object))) {
+    if (preMerger && (!is.null(attr(object, "vertical_pre_subset", exact = TRUE)) ||
+                      !is.null(.vertical_policy_state(object)))) {
       return(list(up = object@up@mcPre, down = object@down@mcPre))
     }
     # After construction, the common antitrust cost state on each inner model

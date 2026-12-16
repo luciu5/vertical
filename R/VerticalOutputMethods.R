@@ -109,13 +109,12 @@ setMethod("calcShares", "VertBargBertLogit", function(object, preMerger = TRUE, 
 #' @rdname vertical-methods
 #' @export
 setMethod("calcShares", "VertBarg2ndLogit", function(object, preMerger = TRUE, revenue = FALSE) {
-  down <- object@down
+  down <- .vertical_auction_down(object, preMerger)
   up <- object@up
   priceOutside <- down@priceOutside
   upPrice <- if (preMerger) up@pricePre else up@pricePost
   active <- .vertical_active_subset(object, preMerger)
   if (preMerger && any(!active)) {
-    down@slopes$meanval[!active] <- -Inf
     down@pricePre[!active] <- 0
     upPrice[!active] <- 0
   }

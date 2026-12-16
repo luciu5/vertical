@@ -22,7 +22,8 @@
       row("stationarity", abs(gap) / scale, product = labels, message = tier)
     if (!is.null(.vertical_policy_state(x))) {
       d <- vertical_policy_diagnostics(x, pre)
-      rows <- do.call(rbind, lapply(c("up", "down"), function(tier) {
+      tiers <- switch(x@chain_level, retailer = "down", wholesaler = "up", full = c("up", "down"))
+      rows <- do.call(rbind, lapply(tiers, function(tier) {
         a <- d[[tier]]
         rows <- equation(a$foc_residual[active], tier)
         finite <- active & is.finite(a$capacity)
@@ -63,7 +64,7 @@
       return(row("stationarity", status = "unavailable",
         message = "Check the preceding step after a linked exit"))
     if (x@supplyDown == "2nd") {
-      gaps <- .vertical_second_score_foc(x, c(w, p), pre)
+      gaps <- .vertical_second_score_foc(.vertical_market(x, pre), c(w, p))
       i <- seq_along(w)
       return(rbind(equation(gaps[-i], "up"), equation(gaps[i], "down")))
     }
@@ -94,7 +95,10 @@
 #'   the larger of one and both absolute prices as scale. Capacity uses the
 #'   larger of one and capacity. Complementarity uses both scales.
 #' @details Checks compare implied and actual markups at endogenous tiers,
-#'   or evaluate auction or policy equations. Finite quotas also require
+#'   or evaluate auction or policy equations. Partial-chain policy checks
+#'   assess stationarity only at the endogenous tier. Raw residuals for both
+#'   tiers remain available from [vertical_policy_diagnostics()].
+#'   Finite quotas also require
 #'   feasibility, nonnegative shadow values and complementary slackness.
 #'   Full-chain Bertrand policy models also require positive portfolio gains
 #'   for both sides of external contracts. Participation reports the smaller
@@ -102,7 +106,8 @@
 #'   not establish global optimality. A promoted baseline after
 #'   exit may require checking the preceding result instead.
 #' @seealso [calcDiagnostics()], [vertical_policy_diagnostics()]
-#' @aliases checkEquilibrium
+#' @name vertical-equilibrium
+#' @aliases checkEquilibrium checkEquilibrium,VerticalFit-method
 #' @importFrom antitrust checkEquilibrium
 #' @export checkEquilibrium
 #' @exportMethod checkEquilibrium

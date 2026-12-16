@@ -82,7 +82,11 @@ Finite quotas require
 the full-chain Bertrand model. Tariffs and finite quotas on the same tier,
 two finite quota tiers on one product, and zero quotas on positive fitted
 output are rejected. Flat second-score auctions support upstream tariffs;
-downstream tariffs and finite quotas require an unimplemented allocation
+only the full chain is supported for auctions. Wholesaler-only Bertrand
+policy bargaining uses realized downstream profit at fixed retail prices.
+Even a neutral policy can therefore differ from ordinary wholesaler-only
+bargaining, which uses implied markups. For auctions, downstream tariffs
+and finite quotas require an unimplemented allocation
 derivation and fail explicitly.
 }
 \examples{

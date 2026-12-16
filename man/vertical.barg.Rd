@@ -90,7 +90,11 @@ retailer. Separate weights require enough independent margin information.}
 
 \item{chain_level}{Equilibrium level: \code{"full"}, \code{"wholesaler"}, or
 \code{"retailer"}. Full solves both tiers jointly. Wholesaler fixes retail prices
-and retailer fixes wholesale prices in the Bertrand game.}
+and retailer fixes wholesale prices in the Bertrand game. Second-score
+auctions require \code{chain_level = "full"}. Ordinary wholesaler-only
+bargaining uses implied downstream markups. A policy simulation uses
+realized downstream profit at fixed retail prices, so the two can
+differ even at zero tariffs and unrestricted quotas.}
 
 \item{control.slopes, control.equ}{Optimizer controls.}
 
@@ -109,6 +113,13 @@ power from observed prices, shares, and margins. It then solves the
 post-counterfactual Nash-in-Nash supply-chain equilibrium with downstream
 Bertrand pricing or a second-score auction. The \code{chain_level} option can
 hold one tier's observed prices fixed while solving the other tier.
+}
+\details{
+Full-chain Bertrand pricing solves the bargaining and retail
+equations directly and verifies the resulting dollar margins. The
+margin equations also support partial chains and serve as a fallback
+for singular systems. If no solver returns a verified candidate,
+pricing stops and reports the attempted methods and residuals.
 }
 \examples{
 shares <- c(.15, .20)

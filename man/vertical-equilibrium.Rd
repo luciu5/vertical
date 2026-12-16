@@ -7,14 +7,16 @@
 \alias{checkEquilibrium,VertBargBertLogit-method}
 \title{Check stored supply-chain equilibria}
 \usage{
-\S4method{checkEquilibrium}{VerticalFit}(object, level = c("basic", "full"), tolerance = 1e-6)
+\S4method{checkEquilibrium}{VerticalFit}(object, level = c("basic", "full"), tolerance = 1e-06)
 
-\S4method{checkEquilibrium}{VertBargBertLogit}(object, level = c("basic", "full"), tolerance = 1e-6)
+\S4method{checkEquilibrium}{VertBargBertLogit}(object, level = c("basic", "full"), tolerance = 1e-06)
 }
 \arguments{
 \item{object}{A vertical fit or solved vertical model.}
+
 \item{level}{Use "basic" for the equations or "full" to also report the
 absence of a joint curvature test.}
+
 \item{tolerance}{Positive threshold for scaled absolute residuals.}
 }
 \value{
@@ -25,11 +27,14 @@ larger of one and capacity. Complementarity uses both scales.
 }
 \description{
 Check a baseline fit or both states of a solved scenario without solving
-again. For paths, pass each result from \code{\link{result_at}()} separately.
+again. For paths, pass each result from \code{\link[=result_at]{result_at()}} separately.
 }
 \details{
 Checks compare implied and actual markups at endogenous tiers,
-or evaluate auction or policy equations. Finite quotas also require
+or evaluate auction or policy equations. Partial-chain policy checks
+assess stationarity only at the endogenous tier. Raw residuals for both
+tiers remain available from \code{\link[=vertical_policy_diagnostics]{vertical_policy_diagnostics()}}.
+Finite quotas also require
 feasibility, nonnegative shadow values and complementary slackness.
 Full-chain Bertrand policy models also require positive portfolio gains
 for both sides of external contracts. Participation reports the smaller
@@ -38,5 +43,5 @@ not establish global optimality. A promoted baseline after
 exit may require checking the preceding result instead.
 }
 \seealso{
-\code{\link{calcDiagnostics}()}, \code{\link{vertical_policy_diagnostics}()}
+\code{\link[=calcDiagnostics]{calcDiagnostics()}}, \code{\link[=vertical_policy_diagnostics]{vertical_policy_diagnostics()}}
 }

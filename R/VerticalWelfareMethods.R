@@ -15,6 +15,7 @@ setMethod("hhi", "VertBargBertLogit", function(object, preMerger = TRUE,
   # All second-score auctions allocate physical output using gross wholesale prices.
   # Match public vertical shares before applying the established HHI weights.
   if (methods::is(object, "VertBarg2ndLogit")) {
+    down <- .vertical_auction_down(object, preMerger)
     wholesale <- if (preMerger) up@pricePre else up@pricePost
     down@slopes$meanval <- down@slopes$meanval +
       down@slopes$alpha * (wholesale - down@priceOutside)

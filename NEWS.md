@@ -1,5 +1,15 @@
 # vertical 0.3.0
 
+- Second-score auctions now require `chain_level = "full"`. Earlier ordinary
+  simulations silently solved both tiers for partial-chain requests.
+- Bertrand pricing now stops with solver diagnostics when no candidate
+  satisfies the residual checks.
+- Speed up full-chain Bertrand pricing and calibration with direct equations,
+  precomputed demand terms and one solve for unchanged full-chain baselines.
+- Treat a missing upstream margin on an internal transfer as zero in calibration.
+- Correct promoted cost reporting and partial-chain policy stationarity checks.
+  Ordinary and policy simulations share the same path and resume workflow.
+
 - Correct tier price indices with common physical baskets and distinguish fixed-share HHI changes from equilibrium comparisons.
 - Align auction quantities, revenues, HHI and margin diagnostics with vertical winning probabilities and proportional inputs.
 - Reject incomplete nest labels and correct nested share inversion, bargaining calibration and market elasticity at a fixed scale of 0.1.
