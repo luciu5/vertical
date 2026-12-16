@@ -174,6 +174,8 @@ are held fixed. A resumed result's pre-state uses its preceding active market.
 
 For nested Logit the vertical market elasticity divides the change in
 inside demand by the active inside share. The demand inversion conditions
-on a fixed within-nest scale of 0.1 and the observed within-nest shares.
+on the observed within-nest shares and the supplied or calibrated scales.
+Policy promotion, quotas and exits preserve these scales. Recalibrate the
+original market before promotion to change a scale assumption.
 Auction quantities, revenues and concentration use the same wholesale
 adjustment to winning probabilities with and without policy.

@@ -13,7 +13,11 @@
 
 - Correct tier price indices with common physical baskets and distinguish fixed-share HHI changes from equilibrium comparisons.
 - Align auction quantities, revenues, HHI and margin diagnostics with vertical winning probabilities and proportional inputs.
-- Reject incomplete nest labels and correct nested share inversion, bargaining calibration and market elasticity at a fixed scale of 0.1.
+- Nested Bertrand now calibrates one common scale by default. Use
+  `nest_constraint = FALSE` for separate scales or supply `sigma` as a scalar
+  or named vector. Reproduce the previous assumption with `sigma = 0.1`.
+  Insufficient retail markup variation now triggers an identification error.
+- Reject incomplete nest labels and correct nested share inversion, bargaining calibration and market elasticity.
 - Check stored bargaining, pricing and quota conditions with checkEquilibrium() from antitrust 1.0.1.
 - Compare alternative supplier margins and tariff incidence in the guides. Remove the unused trade suggestion.
 - Add neutral policy-fit conversion, upstream/downstream tariffs and constrained quotas with independent Nash and KKT validation.

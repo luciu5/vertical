@@ -134,6 +134,7 @@ test_that("hybrid simulation and sequential promotion retain transition types", 
 test_that("all registered vertical variants solve hybrid ownership", {
   nested_args <- vertical_case_args("hybrid_upstream")
   nested_args$nests <- c("n1", "n1", "n2", "n2")
+  nested_args$sigma <- .1
   nested <- fixture_costs(do.call(vertical.barg, nested_args))
   expect_identical(merger_type(nested), "hybrid")
   expect_true(all(is.finite(c(nested@up@pricePost,

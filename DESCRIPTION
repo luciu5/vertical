@@ -36,6 +36,7 @@ Collate:
     'VerticalCostMethods.R'
     'VerticalDemand.R'
     'VerticalEquations.R'
+    'VerticalNesting.R'
     'VerticalParamsMethods.R'
     'VerticalSolvers.R'
     'VerticalPricesMethods.R'

@@ -31,7 +31,9 @@ vertical.barg(
   control.slopes,
   control.equ,
   labels = paste0("Prod", 1:length(pricesUp)),
-  ...
+  ...,
+  sigma = NULL,
+  nest_constraint = TRUE
 )
 }
 \arguments{
@@ -50,8 +52,7 @@ second-score constructor converts them to currency units internally.}
 ownership may combine horizontal consolidation with vertical integration.}
 
 \item{nests}{For nested Bertrand, supply one nonmissing group label
-per product. The within-nest scale is fixed at 0.1. Calibration inverts
-observed within-group and overall shares conditional on that scale.}
+per product. Singleton nests have scale one.}
 
 \item{diversions}{Optional downstream diversion matrix.}
 
@@ -101,6 +102,16 @@ differ even at zero tariffs and unrestricted quotas.}
 \item{labels}{Product labels.}
 
 \item{...}{Additional solver options.}
+
+\item{sigma}{Supply one unnamed scale in (0, 1] or a numeric vector named
+by nest, including every non-singleton nest. One gives flat Logit.
+Smaller values strengthen within-nest substitution at a given price slope.
+The default \code{NULL} calibrates the scale. Supply \code{sigma = 0.1} to reproduce
+the earlier fixed-scale specification.}
+
+\item{nest_constraint}{With \code{sigma = NULL}, estimate one scale across
+non-singleton nests (\code{TRUE}) or one per non-singleton nest (\code{FALSE}).
+The separate \code{constrain} argument pools bargaining weights.}
 }
 \value{
 A \code{VertBargBertLogit}, \code{VertBargBertLogitNests}, or
@@ -115,6 +126,19 @@ Bertrand pricing or a second-score auction. The \code{chain_level} option can
 hold one tier's observed prices fixed while solving the other tier.
 }
 \details{
+Nested calibration inverts shares at each candidate scale.
+It jointly minimizes squared retail markup and bargaining residuals
+in currency units, profiling bargaining weights within their bounds.
+Each negotiated supplier margin must be observed. The Jacobian of
+observed retail markup predictions with respect to demand parameters
+must have full column rank at initialization and at the solution.
+This local check cannot establish strong or global identification.
+If a retailer controls an entire nest, its markup may contain no
+information about substitution within that nest. Supply external
+scales when the margins are insufficient. Calibration stops at a
+numerical lower limit of 1e-6. Use \code{control.slopes$maxit} to change
+the nested optimizer's iteration limit.
+
 Full-chain Bertrand pricing solves the bargaining and retail
 equations directly and verifies the resulting dollar margins. The
 margin equations also support partial chains and serve as a fallback

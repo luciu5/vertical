@@ -10,12 +10,13 @@ setMethod(
     is2nd <- any(grepl("2nd", class(object)))
     up <- object@up
     down <- object@down
-    sigma <- 0.1
+    sigma <- 0.1 # unused by flat models
     nests <- NULL
     if (methods::is(down, "LogitNests")) {
       nests <- down@nests
-      sigma <- rep(0.1, nlevels(nests))
-      names(sigma) <- levels(nests)
+      spec <- attr(down, "vertical_nesting")
+      if (is.null(spec)) spec <- .vertical_nesting(nests, down@slopes$sigma, TRUE)
+      sigma <- spec$scales
     }
 
     owner.up.pre <- up@ownerPre
@@ -61,18 +62,6 @@ setMethod(
     alphaStart <- -1 / (marginsDown[firstAvail] * (1 - sharesDown[firstAvail]))
     parmStart <- c(alphaStart, bStart)
 
-    # Invert the within-nest probabilities before normalizing utility.
-    # With no outside option normalize relative to the chosen product.
-    utility <- log(sharesDown) - log(idxShare)
-    if (!is.null(nests)) {
-      within <- sharesDown / stats::ave(sharesDown, nests, FUN = sum)
-      correction <- (1 - unname(sigma[as.character(nests)])) * log(within)
-      utility <- utility - correction
-      if (!is.na(idx)) utility <- utility - utility[idx]
-    }
-    price_gap <- (if (is2nd) pricesUp else pricesDown) - idxPrice
-    terms <- .vertical_demand_terms(sharesDown, 1, .vertical_nests(nests, sigma))
-    div <- terms$diversion
     od <- ownerToMatrix(down, TRUE)
     ou <- ownerToMatrix(up, TRUE)
     integrated <- owner.up.pre == owner.down.pre
@@ -85,80 +74,103 @@ setMethod(
     ou[integrated, ] <- ou[, integrated] <- 0
     diag(ou)[integrated] <- 1
     buyer[, integrated] <- FALSE
-    fixed_up <- drop((ou * div) %*% marginsUp)
-    buyer_up <- drop((buyer * div) %*% marginsUp)
-    buyer_down <- od * div
-    seller_down <- seller * div
     id <- as.integer(id)
-
-    # At observed shares J = alpha * J0. The integration correction
-    # cancels alpha, leaving only the scale of the unit markup to fit.
-    analytic <- !is2nd
-    if (analytic && is.null(nests)) {
-      down@slopes <- list(alpha = alphaStart, meanval = utility - alphaStart * price_gap,
-                          sigma = sigma)
-      analytic <- isTRUE(all.equal(as.numeric(calcShares(down, TRUE)),
-        as.numeric(sharesDown), tolerance = 1e-12))
-    }
-    if (!is2nd) {
-      j <- od * terms$jacobian
-      adjustment <- (t(seller) * terms$jacobian) %*% marginsUp
-      response <- .vertical_solve_linear(j, cbind(sharesDown, adjustment))
-      unit <- response[, 1L]
-      correction <- response[, 2L]
-    }
-    if (!is.null(nests)) parmStart[1] <- 1
-
-    minD <- function(theta) {
-      b <- theta[-1][id]
-      b[integrated] <- 1
-      weight <- (1 - b) / b
-      if (analytic) {
-        scale <- if (is.null(nests)) -1 / theta[1] else -theta[1] / alphaStart
-        md <- scale * unit - correction
-        share_error <- NULL
-      } else {
-        # Auctions and exceptional flat normalizations need predicted shares.
-        down@ownerPre <- od
-        down@slopes <- list(alpha = theta[1], meanval = utility - theta[1] * price_gap,
-                            sigma = sigma)
-        md <- calcMargins(down, TRUE, level = TRUE)
-        if (!is2nd) md <- md - correction
-        share_error <- sharesDown - calcShares(down, TRUE)
-      }
-      if (is2nd) {
-        # Preserve auction objective evaluation order. Its fitted weights
-        # are sensitive to rounding in the numerical gradient.
-        a <- ou - buyer * weight
-        d <- od * (1 - b) / b - seller
-        bargaining <- drop((a * div) %*% marginsUp - (d * div) %*% md)
-      } else {
-        bargaining <- fixed_up - weight * buyer_up -
-          weight * drop(buyer_down %*% md) + drop(seller_down %*% md)
-      }
-      sum(c(bargaining, marginsDown - md, share_error)^2, na.rm = TRUE)
+    fitted_nests <- !is.null(nests) && spec$mode != "supplied"
+    if (fitted_nests) {
+      fit <- .vertical_fit_nesting(spec, nests, sharesDown, marginsDown, marginsUp,
+        od, ou, buyer, seller, integrated, id, down@control.slopes)
+      sigma <- fit$sigma
+      alphaOpt <- fit$alpha
+      bOpt <- fit$b
     }
 
-    lowerB <- rep(0.01, length(parmStart))
-    lowerB[1] <- -1e9
-    upperB <- rep(0.99, length(parmStart))
-    upperB[1] <- -1e-9
+    # Invert the within-nest probabilities before normalizing utility.
+    # With no outside option normalize relative to the chosen product.
+    utility <- log(sharesDown) - log(idxShare)
     if (!is.null(nests)) {
-      lowerB[1] <- 1e-9
-      upperB[1] <- 1e9
+      within <- sharesDown / stats::ave(sharesDown, nests, FUN = sum)
+      correction <- (1 - unname(sigma[as.character(nests)])) * log(within)
+      utility <- utility - correction
+      if (!is.na(idx)) utility <- utility - utility[idx]
     }
-    thetaOpt <- BB::BBoptim(
-      parmStart, minD, lower = lowerB, upper = upperB,
-      control = object@control.slopes, quiet = TRUE
-    )
-    if (thetaOpt$convergence != 0) {
-      warning("Calibration routine may not have converged. Optimizer Reports:\n\t",
-        thetaOpt$message)
-    }
+    price_gap <- (if (is2nd) pricesUp else pricesDown) - idxPrice
+    if (!fitted_nests) {
+      terms <- .vertical_demand_terms(sharesDown, 1, .vertical_nests(nests, sigma))
+      div <- terms$diversion
+      fixed_up <- drop((ou * div) %*% marginsUp)
+      buyer_up <- drop((buyer * div) %*% marginsUp)
+      buyer_down <- od * div
+      seller_down <- seller * div
 
-    alphaOpt <- if (is.null(nests)) thetaOpt$par[1] else alphaStart / thetaOpt$par[1]
+      # At observed shares J = alpha * J0. The integration correction
+      # cancels alpha, leaving only the scale of the unit markup to fit.
+      analytic <- !is2nd
+      if (analytic && is.null(nests)) {
+        down@slopes <- list(alpha = alphaStart, meanval = utility - alphaStart * price_gap,
+                            sigma = sigma)
+        analytic <- isTRUE(all.equal(as.numeric(calcShares(down, TRUE)),
+          as.numeric(sharesDown), tolerance = 1e-12))
+      }
+      if (!is2nd) {
+        j <- od * terms$jacobian
+        adjustment <- (t(seller) * terms$jacobian) %*% marginsUp
+        response <- .vertical_solve_linear(j, cbind(sharesDown, adjustment))
+        unit <- response[, 1L]
+        correction <- response[, 2L]
+      }
+      if (!is.null(nests)) parmStart[1] <- 1
+
+      minD <- function(theta) {
+        b <- theta[-1][id]
+        b[integrated] <- 1
+        weight <- (1 - b) / b
+        if (analytic) {
+          scale <- if (is.null(nests)) -1 / theta[1] else -theta[1] / alphaStart
+          md <- scale * unit - correction
+          share_error <- NULL
+        } else {
+          # Auctions and exceptional flat normalizations need predicted shares.
+          down@ownerPre <- od
+          down@slopes <- list(alpha = theta[1], meanval = utility - theta[1] * price_gap,
+                              sigma = sigma)
+          md <- calcMargins(down, TRUE, level = TRUE)
+          if (!is2nd) md <- md - correction
+          share_error <- sharesDown - calcShares(down, TRUE)
+        }
+        if (is2nd) {
+          # Preserve auction objective evaluation order. Its fitted weights
+          # are sensitive to rounding in the numerical gradient.
+          a <- ou - buyer * weight
+          d <- od * (1 - b) / b - seller
+          bargaining <- drop((a * div) %*% marginsUp - (d * div) %*% md)
+        } else {
+          bargaining <- fixed_up - weight * buyer_up -
+            weight * drop(buyer_down %*% md) + drop(seller_down %*% md)
+        }
+        sum(c(bargaining, marginsDown - md, share_error)^2, na.rm = TRUE)
+      }
+
+      lowerB <- rep(0.01, length(parmStart))
+      lowerB[1] <- -1e9
+      upperB <- rep(0.99, length(parmStart))
+      upperB[1] <- -1e-9
+      if (!is.null(nests)) {
+        lowerB[1] <- 1e-9
+        upperB[1] <- 1e9
+      }
+      thetaOpt <- BB::BBoptim(
+        parmStart, minD, lower = lowerB, upper = upperB,
+        control = object@control.slopes, quiet = TRUE
+      )
+      if (thetaOpt$convergence != 0) {
+        warning("Calibration routine may not have converged. Optimizer Reports:\n\t",
+          thetaOpt$message)
+      }
+
+      alphaOpt <- if (is.null(nests)) thetaOpt$par[1] else alphaStart / thetaOpt$par[1]
+      bOpt <- thetaOpt$par[-1]
+    }
     mvalOpt <- utility - alphaOpt * price_gap
-    bOpt <- thetaOpt$par[-1]
     bargparmPre <- bargparmPost <- bOpt[as.numeric(id)]
     bargparmPre[owner.up.pre == owner.down.pre] <- 1
     names(bargparmPre) <- down@labels

@@ -134,7 +134,7 @@ setClass(
   optional <- intersect(names(dots), c(
     "diversions", "normIndex", "subset", "priceStartDown", "priceStartUp",
     "isMax", "constrain", "chain_level", "control.slopes", "control.equ",
-    "labels"
+    "labels", "sigma", "nest_constraint"
   ))
   c(args, dots[optional])
 }
@@ -154,9 +154,12 @@ setClass(
 #'   bargaining calibration is share based.
 #' @param variant The vertical model variant, either `"standard"` or
 #'   `"auction2nd"`. Second-score auctions require `chain_level = "full"`.
+#' @inheritParams vertical.barg
 #' @param ... Upstream observations and model options passed to
 #'   [vertical.barg()]. `pricesUp`, `marginsUp`, and `ownerPreUp` are required.
-#'   Nested Logit requires one nest per product and fixes the scale at 0.1.
+#'   For nested Logit pass `nests`. See [vertical.barg()] for
+#'   identification requirements. Read the fitted scales from
+#'   `fit@parameters$down$sigma` and the mode from `fit@diagnostics$nesting`.
 #' @return A `VerticalFit` retaining the selected model, observed inputs,
 #'   calibrated parameters and equilibrium model. Baseline readers such as
 #'   [calcMC()] return results directly from the fit. For a merger or policy
@@ -177,8 +180,11 @@ setClass(
 #' @export
 calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
                       margins = NULL, ownerPre, quantities = NULL,
-                      variant = "standard", ...) {
+                      variant = "standard", ..., sigma = NULL,
+                      nest_constraint = TRUE) {
   dots <- list(...)
+  if (!missing(sigma)) dots["sigma"] <- list(sigma)
+  if (!missing(nest_constraint)) dots$nest_constraint <- nest_constraint
   if (inherits(demand, "vertical_model_spec")) {
     if (!is.null(conduct)) {
       stop("'conduct' must be omitted when 'demand' is a model specification")
@@ -235,6 +241,7 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
     observed = .vertical_observed(prices, shares, margins, ownerPre, dots),
     diagnostics = list(
       status = "completed", source = "calibrated", route = "vertical",
+      nesting = attr(model@down, "vertical_nesting")$mode,
       model_class = class(model)[[1L]], calibration_args = calibration_args,
       calibration_call = match.call(), warnings = captured$warnings,
       messages = captured$messages

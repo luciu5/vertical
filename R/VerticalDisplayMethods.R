@@ -152,9 +152,8 @@ setMethod("summary", "VertBargBertLogit", function(object, revenue = TRUE,
   cat("\n\n")
   if (parameters) {
     print(getParms(object), digits = digits)
-    if (.hasSlot(object, "constraint") && object@constraint) {
-      cat("\nNote: (non-singleton) nesting parameters are constrained to be equal")
-    }
+    nesting <- attr(down, "vertical_nesting")
+    if (!is.null(nesting)) cat("Nesting scales:", nesting$mode, "\n")
     cat("\n\n")
   }
   invisible(results)

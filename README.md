@@ -118,12 +118,20 @@ vertical::supportedModels()
 | Demand | Variant | Downstream game |
 | --- | --- | --- |
 | `"logit"` | `"standard"` | Bertrand pricing and upstream bargaining |
-| `"logit_nests"` | `"standard"` | Nested Logit pricing and upstream bargaining; supply a nest for each product (scale fixed at 0.1) |
+| `"logit_nests"` | `"standard"` | Nested Logit pricing and upstream bargaining; supply a nest for each product and calibrate or specify its scale |
 | `"logit"` | `"auction2nd"` | Second-score auction and upstream bargaining |
 
 Select these with `calibrate(demand = ..., variant = ...)`. The registry marks
 calibration and simulation support explicitly. Structural `specify()` and model
 `respecify()` routes are not implemented for these vertical models.
+
+For nested Bertrand, both `calibrate()` and `vertical.barg()` estimate one
+common scale by default. Use `nest_constraint = FALSE` for separate scales.
+Retail margins must distinguish substitution within nests from overall
+price sensitivity. Alternatively, supply `sigma = .6` or a vector such as
+`sigma = c(regular = .6, premium = .8)` keyed to the nest labels.
+One recovers flat Logit. Set `sigma = .1` to reproduce the former assumption.
+Use `update(fit, sigma = .7)` to recalibrate a sensitivity case.
 
 ## Tariffs and quotas
 

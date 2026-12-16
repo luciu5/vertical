@@ -44,7 +44,12 @@ policy_fit <- vertical::as_vertical_trade_fit(fit)
 
 `as_vertical_trade_fit()` preserves the calibrated market. It requires
 zero initial tariffs and unconstrained capacity. Each simulation below
-starts from that same baseline.
+starts from that same baseline. For nested Bertrand the wholesale and
+retail responses depend on which products buyers switch to. Promotion
+keeps the fitted nesting scales, even if a quota binds or a product exits.
+To compare a different scale, first run `update(nested_fit, sigma = .7)`
+on the original nested fit, then promote it and repeat the same policy.
+The [merger guide](linked-supply-chain-merger.html) illustrates this sensitivity check.
 
 ## Does it matter where the tariff applies?
 

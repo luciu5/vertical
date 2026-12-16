@@ -18,6 +18,7 @@ subset_direct_args <- function(demand = "logit", variant = "standard",
   args$subset <- subset
   if (identical(demand, "logit_nests")) {
     args$nests <- c("n1", "n1", "n2", "n2")
+    args$sigma <- .1
   }
   if (identical(variant, "auction2nd")) args$supplyDown <- "2nd"
   args

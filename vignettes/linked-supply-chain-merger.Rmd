@@ -218,10 +218,50 @@ with(checks, table(stage, status))
 The checks above evaluate bargaining and retail pricing equations at
 stored prices. They cannot establish a global optimum.
 
-See `vertical::supportedModels()` for other routes. Nested Logit requires
-a nest for every product and fixes the within-nest scale at 0.1. This
-assumes strong within-group substitution. For second-score auctions
-the shares are winning probabilities.
+## How much does substitution within a nest matter?
+
+Suppose the two merging retailers sell close substitutes. Put their
+products in nest A and the others in B. We constructed these data with
+flat Logit, so the common scale estimated from retail margins should be
+near one. A smaller scale makes customers more likely to switch within
+a nest at a given price sensitivity. The new owner then recaptures more
+of the sales lost when one retailer raises its price.
+
+```{r nesting}
+nested <- vertical::calibrate("logit_nests", prices = prices_down,
+  shares = shares, margins = markup / prices_down, ownerPre = owners_down,
+  pricesUp = prices_up, marginsUp = markup / prices_up, ownerPreUp = owners_up,
+  insideSize = 65, labels = labels, nests = c("A", "A", "B", "B"))
+retail_effect <- function(f) {
+  x <- vertical::simulate(f, deal(down = c(two = "D1")))
+  c(scale = unname(f@parameters$down$sigma["A"]),
+    alpha = f@parameters$down$alpha,
+    price_pct = 100 * vertical::calcPriceDelta(x, market = TRUE)$down)
+}
+variants <- list(Calibrated = nested, Moderate = update(nested, sigma = .7),
+                 Strong = update(nested, sigma = .4))
+comparison <- t(vapply(variants, retail_effect, numeric(3)))
+knitr::kable(comparison, digits = 3,
+             caption = "Retailer merger under alternative nesting assumptions")
+```
+
+```{r nesting-check, include=FALSE}
+stopifnot(abs(comparison[1, "scale"] - 1) < 1e-5,
+          abs(comparison[1, "price_pct"] -
+              100 * vertical::calcPriceDelta(cases$Retailer, market = TRUE)$down) < 1e-4)
+```
+
+The predicted retail price increase rises from
+`r round(comparison[1, "price_pct"], 2)`% to
+`r round(comparison[3, "price_pct"], 2)`% as the imposed scale falls to 0.4.
+Each row refits the price slope and bargaining weights to the same data.
+The larger effect illustrates sensitivity to the substitution assumption.
+The constructed margins favor the flat specification.
+Use `nest_constraint = FALSE` for separate scales when retail margins
+provide enough independent information. If one retailer owns every
+product in a nest, switching within that nest can leave its total sales
+unchanged. To impose external estimates use, for example,
+`sigma = c(A = .7, B = .9)`. The former fixed scale requires `sigma = .1`.
 
 See [Tariffs and quotas in a fitted supply chain](vertical-tariffs-quotas.html)
 for policy experiments. The model follows Sheu and Taragin (2021),

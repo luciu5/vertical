@@ -13,7 +13,9 @@ calibrate(
   ownerPre,
   quantities = NULL,
   variant = "standard",
-  ...
+  ...,
+  sigma = NULL,
+  nest_constraint = TRUE
 )
 }
 \arguments{
@@ -38,7 +40,19 @@ bargaining calibration is share based.}
 
 \item{...}{Upstream observations and model options passed to
 \code{\link[=vertical.barg]{vertical.barg()}}. \code{pricesUp}, \code{marginsUp}, and \code{ownerPreUp} are required.
-Nested Logit requires one nest per product and fixes the scale at 0.1.}
+For nested Logit pass \code{nests}. See \code{\link[=vertical.barg]{vertical.barg()}} for
+identification requirements. Read the fitted scales from
+\code{fit@parameters$down$sigma} and the mode from \code{fit@diagnostics$nesting}.}
+
+\item{sigma}{Supply one unnamed scale in (0, 1] or a numeric vector named
+by nest, including every non-singleton nest. One gives flat Logit.
+Smaller values strengthen within-nest substitution at a given price slope.
+The default \code{NULL} calibrates the scale. Supply \code{sigma = 0.1} to reproduce
+the earlier fixed-scale specification.}
+
+\item{nest_constraint}{With \code{sigma = NULL}, estimate one scale across
+non-singleton nests (\code{TRUE}) or one per non-singleton nest (\code{FALSE}).
+The separate \code{constrain} argument pools bargaining weights.}
 }
 \value{
 A \code{VerticalFit} retaining the selected model, observed inputs,

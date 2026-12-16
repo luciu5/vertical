@@ -137,5 +137,5 @@ nested_policy_fit <- function() {
     margins = m / a$pricesDown, ownerPre = a$ownerPreDown,
     pricesUp = a$pricesUp, marginsUp = u / a$pricesUp,
     ownerPreUp = a$ownerPreUp, insideSize = a$insideSize,
-    priceOutside = a$priceOutside, nests = a$nests))
+    priceOutside = a$priceOutside, nests = a$nests, sigma = .1))
 }

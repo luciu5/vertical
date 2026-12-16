@@ -24,7 +24,7 @@ market <- function(n, nested) {
   p <- w + .5 + markup
   list(demand = if (nested) "logit_nests" else "logit", prices = p, shares = s,
     margins = markup / p, pricesUp = w, marginsUp = markup / w,
-    ownerPre = paste0("D", i), ownerPreUp = paste0("U", i), nests = nests,
+    ownerPre = paste0("D", i), ownerPreUp = paste0("U", i), nests = nests, sigma = if (nested) .1,
     insideSize = 650)
 }
 

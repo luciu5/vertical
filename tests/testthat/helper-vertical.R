@@ -38,6 +38,7 @@ vertical_case_args <- function(case) {
   } else if (identical(case, "nested_bertrand")) {
     args$ownerPostUp <- rep("U1", 4L)
     args$nests <- c("n1", "n1", "n2", "n2")
+    args$sigma <- .1
   } else if (identical(case, "wholesaler")) {
     args$ownerPostUp <- rep("U1", 4L)
     args$chain_level <- "wholesaler"
@@ -101,6 +102,7 @@ vertical_calibrate <- local({
     )
     if (identical(case, "nested_bertrand")) {
       args$nests <- c("n1", "n1", "n2", "n2")
+      args$sigma <- .1
     }
     if (case == "second_score") args$variant <- "auction2nd"
     args$chain_level <- chain_level
