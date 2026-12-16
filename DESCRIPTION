@@ -3,9 +3,7 @@ Type: Package
 Title: Supply-Chain Bargaining and Merger Simulation
 Version: 0.3.0
 Authors@R: c(person("Charles", "Taragin", email = "ctaragin+antitrustr@gmail.com",
-                  role = c("aut", "cre")),
-             person("Michael", "Sandfort", role = "aut"),
-             person("Shlok", "Goyal", role = "ctb"))
+                  role = c("aut", "cre")))
 Description: Models upstream/downstream bargaining and simulates horizontal,
     vertical, and hybrid mergers using the structural state and demand machinery
     provided by the 'antitrust' package.

@@ -31,12 +31,6 @@ interoperability is not required for vertical tariff/quota calculations.
 Authors:
 \itemize{
   \item Charles Taragin \email{ctaragin+antitrustr@gmail.com}
-  \item Michael Sandfort
-}
-
-Other contributors:
-\itemize{
-  \item Shlok Goyal [contributor]
 }
 
 }
