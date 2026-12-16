@@ -276,3 +276,29 @@ test_that("A: a tariff and a resumed named ownership change retain gross prices 
   expect_error(simulate(resumed, counterfactual(
     ownership = list(down = c(product3 = "D1")))), "active linked products")
 })
+
+test_that("statutory duties enter once and preserve chain income at either tier", {
+  expect_identical(tariff_rate, antitrust::tariff_rate)
+  expect_identical(combine_counterfactuals, antitrust::combine_counterfactuals)
+  base <- reporting_fit()
+  fit <- as_vertical_trade_fit(base)
+  costs <- calcMC(base)
+  for (tier in c("up", "down")) {
+    proposal <- function(t) counterfactual(tariff = setNames(list(t), tier))
+    model <- simulate(fit, proposal(tariff_rate(.25)))
+    direct <- simulate(fit, proposal(.20))
+    p <- calcPrices(model, FALSE)
+    expect_equal(p, calcPrices(direct, FALSE), tolerance = 1e-7)
+    expect_equal(CV(model), CV(direct), tolerance = 1e-7)
+    q <- calcQuantities(model, FALSE)
+    ps <- calcProducerSurplus(model, FALSE)
+    expect_equal(unname(ps$up + ps$down + .20 * p[[tier]] * q),
+      unname((p$down - costs$up - costs$down) * q), tolerance = 1e-6)
+  }
+})
+
+test_that("auction conditional dollar margins retain their supplied proportional meaning", {
+  x <- vertical_inputs()
+  fit <- vertical_calibrate("second_score")
+  expect_equal(unname(fit@model@down@margins), unname(x$margins_down * x$prices_down))
+})

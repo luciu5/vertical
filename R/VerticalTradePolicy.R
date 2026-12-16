@@ -15,7 +15,7 @@ setClass("VerticalTradeFit", contains = "VerticalFit",
 #' Promotion copies the fitted model without calibration or an equilibrium
 #' solve. Tariffs are fractions of gross purchaser prices, with seller
 #' receipts `(1 - tariff) * price`. Convert a statutory rate `a` using
-#' `a / (1 + a)`, so a 25 percent duty is entered as 0.20. Quotas are multiples of the originating
+#' `tariff_rate(a)`, so `tariff_rate(.25)` gives 0.20. Quotas are multiples of the originating
 #' fitted physical quantity. Missing tiers default to zero tariffs and
 #' infinite quotas. Policy changes use the antitrust Counterfactual API.
 #' @param object A fitted `VerticalFit`.

@@ -57,7 +57,16 @@ The tariff is a fraction of the **gross purchaser price**. A supplier
 receives $(1-t_U)w$ from a wholesale payment $w$, and a retailer retains
 $(1-t_D)p$ from a consumer payment $p$ before paying the supplier.
 For a statutory rate $a$ quoted on a net invoice, enter $a/(1+a)$.
-A 25% duty therefore requires `.25 / 1.25`, or `.20`. Entering `.25`
+A 25% duty therefore requires `.20`. For a statutory rate, convert once
+when defining the proposal.
+
+```{r statutory}
+duty <- vertical::tariff_rate(.25)
+stopifnot(duty == .20)
+proposal <- vertical::counterfactual(tariff = list(up = duty))
+```
+
+The solver takes buyer-price fractions. Entering `.25`
 directly implies a statutory rate of one third. The example uses a 2%
 gross deduction at each tier in turn. The tax bases differ, so revenue
 can differ too.

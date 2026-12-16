@@ -70,7 +70,7 @@ counterfactual invisibly.
 Promotion copies the fitted model without calibration or an equilibrium
 solve. Tariffs are fractions of gross purchaser prices, with seller
 receipts \code{(1 - tariff) * price}. Convert a statutory rate \code{a} using
-\code{a / (1 + a)}, so a 25 percent duty is entered as 0.20. Quotas are multiples of the originating
+\code{tariff_rate(a)}, so \code{tariff_rate(.25)} gives 0.20. Quotas are multiples of the originating
 fitted physical quantity. Missing tiers default to zero tariffs and
 infinite quotas. Policy changes use the antitrust Counterfactual API.
 }

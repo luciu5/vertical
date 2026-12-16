@@ -16,6 +16,8 @@
 \alias{calcRevenues}
 \alias{calcShares}
 \alias{calcSlopes}
+\alias{combine_counterfactuals}
+\alias{tariff_rate}
 \alias{counterfactual}
 \alias{diversion}
 \alias{elast}
@@ -38,11 +40,13 @@ supplies methods for its fitted markets and solved supply-chain models.
 }
 \section{Build and inspect scenarios}{
 
-\code{\link[antitrust:counterfactual]{antitrust::counterfactual()}} describes changes and \code{\link[antitrust:add_step]{antitrust::add_step()}}
+Use \code{\link[antitrust:tariff_rate]{antitrust::tariff_rate()}} once to convert statutory duties to buyer-price
+fractions. Use \code{\link[antitrust:counterfactual]{antitrust::combine_counterfactuals()}} for simultaneous changes.
+\code{\link[antitrust:counterfactual]{antitrust::counterfactual()}} describes changes and \code{\link[antitrust:counterfactual]{antitrust::add_step()}}
 sequences them. On a vertical fit, \code{validate_counterfactual()} checks the
 supported changes. \code{simulate()} solves an equilibrium for one step or makes a
-\code{CounterfactualPath} for several. \code{\link[antitrust:result_at]{antitrust::result_at()}} and
-\code{\link[antitrust:final_result]{antitrust::final_result()}} retrieve the solved models. \code{simulate_steps()}
+\code{CounterfactualPath} for several. \code{\link[antitrust:CounterfactualPath-class]{antitrust::result_at()}} and
+\code{\link[antitrust:CounterfactualPath-class]{antitrust::final_result()}} retrieve the solved models. \code{simulate_steps()}
 continues from a solved result. See \code{\link[=vertical_path_prices]{vertical_path_prices()}} to read either
 tier along a path. The registered vertical models have no
 \code{\link[antitrust:respecify]{antitrust::respecify()}} method.
@@ -63,7 +67,7 @@ consumer welfare. Both require a solved scenario.
 \section{Screen ownership and inspect calibration}{
 
 \code{hhi()} supports upstream and downstream concentration. Use
-\code{\link[antitrust:HHI]{antitrust::HHI()}} directly with supplied shares and ownership.
+\code{\link[antitrust:HHI-Functions]{antitrust::HHI()}} directly with supplied shares and ownership.
 \code{HypoMonTest()} delegates to the downstream demand model.
 \code{summary()} gives fit metadata or a solved-equilibrium report.
 \code{calcDiagnostics()} compares fitted and observed inputs for an ordinary
@@ -76,11 +80,11 @@ model; policy models use \code{\link[=vertical_policy_diagnostics]{vertical_poli
 with the latter available on nested classes. \code{calcSlopes()} estimates demand
 and bargaining parameters on the underlying vertical model.
 \code{ownerToMatrix()} builds bargaining ownership matrices for that model.
-\code{\link[antitrust:ownerToVec]{antitrust::ownerToVec()}} is re-exported for antitrust model objects.
+\code{\link[antitrust:Ownership-methods]{antitrust::ownerToVec()}} is re-exported for antitrust model objects.
 }
 
 \seealso{
 \link[=simulate,VerticalFit-method]{Simulate a vertical counterfactual},
 \link[=vertical-methods]{Economic measures for vertical equilibrium models},
-\code{\link[antitrust:CV]{antitrust::CV()}}, \code{\link[antitrust:hhi]{antitrust::hhi()}}
+\code{\link[antitrust:CV-Methods]{antitrust::CV()}}, \code{\link[antitrust:HHI-Methods]{antitrust::hhi()}}
 }

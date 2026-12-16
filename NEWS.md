@@ -1,5 +1,6 @@
 # vertical 0.3.0
 
+- Re-export `tariff_rate()` and `combine_counterfactuals()` from antitrust. Policy rates remain fractions of buyer prices.
 - Report fitted second-score downstream cost shocks in currency per unit in product summaries.
 - Reject unused calibration arguments, empirical diversion matrices and unsupported solver or maximum checks.
 - Use `priceStart = list(up = ..., down = ...)` for merger and policy simulations.

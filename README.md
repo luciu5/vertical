@@ -140,6 +140,9 @@ Use `update(fit, sigma = .7)` to recalibrate a sensitivity case.
 
 Promote a calibrated fit to its policy-aware form, then apply a scenario using
 vertical's policy solver. Promotion preserves the fitted state.
+Tariffs are shares of the buyer price. Convert statutory rates once with
+`vertical::tariff_rate(.25)` for a 25% duty. The example below uses a 2%
+share of the buyer price.
 
 ```r
 policy_fit <- vertical::as_vertical_trade_fit(fit)

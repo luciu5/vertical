@@ -3,13 +3,13 @@
 # no antitrust function is copied or reached through a private namespace.
 
 #' @importClassesFrom antitrust Auction2ndLogit Auction2ndLogitNests Bargaining Counterfactual CounterfactualPath CounterfactualStep Logit LogitNests StructuralFit
-#' @importFrom antitrust add_step compound_cost_shocks counterfactual final_result initialize_cost_state result_at respecify simulate simulate_steps validate_counterfactual
+#' @importFrom antitrust add_step combine_counterfactuals tariff_rate compound_cost_shocks counterfactual final_result initialize_cost_state result_at respecify simulate simulate_steps validate_counterfactual
 #' @importFrom antitrust getNestsParms getParms summary
 #' @importFrom BB BBoptim BBsolve
 #' @importFrom MASS ginv
 #' @importFrom nleqslv nleqslv
 #' @importFrom stats update
-#' @export add_step counterfactual final_result result_at respecify simulate simulate_steps validate_counterfactual
+#' @export add_step combine_counterfactuals tariff_rate counterfactual final_result result_at respecify simulate simulate_steps validate_counterfactual
 #' @export getNestsParms getParms summary
 NULL
 
@@ -25,6 +25,8 @@ NULL
 #' supplies methods for its fitted markets and solved supply-chain models.
 #'
 #' @section Build and inspect scenarios:
+#' Use [antitrust::tariff_rate()] once to convert statutory duties to buyer-price
+#' fractions. Use [antitrust::combine_counterfactuals()] for simultaneous changes.
 #' [antitrust::counterfactual()] describes changes and [antitrust::add_step()]
 #' sequences them. On a vertical fit, `validate_counterfactual()` checks the
 #' supported changes. `simulate()` solves an equilibrium for one step or makes a
@@ -65,7 +67,7 @@ NULL
 #' @name vertical-reexports
 #' @aliases CV HHI HypoMonTest add_step calcDiagnostics calcMC calcMargins
 #' @aliases calcPriceDelta calcPrices calcProducerSurplus calcQuantities calcRevenues
-#' @aliases calcShares calcSlopes counterfactual diversion elast final_result
+#' @aliases calcShares calcSlopes combine_counterfactuals tariff_rate counterfactual diversion elast final_result
 #' @aliases getNestsParms getParms hhi ownerToMatrix ownerToVec respecify result_at
 #' @aliases simulate simulate_steps summary validate_counterfactual
 NULL
