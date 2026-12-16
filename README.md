@@ -13,7 +13,7 @@ supplier owner. A common owner ID across tiers means integration.
 
 ## Installation
 
-Run this in a fresh R session. The shared iovrse installer installs `vertical`
+Run this in a fresh R session. The shared ioverse installer installs `vertical`
 and its required compatible dependencies.
 
 ```r

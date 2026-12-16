@@ -1,6 +1,9 @@
 ---
 title: "A linked supply-chain merger"
-output: rmarkdown::html_vignette
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    toc_depth: 2
 vignette: >
   %\VignetteIndexEntry{A linked supply-chain merger}
   %\VignetteEngine{knitr::rmarkdown}
@@ -194,10 +197,15 @@ knitr::kable(cbind(before, after, change = after - before), digits = 1)
 
 Both tiers combine the same products. With inside quantity weights, the
 ownership change alone adds $2(15/65)(20/65)\times 10,000$, or 1,420 points.
-Use `vertical::summary(result, market = TRUE, revenue = FALSE)` for this
-fixed-share comparison. Its default uses baseline revenue shares (1,467
-points). The table uses each equilibrium's inside quantities, so it also
-captures customers switching toward the integrated products (2,299 points).
+The table above also captures switching toward the integrated products,
+raising the change to 2,299 points. Hold quantity shares fixed to isolate
+the ownership effect.
+
+```{r fixed-shares}
+vertical::summary(result, market = TRUE, revenue = FALSE)
+```
+
+The default revenue weights give a fixed-share increase of 1,467 points.
 
 ## Check the result
 

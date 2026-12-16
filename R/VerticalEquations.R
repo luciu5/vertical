@@ -91,11 +91,14 @@
   div <- demand$diversion
   up <- drop((market$a * div) %*% mu - (market$b * div) %*% md)
   if (is.null(market$auction)) {
+    # Scale by actual own slopes and shares. A denominator floor can turn
+    # a large pricing error into a false root as demand vanishes. A zero
+    # scale yields a nonfinite residual, which the solver rejects.
     j <- demand$jacobian
     down <- (market$rd * s + drop((market$od * j) %*% md + (market$v * j) %*% mu)) /
-      pmax(abs(diag(j)), 1e-100)
+      abs(diag(j))
   } else down <- md - market$rd * auction$margin
-  list(up = up / pmax(s, 1e-100), down = down, shares = s)
+  list(up = up / s, down = down, shares = s)
 }
 
 .vertical_solve_linear <- function(a, rhs) {

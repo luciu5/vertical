@@ -90,6 +90,22 @@ test_that("A: tariffs retain cross-tier portfolio gains and the nested removal o
   }
 })
 
+test_that("A: vanishing demand cannot hide a nonzero internal transfer margin", {
+  fit <- as_vertical_trade_fit(nested_policy_fit())
+  model <- simulate(fit, counterfactual(
+    ownership = list(up = rep("U1", 4), down = c("U1", "U1", "D2", "D2")),
+    tariff = list(up = c(.08, .03, .06, .01), down = c(.03, .02, .04, 0))))
+  # Force tiny positive shares even on platforms where Broyden never
+  # visits this region. An integrated link still requires a zero margin.
+  w <- model@up@pricePost
+  w[1] <- (model@up@mcPost[1] + 1) / .92
+  market <- .vertical_market(model, FALSE)
+  gap <- .vertical_foc(market, c(w, model@down@pricePre + 3000))
+  expect_true(all(gap$shares > 0 & gap$shares < 1e-100))
+  expect_equal(unname(gap$up[1]), -1, tolerance = 1e-8)
+  expect_gt(max(abs(gap$down)), 1)
+})
+
 test_that("A: quota scarcity rents meet independent stationarity, feasibility and complementarity by tier", {
   fit <- vertical_calibrate()
   promoted <- as_vertical_trade_fit(fit)

@@ -2,9 +2,12 @@ url: https://luciu5.github.io/vertical/
 destination: .scratch/pkgdown
 template:
   bootstrap: 5
+  math-rendering: mathjax
+news:
+  cran_dates: false
 navbar:
   structure:
-    left: [intro, reference, articles, ioverse]
+    left: [intro, reference, articles, ioverse, news]
     right: [search, github]
   components:
     ioverse:
