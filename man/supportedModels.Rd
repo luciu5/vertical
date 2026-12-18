@@ -10,6 +10,15 @@ supportedModels()
 A data frame with one row per complete model. Columns identify
 demand, conduct, variant, equilibrium class, calibrator and the supported
 lifecycle operations.
+The logical columns \code{path}, \code{ownership}, \code{costs},
+\code{entry}, \code{exit}, \code{quality}, \code{tariff} and \code{quota}
+indicate support for sequential scenarios and individual changes.
+\code{welfare} indicates consumer compensating variation for a solved
+scenario with suitable inputs. Flags do not guarantee every combination.
+\code{validation} identifies the main economic condition checked by
+\code{checkEquilibrium()}. \code{full_check} names the extra test for
+eligible cases or \code{none}. Neither column certifies a particular solution.
+Policy flags require a promoted fit. Second-score auctions accept upstream tariffs only and no finite quotas.
 }
 \description{
 List vertical model combinations supported by this package

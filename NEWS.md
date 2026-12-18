@@ -1,5 +1,6 @@
 # vertical 0.3.0
 
+- Report tier and policy capabilities and check stored supply-chain paths stage by stage.
 - Re-export `calibrate_model()` and `specify_model()` for specification-based dispatch. Saved update calls use `vertical::calibrate()`.
 
 - Re-export `tariff_rate()` and `combine_counterfactuals()` from antitrust. Policy rates remain fractions of buyer prices.

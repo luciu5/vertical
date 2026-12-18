@@ -1,6 +1,8 @@
 test_that("vertical owns its three vertical model registrations", {
   registry <- supportedModels()
   expect_equal(nrow(registry), 3L)
+  expect_identical(registry$quota, registry$variant != "auction2nd")
+  expect_true(all(registry$tariff & registry$path & !registry$entry))
   expect_true(all(registry$conduct == "vertical_bargaining"))
   expect_setequal(
     rownames(registry),

@@ -85,8 +85,8 @@
 #' Check stored supply-chain equilibria
 #'
 #' Check a baseline fit or both states of a solved scenario without solving
-#' again. For paths, pass each result from [result_at()] separately.
-#' @param object A vertical fit or solved vertical model.
+#' again. A path checks the baseline and each successive outcome.
+#' @param object A vertical fit, solved vertical model or path.
 #' @param level Use "basic" for the equations or "full" to also report the
 #'   absence of a joint curvature test.
 #' @param tolerance Positive threshold for scaled absolute residuals.

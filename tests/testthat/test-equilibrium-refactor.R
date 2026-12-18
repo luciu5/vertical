@@ -28,6 +28,14 @@ test_that("ordinary promoted costs reflect all previous physical shocks", {
   fit <- vertical_calibrate()
   shock <- counterfactual(costs = list(up = rep(-.03, 4), down = rep(-.02, 4)))
   path <- simulate(fit, add_step(add_step(shock, shock), shock))
+  d <- checkEquilibrium(path)
+  expect_identical(unique(d$stage), c("pre", paste0("step_", 1:3)))
+  expect_true(all(d$status == "pass"))
+  expect_setequal(d$message, c("up", "down"))
+  bad <- path
+  bad@results[[2]]@down@pricePost[1] <- bad@results[[2]]@down@pricePost[1] * 1.1
+  d <- checkEquilibrium(bad)
+  expect_identical(unique(d$stage[d$status == "fail"]), "step_2")
   for (i in 2:3) {
     expect_equal(calcMC(result_at(path, i), TRUE), calcMC(result_at(path, i - 1), FALSE))
   }

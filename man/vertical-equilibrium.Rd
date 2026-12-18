@@ -12,7 +12,7 @@
 \S4method{checkEquilibrium}{VertBargBertLogit}(object, level = c("basic", "full"), tolerance = 1e-06)
 }
 \arguments{
-\item{object}{A vertical fit or solved vertical model.}
+\item{object}{A vertical fit, solved vertical model or path.}
 
 \item{level}{Use "basic" for the equations or "full" to also report the
 absence of a joint curvature test.}
@@ -27,7 +27,7 @@ larger of one and capacity. Complementarity uses both scales.
 }
 \description{
 Check a baseline fit or both states of a solved scenario without solving
-again. For paths, pass each result from \code{\link[=result_at]{result_at()}} separately.
+again. A path checks the baseline and each successive outcome.
 }
 \details{
 Checks compare implied and actual markups at endogenous tiers,

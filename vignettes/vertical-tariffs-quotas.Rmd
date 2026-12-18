@@ -193,6 +193,7 @@ path <- vertical::simulate(
   )
 )
 vertical::calcPrices(vertical::final_result(path), preMerger = FALSE)
+with(vertical::checkEquilibrium(path), table(stage, status))
 ```
 
 Omitted tiers retain their preceding policies. Set a tariff to `0` or quota to

@@ -86,6 +86,15 @@ model_spec <- function(demand, conduct = "vertical_bargaining",
 #' @return A data frame with one row per complete model. Columns identify
 #'   demand, conduct, variant, equilibrium class, calibrator and the supported
 #'   lifecycle operations.
+#'   The logical columns \code{path}, \code{ownership}, \code{costs},
+#'   \code{entry}, \code{exit}, \code{quality}, \code{tariff} and \code{quota}
+#'   indicate support for sequential scenarios and individual changes.
+#'   \code{welfare} indicates consumer compensating variation for a solved
+#'   scenario with suitable inputs. Flags do not guarantee every combination.
+#'   \code{validation} identifies the main economic condition checked by
+#'   \code{checkEquilibrium()}. \code{full_check} names the extra test for
+#'   eligible cases or \code{none}. Neither column certifies a particular solution.
+#'   Policy flags require a promoted fit. Second-score auctions accept upstream tariffs only and no finite quotas.
 #' @examples
 #' supportedModels()[c("demand", "variant", "calibrate", "simulate")]
 #' @export
@@ -96,6 +105,9 @@ supportedModels <- function() {
       variant = entry$variant, class = entry$class,
       calibrator = entry$calibrator, calibrate = entry$calibrate,
       specify = entry$specify, simulate = entry$simulate,
+      path = TRUE, ownership = TRUE, costs = TRUE, entry = FALSE, exit = TRUE,
+      quality = FALSE, tariff = TRUE, quota = entry$variant != "auction2nd",
+      welfare = TRUE, validation = "stationarity", full_check = "none",
       stringsAsFactors = FALSE, row.names = entry$id
     )
   }))
