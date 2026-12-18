@@ -21,6 +21,10 @@ source(url("https://raw.githubusercontent.com/luciu5/competitiontoolbox/master/t
 install_iovrse(packages = "vertical")
 ```
 
+Early development builds of `antitrust` 1.0.1 lack stage-by-stage dispatch for vertical equilibrium checks.
+If you installed one, refresh `antitrust` in a fresh session before using
+`checkEquilibrium()`. The tested revision is [4230a70](https://github.com/luciu5/antitrust/commit/4230a7086967dc437b748b2917da8f0db1af6d0b).
+
 Use `antitrust` 1.0.1 or later. The tariff and quota examples run without
 `trade` or `coordination`.
 
