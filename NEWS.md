@@ -1,3 +1,8 @@
+# vertical 0.3.1
+
+- Preview and verify ownership at each tier with `ownership_table()`.
+- Compare supplier, retailer and joint divestitures in the new divestitures guide.
+
 # vertical 0.3.0
 
 - Report tier and policy capabilities and check stored supply-chain paths stage by stage.

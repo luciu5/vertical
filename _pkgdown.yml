@@ -30,6 +30,7 @@ articles:
 - title: Supply-chain tasks
   contents:
   - linked-supply-chain-merger
+  - divestitures
   - vertical-tariffs-quotas
 reference:
 - title: Fit and inspect a supply chain
@@ -49,6 +50,7 @@ reference:
   - "validate_counterfactual,VerticalFit-method"
   - "simulate_steps,VerticalFit-method"
   - merger_type
+  - ownership_table
   - vertical_path_prices
   - vertical-methods
   - vertical-equilibrium

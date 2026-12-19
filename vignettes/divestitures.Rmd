@@ -1,0 +1,156 @@
+---
+title: "Divestitures in a supply-chain merger"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    toc_depth: 2
+vignette: >
+  %\VignetteIndexEntry{Divestitures in a supply-chain merger}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+A supplier buys a rival and both firms' retailers. Can selling off the
+rival's supplier alone protect consumers? If the buyer must sell both
+the supplier and the retailer, does it matter who buys them?
+
+We use the market from [A linked supply-chain merger](linked-supply-chain-merger.html).
+Each supplier bargains with one retailer over a wholesale price. A common
+owner can eliminate the markup between the two tiers. Selling assets can
+restore competition while also breaking that link.
+
+## Check who owns what today
+
+Each product starts with two independent owners. The retailer IDs are
+D1 through D4 and the supplier IDs are U1 through U4. Using U1 in both
+tiers would make the first pair integrated **before** the merger.
+
+```{r market}
+shares <- c(.15, .20, .12, .18)
+markup <- 1 / (1 - shares)
+wholesale <- c(1, 1.2, .9, 1.1) + markup
+retail <- wholesale + c(.5, .6, .4, .55) + markup
+fit <- vertical::calibrate(
+  "logit", prices = retail, shares = shares, margins = markup / retail,
+  ownerPre = c("D1", "D2", "D3", "D4"),
+  pricesUp = wholesale, marginsUp = markup / wholesale,
+  ownerPreUp = c("U1", "U2", "U3", "U4"),
+  insideSize = 65, labels = c("one", "two", "three", "four")
+)
+before <- vertical::ownership_table(fit)
+knitr::kable(before[c("product", "upstream_pre", "downstream_pre", "integrated_pre")])
+stopifnot(!any(before$integrated_pre))
+```
+
+## Keep the acquisition in every proposal
+
+U1 acquires U2, D1 and D2. With no remedy, U1 owns both tiers of
+products one and two. Every remedy below leaves U1 in control of D1.
+Only the destination of product two's assets varies.
+
+Each proposal starts from the original fit. An omitted product retains
+its original owner, so we explicitly transfer retailer one in **every**
+proposal. A sale changes ownership while keeping the product on the shelf.
+
+```{r proposals}
+deal <- function(supplier, retailer) {
+  vertical::counterfactual(ownership = list(
+    up = c(two = supplier),
+    down = c(one = "U1", two = retailer)
+  ))
+}
+proposals <- list(
+  "No remedy"       = deal("U1", "U1"),
+  "Supplier only"   = deal("X",  "U1"),
+  "Retailer only"   = deal("U1", "X"),
+  "One buyer"       = deal("X",  "X"),
+  "Separate buyers" = deal("X",  "Y")
+)
+preview <- lapply(proposals, function(x) vertical::ownership_table(fit, x))
+knitr::kable(preview[["No remedy"]][1:2, c("product", "upstream_pre",
+             "downstream_pre", "upstream_post", "downstream_post")])
+```
+
+X and Y are new independent buyers. Reusing X for both assets keeps
+product two integrated. Inspect the proposed owners before solving prices.
+
+```{r audit}
+buyers <- do.call(rbind, lapply(preview, function(x) {
+  stopifnot(x$upstream_post[1] == "U1", x$downstream_post[1] == "U1")
+  x[x$product == "two", c("upstream_post", "downstream_post", "integrated_post")]
+}))
+knitr::kable(buyers, col.names = c("Supplier owner", "Retailer owner", "Integrated"))
+```
+
+## Compare retail prices with the original market
+
+These are alternative deals. Running them as consecutive steps would
+change the comparison. Verify both the owner assignments and the
+first-order conditions. An equilibrium can satisfy every pricing equation
+even when the wrong firms own the assets.
+
+```{r prices}
+results <- lapply(proposals, function(x) vertical::simulate(fit, x))
+for (name in names(results)) {
+  result <- results[[name]]
+  stopifnot(identical(vertical::ownership_table(result), preview[[name]]),
+            all(vertical::checkEquilibrium(result)$status == "pass"))
+}
+changes <- t(vapply(results, function(x) {
+  100 * vertical::calcPriceDelta(x)$down
+}, numeric(4)))
+colnames(changes) <- before$product
+knitr::kable(changes, digits = 2, caption = "Retail price changes from premerger (%)")
+```
+
+Product two's price falls about 14% without a remedy. Selling either
+tier alone leaves common ownership at the other tier and separates
+the supplier from its retailer. The price now rises about 7.5%.
+The two single-tier sales have identical effects here under the example's
+equal split of bargaining surplus.
+
+Selling both assets to one buyer removes common ownership across the
+two competing products and preserves integration within each pair.
+Product two's price falls about 23.4%. Selling to separate buyers removes
+the same horizontal overlap, but the supplier and retailer must bargain
+again. The price falls only about 2%.
+
+The comparison holds physical costs, demand and trading partners fixed.
+A buyer with different costs or a different distribution network could
+change the ranking. These price comparisons alone do not establish whether
+a buyer can operate the assets profitably after paying for them.
+
+## How much does the sale change prices after the merger?
+
+Suppose U1 closes the full deal and then sells both assets of product
+two to X. Now the timing matters for the comparison. The first step
+transfers all three acquired businesses. In the second step, product
+one stays with U1 because a path carries forward the previous ownership.
+
+```{r sequence}
+merger <- vertical::counterfactual(
+  ownership = list(up = c(two = "U1"), down = c(one = "U1", two = "U1")),
+  label = "Merger"
+)
+sequence <- vertical::add_step(merger,
+  ownership = list(up = c(two = "X"), down = c(two = "X")), label = "Sale")
+path <- vertical::simulate(fit, sequence)
+vertical::summary(path)
+p <- vertical::vertical_path_prices(path, tier = "down")
+knitr::kable(100 * cbind(
+  sale_vs_merger = p[, "Sale"] / p[, "Merger"] - 1,
+  sale_vs_start = p[, "Sale"] / p[, "0"] - 1
+), digits = 2, caption = "Retail price changes (%)")
+stopifnot(identical(vertical::ownership_table(fit, sequence),
+                    vertical::ownership_table(path)),
+          all(vertical::checkEquilibrium(path)$status == "pass"))
+```
+
+Product two's price falls another 10.9% from its postmerger level.
+The total decline from the original price is 23.4%. The two comparisons
+use different denominators. Use `tier = "up"` for wholesale prices or
+`vertical::result_at(path, "Sale")` to inspect the final deal.

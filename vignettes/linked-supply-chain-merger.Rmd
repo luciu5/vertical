@@ -120,6 +120,12 @@ $b=0.5$, even though percentage margins differ. The default
 
 ## Change ownership, holding the fitted market fixed
 
+For [divestitures](divestitures.html), the unremedied deal is the full hybrid
+merger below. The premerger fit is the benchmark for measuring its effects.
+If U1 sells only product two's supplier, it still acquires **both retailers**.
+Keep those transfers in the proposal. Use `calcPriceDelta(result)$down` for
+product changes. Setting `market = TRUE` gives a single market index.
+
 A named entry changes just that product. The same owner ID in both
 tiers integrates a link. In the third scenario each supplier acquires
 its own retailer and the two chains remain independent.
@@ -127,6 +133,7 @@ its own retailer and the two chains remain independent.
 ```{r scenarios}
 deal <- function(...) vertical::counterfactual(ownership = list(...))
 hybrid <- deal(up = c(two = "U1"), down = c(one = "U1", two = "U1"))
+vertical::ownership_table(fit, hybrid)
 result <- vertical::simulate(fit, hybrid)
 vertical::merger_type(result)
 cases <- list(

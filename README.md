@@ -31,7 +31,8 @@ Use `antitrust` 1.0.1 or later. The tariff and quota examples run without
 ## Task guides
 
 1. [A linked supply-chain merger](vignettes/linked-supply-chain-merger.Rmd): calibrate this market and interpret a hybrid merger.
-2. [Tariffs and quotas in a fitted supply chain](vignettes/vertical-tariffs-quotas.Rmd): preserve the fit, apply policy and read capacity/FOC diagnostics.
+2. [Divestitures in a supply-chain merger](vignettes/divestitures.Rmd) compares sales at one or both tiers and shows how to verify the buyers with `ownership_table()`.
+3. [Tariffs and quotas in a fitted supply chain](vignettes/vertical-tariffs-quotas.Rmd): preserve the fit, apply policy and read capacity/FOC diagnostics.
 
 The policy guide includes its own small setup. The ordinary installer skips
 vignette building; these source guides remain readable without Pandoc. Source
@@ -73,6 +74,11 @@ upstream and downstream costs. Calibration rejects unknown options and
 empirical diversion matrices. Diversion follows the fitted demand model.
 When estimating nested Logit scales, inspect
 `fit@diagnostics$nesting_identification` for local conditioning.
+
+Check the starting owners with `vertical::ownership_table(fit)`. For a
+divestiture, preview the entire deal with `vertical::ownership_table(fit, proposal)`.
+An unremedied merger still transfers all the acquired assets. Each alternative
+must include the acquisitions that the remedy leaves in place.
 
 ## Separate consolidation from integration
 

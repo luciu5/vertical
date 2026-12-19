@@ -201,3 +201,79 @@ merger_type <- function(object) {
   }
   stop("'object' must be a VerticalFit, a VertBargBertLogit subclass, or a CounterfactualPath")
 }
+
+.vertical_ownership_rows <- function(model, step, post, before, after) {
+  active_ids <- function(ids, active) {
+    ids <- as.character(ids)
+    ids[!active] <- NA_character_
+    ids
+  }
+  up0 <- active_ids(model@up@ownerPre, before)
+  down0 <- active_ids(model@down@ownerPre, before)
+  up1 <- active_ids(post$up, after)
+  down1 <- active_ids(post$down, after)
+  data.frame(step = step, product = as.character(model@down@labels),
+             upstream_pre = up0, downstream_pre = down0,
+             upstream_post = up1, downstream_post = down1,
+             integrated_pre = up0 == down0, integrated_post = up1 == down1,
+             row.names = NULL)
+}
+
+#' Inspect supplier and retailer ownership before and after a deal
+#'
+#' Preview a proposal without solving prices, or inspect a solved result.
+#' The same ID in both tiers means common control. Distinct IDs mean
+#' independent owners, even if the firms sell the same product.
+#'
+#' @param object A vertical fit, a solved vertical model, or a vertical path.
+#' @param scenario An optional [counterfactual()] proposal for a fit.
+#' @return A data frame in fitted product order with step number, product,
+#'   upstream and downstream owner IDs and logical integration flags before
+#'   and after each step. Inactive products have missing IDs and flags.
+#'   A fit alone shows baseline ownership in both columns at step zero.
+#'   Each step in a path starts from the preceding step's ownership.
+#' @seealso [merger_type()], [checkEquilibrium()]
+#' @examples
+#' s <- c(.15, .20)
+#' m <- 1 / (1 - s)
+#' w <- c(1, 1.2) + m
+#' p <- w + c(.5, .6) + m
+#' fit <- calibrate("logit", prices = p, shares = s, margins = m/p,
+#'   ownerPre = c("D1", "D2"), pricesUp = w, marginsUp = m/w,
+#'   ownerPreUp = c("U1", "U2"), insideSize = 35)
+#' deal <- counterfactual(ownership = list(down = c(Prod1 = "U1")))
+#' ownership_table(fit, deal)
+#' @export
+ownership_table <- function(object, scenario = NULL) {
+  if (methods::is(object, "VerticalFit")) {
+    state <- object@model
+    if (is.null(scenario)) {
+      active <- state@down@subset
+      return(.vertical_ownership_rows(state, 0L, .vertical_resolve_owner(state, NULL),
+                                      active, active))
+    }
+    validate_counterfactual(object, scenario)
+    rows <- vector("list", length(scenario@steps))
+    for (i in seq_along(scenario@steps)) {
+      changes <- scenario@steps[[i]]@changes
+      post <- .vertical_resolve_owner(state, changes$ownership)
+      after <- .vertical_exit_subset(state, changes$exit)
+      rows[[i]] <- .vertical_ownership_rows(state, i, post, state@down@subset, after)
+      state@up@ownerPre <- post$up
+      state@down@ownerPre <- post$down
+      state@down@subset <- after
+    }
+  } else {
+    if (!is.null(scenario)) stop("Supply a scenario only with a vertical fit.")
+    models <- if (methods::is(object, "CounterfactualPath")) object@results else list(object)
+    rows <- lapply(seq_along(models), function(i) {
+      model <- models[[i]]
+      .vertical_assert_model(model)
+      post <- list(up = model@up@ownerPost, down = model@down@ownerPost)
+      .vertical_ownership_rows(model, i, post, .vertical_active_subset(model),
+                               .vertical_active_subset(model, FALSE))
+    })
+  }
+  if (!length(rows)) stop("At least one vertical step is required.")
+  do.call(rbind, rows)
+}
