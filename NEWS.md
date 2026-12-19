@@ -1,3 +1,7 @@
+# vertical 0.3.1.9001
+
+- Add `compare()` for final predictions and within-model counterfactual changes.
+
 # vertical 0.3.1
 
 - Preview and verify ownership at each tier with `ownership_table()`.

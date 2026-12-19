@@ -1,7 +1,7 @@
 Package: vertical
 Type: Package
 Title: Supply-Chain Bargaining and Merger Simulation
-Version: 0.3.1
+Version: 0.3.1.9001
 Authors@R: c(person("Charles", "Taragin", email = "ctaragin+antitrustr@gmail.com",
                   role = c("aut", "cre")))
 Description: Models upstream/downstream bargaining and simulates horizontal,
@@ -12,13 +12,13 @@ Encoding: UTF-8
 Depends:
     R (>= 4.1.0)
 Imports:
-    antitrust (>= 1.0.1),
+    antitrust (>= 1.0.1.9001),
     BB,
     MASS,
     methods,
     nleqslv,
     stats
-Remotes: luciu5/antitrust@4230a7086967dc437b748b2917da8f0db1af6d0b
+Remotes: luciu5/antitrust@9555d99279fe352a15050d5c5c677947dda55d41
 Suggests:
     testthat (>= 3.2.0),
     knitr,
@@ -52,5 +52,6 @@ Collate:
     'VerticalEquilibrium.R'
     'reexports.R'
     'vertical-package.R'
+    'Comparison.R'
 Config/roxygen2/version: 8.0.0
 VignetteBuilder: knitr

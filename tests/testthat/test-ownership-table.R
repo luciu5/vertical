@@ -35,3 +35,12 @@ test_that("policy fits preserve the ownership preview", {
   expect_identical(ownership_table(fit, proposal), ownership_table(result))
   expect_error(ownership_table(result, proposal), "only with a vertical fit")
 })
+
+test_that("compare keeps transfers and retail prices in distinct tiers", {
+  deal <- counterfactual(ownership = list(down = c(Prod1 = "U1")))
+  result <- simulate(reporting_fit(), deal)
+  tbl <- compare(result, market = FALSE, outcomes = "price")
+  expect_equal(tbl$post[tbl$tier == "up"], unname(result@up@pricePost))
+  expect_equal(tbl$post[tbl$tier == "down"], unname(result@down@pricePost))
+  expect_equal(compare(result, tier = "down", outcomes = "consumer_welfare")$delta, -CV(result))
+})

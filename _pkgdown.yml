@@ -35,6 +35,7 @@ articles:
 reference:
 - title: Fit and inspect a supply chain
   contents:
+  - compare
   - vertical-package
   - supportedModels
   - model_spec
