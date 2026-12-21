@@ -51,6 +51,15 @@ test_that("vertical lifecycle dispatch is explicit", {
   )
 })
 
+test_that("both vertical routes reject malformed costs before solving any step", {
+  fit <- vertical_calibrate()
+  proposal <- add_step(counterfactual(ownership = list(up = rep("U1", 4))),
+                       costs = list(up = rep(-.01, 4), down = rep(-.02, 3)))
+  for (route in list(fit, as_vertical_trade_fit(fit))) {
+    expect_error(validate_counterfactual(route, proposal), "matching the fitted markets")
+  }
+})
+
 test_that("vertical sequential simulation and resume preserve baseline fixtures", {
   fit <- vertical_calibrate()
   x <- vertical_inputs()

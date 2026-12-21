@@ -14,7 +14,7 @@ Run `R CMD build` with the vignettes, then run `R CMD check` on the resulting
 source tarball. Read the minimum antitrust version from `DESCRIPTION`. CI checks
 optional interoperability with trade. For ordinary development use
 the shared installer from the README. A compatible antitrust release must be available on CRAN
-before submitting vertical. The trade package is optional for CI comparisons.
+before submitting vertical. The optional trade comparison runs the pinned ioverse `ci/check-trade.R` against the checked package.
 
 Automatic release-branch checks read the exact antitrust, coordination, and
 trade pins from `ci/release-dependencies.json`. Manual certification requires

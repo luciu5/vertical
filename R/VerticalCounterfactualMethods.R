@@ -246,6 +246,30 @@
   .vertical_solve_steps(state, steps, .vertical_validate_costs(state, cumulative), dots)
 }
 
+# Validate all steps before solving. Track exits and policy changes on the
+# local copy so later steps see the same available products and restrictions.
+.vertical_validate_steps <- function(object, counterfactual, policy = FALSE) {
+  if (!methods::is(counterfactual, "Counterfactual"))
+    stop("'counterfactual' must be a Counterfactual object")
+  state <- object@model
+  allowed <- c("ownership", "costs", "exit", if (policy) c("tariff", "quota"))
+  for (step in counterfactual@steps) {
+    changes <- step@changes
+    unsupported <- setdiff(names(changes), allowed)
+    if (length(unsupported)) {
+      label <- if (policy) "vertical policy" else paste0("model '", object@spec$id, "'")
+      stop(label, " does not support counterfactual field(s): ",
+           paste(unsupported, collapse = ", "))
+    }
+    .vertical_resolve_owner(state, changes$ownership)
+    state@down@subset <- .vertical_exit_subset(state, changes$exit)
+    if (!is.null(changes$costs)) .vertical_validate_costs(state, changes$costs)
+    if (policy)
+      state <- .vertical_policy_update(state, changes, state@down@subset, NULL)
+  }
+  invisible(counterfactual)
+}
+
 #' Validate a vertical counterfactual
 #'
 #' Ownership, cost changes and cumulative linked-product exit have defined
@@ -257,22 +281,7 @@
 #' @export
 setMethod("validate_counterfactual", "VerticalFit",
   function(object, counterfactual) {
-    if (!methods::is(counterfactual, "Counterfactual")) {
-      stop("'counterfactual' must be a Counterfactual object")
-    }
-    state <- object@model
-    for (step in counterfactual@steps) {
-      changes <- step@changes
-      unsupported <- setdiff(names(changes), c("ownership", "costs", "exit"))
-      if (length(unsupported)) {
-        stop("model '", object@spec$id,
-             "' does not support counterfactual field(s): ",
-             paste(unsupported, collapse = ", "))
-      }
-      .vertical_resolve_owner(state, changes$ownership)
-      state@down@subset <- .vertical_exit_subset(state, changes$exit)
-    }
-    invisible(counterfactual)
+    .vertical_validate_steps(object, counterfactual)
   }
 )
 

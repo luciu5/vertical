@@ -274,27 +274,7 @@ setMethod("as_vertical_trade_fit", "VerticalFit",
 #' @export
 setMethod("validate_counterfactual", "VerticalTradeFit",
   function(object, counterfactual) {
-    if (!methods::is(counterfactual, "Counterfactual"))
-      stop("'counterfactual' must be a Counterfactual object")
-    policy <- .vertical_policy_state(object)
-    n <- length(object@model@down@prices)
-    model <- object@model
-    for (step in counterfactual@steps) {
-      changes <- step@changes
-      unsupported <- setdiff(names(changes), c("ownership", "costs", "tariff", "quota", "exit"))
-      if (length(unsupported)) stop("vertical policy does not support counterfactual field(s): ",
-        paste(unsupported, collapse = ", "))
-      .vertical_resolve_owner(model, changes$ownership)
-      model@down@subset <- .vertical_exit_subset(model, changes$exit)
-      .vertical_validate_costs(model, changes$costs)
-      policy$tariffPost <- .vertical_policy_list(changes$tariff, n, "tariff", "tariff",
-        policy$tariffPost)
-      policy$quotaPost <- .vertical_policy_list(changes$quota, n, "quota", "quota",
-        policy$quotaPost)
-      .vertical_policy_check(model, policy$tariffPost, policy$quotaPost,
-        policy$baseline_quantity)
-    }
-    invisible(counterfactual)
+    .vertical_validate_steps(object, counterfactual, policy = TRUE)
   })
 
 #' @rdname as_vertical_trade_fit

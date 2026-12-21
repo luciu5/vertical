@@ -50,7 +50,6 @@ permissions:
   contents: read
 
 env:
-  ANTITRUST_REPO: luciu5/antitrust
   RELEASE_CERTIFICATION: ${{ inputs.release_certification && 'true' || 'false' }}
   ANTITRUST_REQUESTED_REF: ${{ inputs.antitrust_ref || 'master' }}
   COORDINATION_REQUESTED_REF: ${{ inputs.coordination_ref || 'main' }}
@@ -67,116 +66,40 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select exact dependency refs for release branches
-        id: dependency-refs
-        shell: bash
-        run: |
-          set -euo pipefail
-          antitrust_ref="$ANTITRUST_REQUESTED_REF"
-          coordination_ref="$COORDINATION_REQUESTED_REF"
-          trade_ref="$TRADE_REQUESTED_REF"
-          automatic_release_pins=false
-          if [[ "$RELEASE_CERTIFICATION" == true ]]; then
-            for item in "antitrust:$ANTITRUST_RELEASE_SHA" "coordination:$COORDINATION_RELEASE_SHA" "trade:$TRADE_RELEASE_SHA"; do
-              name="${item%%:*}"
-              sha="${item#*:}"
-              if [[ ! "$sha" =~ ^[[:xdigit:]]{40}$ ]]; then
-                echo "Release certification requires an explicit full 40-character ${name} SHA; development refs are not accepted." >&2
-                exit 1
-              fi
-            done
-            antitrust_ref="$ANTITRUST_RELEASE_SHA"
-            coordination_ref="$COORDINATION_RELEASE_SHA"
-            trade_ref="$TRADE_RELEASE_SHA"
-          elif [[ ( "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/release/* ) || ( "$GITHUB_EVENT_NAME" == pull_request && ( "${GITHUB_HEAD_REF:-}" == release/* || "${GITHUB_BASE_REF:-}" == release/* ) ) ]]; then
-            mapfile -t selected_refs < <(python3 - <<'PY'
-          import json
-          import re
+      - name: Resolve development refs or enforce release pins
+        id: refs
+        run: python3 ci/dependency-refs.py >> "$GITHUB_OUTPUT"
 
-          packages = ("antitrust", "coordination", "trade")
-          with open("ci/release-dependencies.json", encoding="utf-8") as source:
-              release = json.load(source)
-          if not isinstance(release, dict) or set(release) != set(packages):
-              raise SystemExit("ci/release-dependencies.json must define exactly antitrust, coordination, and trade")
-          for package in packages:
-              sha = release[package]
-              if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", sha):
-                  raise SystemExit(f"The {package} release dependency must be a full 40-character SHA")
-              print(sha.lower())
-          PY
-          )
-            if [[ "${#selected_refs[@]}" -ne 3 ]]; then
-              echo "Could not resolve the exact release dependency pins" >&2
-              exit 1
-            fi
-            antitrust_ref="${selected_refs[0]}"
-            coordination_ref="${selected_refs[1]}"
-            trade_ref="${selected_refs[2]}"
-            if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/release/* ]]; then
-              automatic_release_pins=true
-            fi
-          fi
-          {
-            echo "ANTITRUST_REQUESTED_REF=$antitrust_ref"
-            echo "COORDINATION_REQUESTED_REF=$coordination_ref"
-            echo "TRADE_REQUESTED_REF=$trade_ref"
-            echo "AUTOMATIC_RELEASE_PINS=$automatic_release_pins"
-          } >> "$GITHUB_ENV"
-          {
-            echo "antitrust_ref=$antitrust_ref"
-            echo "coordination_ref=$coordination_ref"
-            echo "trade_ref=$trade_ref"
-          } >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: oligopod/ioverse
+          ref: 7bf724fdcb82620c3696a794c95bbbb519dfb4b6
+          path: .scratch/ioverse
+          persist-credentials: false
 
-      - name: Validate dependency refs for release certification
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "$RELEASE_CERTIFICATION" == true ]]; then
-            for item in "antitrust:$ANTITRUST_RELEASE_SHA" "coordination:$COORDINATION_RELEASE_SHA" "trade:$TRADE_RELEASE_SHA"; do
-              name="${item%%:*}"
-              sha="${item#*:}"
-              if [[ ! "$sha" =~ ^[[:xdigit:]]{40}$ ]]; then
-                echo "Release certification requires an explicit full 40-character ${name} SHA; mutable refs such as main/refactor are rejected." >&2
-                exit 1
-              fi
-            done
-          fi
-
-      - name: Check out antitrust dependency
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        id: antitrust
         with:
           repository: luciu5/antitrust
-          ref: ${{ steps.dependency-refs.outputs.antitrust_ref }}
-          path: dependency-antitrust
+          ref: ${{ steps.refs.outputs.antitrust }}
+          path: .scratch/antitrust
+          persist-credentials: false
 
-      - name: Check out coordination dependency
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        id: coordination
         with:
           repository: luciu5/coordination
-          ref: ${{ steps.dependency-refs.outputs.coordination_ref }}
-          path: dependency-coordination
+          ref: ${{ steps.refs.outputs.coordination }}
+          path: .scratch/coordination
+          persist-credentials: false
 
-      - name: Check out trade dependency
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        id: trade
         with:
           repository: luciu5/trade
-          ref: ${{ steps.dependency-refs.outputs.trade_ref }}
-          path: dependency-trade
-
-      - name: Move dependency checkouts outside the package source
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "${RUNNER_TEMP}/vertical-dependencies"
-          for dependency in antitrust coordination trade; do
-            source="dependency-${dependency}"
-            destination="${RUNNER_TEMP}/vertical-dependencies/${source}"
-            test -d "${source}"
-            mv "${source}" "${destination}"
-            test -d "${destination}"
-            test ! -e "${source}"
-          done
+          ref: ${{ steps.refs.outputs.trade }}
+          path: .scratch/trade
+          persist-credentials: false
 
       - uses: r-lib/actions/setup-r@v2
         with:
@@ -214,81 +137,60 @@ jobs:
           }
           RSCRIPT
 
-      - name: Validate candidate refs and release dependency pins
-        shell: bash
+      - name: Record dependency provenance and install in dependency order
+        env:
+          EXACT: ${{ steps.refs.outputs.exact }}
+          ANTITRUST_SELECTED: ${{ steps.refs.outputs.antitrust }}
+          COORDINATION_SELECTED: ${{ steps.refs.outputs.coordination }}
+          TRADE_SELECTED: ${{ steps.refs.outputs.trade }}
         run: |
           set -euo pipefail
-          antitrust_sha="$(git -C "${RUNNER_TEMP}/vertical-dependencies/dependency-antitrust" rev-parse HEAD)"
-          coordination_sha="$(git -C "${RUNNER_TEMP}/vertical-dependencies/dependency-coordination" rev-parse HEAD)"
-          trade_sha="$(git -C "${RUNNER_TEMP}/vertical-dependencies/dependency-trade" rev-parse HEAD)"
-          vertical_sha="$(git rev-parse HEAD)"
-          if [[ ( "$RELEASE_CERTIFICATION" == true || "$AUTOMATIC_RELEASE_PINS" == true ) && ( "$antitrust_sha" != "${ANTITRUST_REQUESTED_REF,,}" || "$coordination_sha" != "${COORDINATION_REQUESTED_REF,,}" || "$trade_sha" != "${TRADE_REQUESTED_REF,,}" ) ]]; then
-            echo "A dependency checkout differs from its selected exact SHA" >&2
-            exit 1
-          fi
-          if [[ "$RELEASE_CERTIFICATION" == true || "$AUTOMATIC_RELEASE_PINS" == true ]]; then
-            python3 - "${ANTITRUST_REQUESTED_REF,,}" "${TRADE_REQUESTED_REF,,}" <<'PY'
-          import json
-          import sys
-
-          with open("ci/release-dependencies.json", encoding="utf-8") as source:
-              release = json.load(source)
-          for package, expected in zip(("antitrust", "trade"), sys.argv[1:]):
-              pinned = release.get(package) if isinstance(release, dict) else None
-              if not isinstance(pinned, str) or pinned.lower() != expected:
-                  raise SystemExit(f"The selected {package} SHA must match ci/release-dependencies.json")
-          PY
-          fi
           {
-            echo "vertical_repo=${GITHUB_REPOSITORY}"
-            echo "vertical_sha=${vertical_sha}"
-            echo "antitrust_repo=${ANTITRUST_REPO}"
-            echo "coordination_repo=luciu5/coordination"
-            echo "trade_repo=luciu5/trade"
-            echo "release_certification=${RELEASE_CERTIFICATION}"
-            echo "automatic_release_pins=${AUTOMATIC_RELEASE_PINS}"
-            echo "antitrust_requested_ref=${ANTITRUST_REQUESTED_REF}"
-            echo "coordination_requested_ref=${COORDINATION_REQUESTED_REF}"
-            echo "trade_requested_ref=${TRADE_REQUESTED_REF}"
-            echo "antitrust_sha=${antitrust_sha}"
-            echo "coordination_sha=${coordination_sha}"
-            echo "trade_sha=${trade_sha}"
-          } | tee "${RUNNER_TEMP}/dependency-provenance.txt"
-          {
-            echo "### Dependency provenance"
-            echo
-            echo "- vertical SHA: \`${vertical_sha}\`"
-            echo "- antitrust SHA: \`${antitrust_sha}\`"
-            echo "- coordination SHA: \`${coordination_sha}\`"
-            echo "- trade SHA: \`${trade_sha}\`"
-          } >> "${GITHUB_STEP_SUMMARY}"
+            echo "vertical_sha=$(git rev-parse HEAD)"
+            echo "ioverse_sha=$(git -C .scratch/ioverse rev-parse HEAD)"
+            echo "release_certification=$RELEASE_CERTIFICATION"
+            echo "exact_pins=$EXACT"
+            for pkg in antitrust coordination trade; do
+              var="${pkg^^}_SELECTED"
+              sha=$(git -C ".scratch/$pkg" rev-parse HEAD)
+              if [[ "$EXACT" == true && "$sha" != "${!var}" ]]; then
+                echo "Unexpected $pkg checkout" >&2
+                exit 1
+              fi
+              echo "${pkg}_requested_ref=${!var}"
+              echo "${pkg}_sha=$sha"
+            done
+          } | tee "$RUNNER_TEMP/dependency-provenance.txt" >> "$GITHUB_STEP_SUMMARY"
+          for pkg in antitrust coordination trade; do
+            R CMD INSTALL --no-multiarch ".scratch/$pkg"
+          done
 
-      - name: Install selected source dependency stack
-        shell: bash
+      - uses: ./.scratch/ioverse/.github/actions/verify-dependency
+        with:
+          package: antitrust
+          source: .scratch/antitrust
+          sha: ${{ steps.antitrust.outputs.commit }}
+          exports: compare,comparison_state,simulate_steps
+
+      - uses: ./.scratch/ioverse/.github/actions/verify-dependency
+        with:
+          package: coordination
+          description: .scratch/trade/DESCRIPTION
+          source: .scratch/coordination
+          sha: ${{ steps.coordination.outputs.commit }}
+          exports: stackelberg_logit_h,stackelberg_ces_multipliers
+
+      - name: Verify optional trade installation
+        shell: Rscript {0}
         run: |
-          set -euo pipefail
-          R CMD INSTALL --no-multiarch "${RUNNER_TEMP}/vertical-dependencies/dependency-antitrust"
-          R CMD INSTALL --no-multiarch "${RUNNER_TEMP}/vertical-dependencies/dependency-coordination"
-          Rscript --vanilla -e 'required <- c("stackelberg_logit_h", "stackelberg_ces_multipliers"); missing <- setdiff(required, getNamespaceExports("coordination")); if (length(missing)) stop("coordination candidate lacks public helpers: ", paste(missing, collapse = ", "))'
-          R CMD INSTALL --no-multiarch "${RUNNER_TEMP}/vertical-dependencies/dependency-trade"
-          if [[ "$RELEASE_CERTIFICATION" == true || "$AUTOMATIC_RELEASE_PINS" == true ]]; then
-            Rscript --vanilla -e 'stopifnot(utils::packageVersion("antitrust") >= "1.0.1", utils::packageVersion("coordination") >= "0.1.0", utils::packageVersion("trade") >= "0.9.0")'
-          fi
-          printf 'antitrust_installed_sha=%s\ncoordination_installed_sha=%s\ntrade_installed_sha=%s\n' \
-            "$(git -C "${RUNNER_TEMP}/vertical-dependencies/dependency-antitrust" rev-parse HEAD)" \
-            "$(git -C "${RUNNER_TEMP}/vertical-dependencies/dependency-coordination" rev-parse HEAD)" \
-            "$(git -C "${RUNNER_TEMP}/vertical-dependencies/dependency-trade" rev-parse HEAD)" >> "${RUNNER_TEMP}/dependency-provenance.txt"
+          source_version <- read.dcf(".scratch/trade/DESCRIPTION")[1, "Version"]
+          stopifnot(as.character(getNamespaceVersion(loadNamespace("trade"))) == source_version,
+                    packageVersion("trade") >= "0.9.0")
 
       - name: Build vertical
         shell: bash
         run: |
           set -euo pipefail
-          test ! -e dependency-antitrust
-          test ! -e dependency-coordination
-          test ! -e dependency-trade
-          test -d "${RUNNER_TEMP}/vertical-dependencies/dependency-antitrust"
-          test -d "${RUNNER_TEMP}/vertical-dependencies/dependency-coordination"
-          test -d "${RUNNER_TEMP}/vertical-dependencies/dependency-trade"
           mkdir -p "${RUNNER_TEMP}/vertical-build"
           (
             cd "${RUNNER_TEMP}/vertical-build"
@@ -302,7 +204,7 @@ jobs:
         run: R CMD check --no-manual --as-cran "${PACKAGE_TARBALL}"
 
       - name: Check trade counterfactual interoperability
-        run: Rscript --vanilla ci/check-trade.R
+        run: Rscript --vanilla .scratch/ioverse/ci/check-trade.R
 
       - name: Upload dependency provenance
         if: always()

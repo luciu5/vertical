@@ -12,17 +12,7 @@ navbar:
   components:
     ioverse:
       text: ioverse
-      menu:
-      - text: antitrust
-        href: https://luciu5.github.io/antitrust/
-      - text: coordination
-        href: https://luciu5.github.io/coordination/
-      - text: trade
-        href: https://luciu5.github.io/trade/
-      - text: vertical
-        href: https://luciu5.github.io/vertical/
-      - text: antitrustBayes
-        href: https://luciu5.github.io/antitrustBayes/
+      href: https://github.com/oligopod/ioverse
     intro:
       text: Get started
       href: articles/linked-supply-chain-merger.html
