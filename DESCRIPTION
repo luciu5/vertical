@@ -1,7 +1,7 @@
 Package: vertical
 Type: Package
 Title: Supply-Chain Bargaining and Merger Simulation
-Version: 0.3.1.9001
+Version: 0.3.1.9002
 Authors@R: c(person("Charles", "Taragin", email = "ctaragin+antitrustr@gmail.com",
                   role = c("aut", "cre")))
 Description: Models upstream/downstream bargaining and simulates horizontal,
@@ -18,7 +18,7 @@ Imports:
     methods,
     nleqslv,
     stats
-Remotes: luciu5/antitrust@9555d99279fe352a15050d5c5c677947dda55d41
+Remotes: luciu5/antitrust@9b3f63335552fa6c99ccf9a83908546b66889d79
 Suggests:
     testthat (>= 3.2.0),
     knitr,

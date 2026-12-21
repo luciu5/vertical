@@ -1,3 +1,7 @@
+# vertical 0.3.1.9002
+
+- Validate costs consistently across ordinary and policy paths and share the trade interoperability check.
+
 # vertical 0.3.1.9001
 
 - Add `compare()` for final predictions and within-model counterfactual changes.
