@@ -76,7 +76,7 @@ vertical::calcMC(fit)
 upstream and downstream costs. Calibration rejects unknown options and
 empirical diversion matrices. Diversion follows the fitted demand model.
 When estimating nested Logit scales, inspect
-`fit@diagnostics$nesting_identification` for local conditioning.
+`vertical::summary(fit)$diagnostics$nesting_identification` for local conditioning.
 
 Check the starting owners with `vertical::ownership_table(fit)`. For a
 divestiture, preview the entire deal with `vertical::ownership_table(fit, proposal)`.

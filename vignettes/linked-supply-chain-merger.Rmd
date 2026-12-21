@@ -270,8 +270,9 @@ nested <- vertical::calibrate("logit_nests", prices = prices_down,
   insideSize = 65, labels = labels, nests = c("A", "A", "B", "B"))
 retail_effect <- function(f) {
   x <- vertical::simulate(f, deal(down = c(two = "D1")))
-  c(scale = unname(f@parameters$down$sigma["A"]),
-    alpha = f@parameters$down$alpha,
+  parameters <- vertical::getParms(x)
+  c(scale = unname(parameters$sigma["A"]),
+    alpha = parameters$alpha,
     price_pct = 100 * vertical::calcPriceDelta(x, market = TRUE)$down)
 }
 variants <- list(Calibrated = nested, Moderate = update(nested, sigma = .7),
@@ -300,9 +301,9 @@ unchanged. To impose external estimates use, for example,
 `sigma = c(A = .7, B = .9)`. The former fixed scale requires `sigma = .1`.
 
 Calibration derives diversion from the demand model and rejects supplied
-diversion matrices. Inspect `nested@diagnostics$nesting_identification` for
+diversion matrices. Inspect `vertical::summary(nested)$diagnostics$nesting_identification` for
 the starting scales, singular values and condition number. Here the condition
-number is `r signif(nested@diagnostics$nesting_identification$condition_number, 3)`.
+number is `r signif(vertical::summary(nested)$diagnostics$nesting_identification$condition_number, 3)`.
 A large value means the predicted retail markups respond much less to some
 parameter combinations than to others. The rank check is local. It cannot
 rule out another fit elsewhere.
