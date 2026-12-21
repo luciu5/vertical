@@ -20,7 +20,7 @@ Imports:
     methods,
     nleqslv,
     stats
-Remotes: luciu5/antitrust@72f6e8fe71995392ebd49f6ce1afc08dcc81226c
+Remotes: luciu5/antitrust@66d2331a347dd0217066a2b5b50b901479285801
 Suggests:
     testthat (>= 3.2.0),
     knitr,
