@@ -13,20 +13,24 @@ supplier owner. A common owner ID across tiers means integration.
 
 ## Installation
 
-Run this in a fresh R session. The shared ioverse installer installs `vertical`
-and its required compatible dependencies.
+In a fresh R session, install from [R-universe](https://oligopod.r-universe.dev/packages).
 
 ```r
-source(url("https://raw.githubusercontent.com/luciu5/competitiontoolbox/master/tools/install_iovrse.R"))
-install_iovrse(packages = "vertical")
+install.packages("vertical", repos = c(
+  oligopod = "https://oligopod.r-universe.dev",
+  CRAN = "https://cloud.r-project.org"
+))
 ```
 
-Early development builds of `antitrust` 1.0.1 lack stage-by-stage dispatch for vertical equilibrium checks.
-If you installed one, refresh `antitrust` in a fresh session before using
-`checkEquilibrium()`. The tested revision is [4230a70](https://github.com/luciu5/antitrust/commit/4230a7086967dc437b748b2917da8f0db1af6d0b).
+For GitHub development builds, use the [shared installer](https://github.com/oligopod/ioverse).
+It builds guides with Pandoc by default. Set `build_vignettes = FALSE` to skip them.
 
-Use `antitrust` 1.0.1 or later. The tariff and quota examples run without
-`trade` or `coordination`.
+```r
+source("https://raw.githubusercontent.com/oligopod/ioverse/main/tools/install_ioverse.R")
+install_ioverse("vertical")
+```
+
+The tariff and quota examples run without `trade` or `coordination`.
 
 ## Task guides
 
@@ -34,8 +38,7 @@ Use `antitrust` 1.0.1 or later. The tariff and quota examples run without
 2. [Divestitures in a supply-chain merger](vignettes/divestitures.Rmd) compares sales at one or both tiers and shows how to verify the buyers with `ownership_table()`.
 3. [Tariffs and quotas in a fitted supply chain](vignettes/vertical-tariffs-quotas.Rmd): preserve the fit, apply policy and read capacity/FOC diagnostics.
 
-The policy guide includes its own small setup. The ordinary installer skips
-vignette building; these source guides remain readable without Pandoc. Source
+The policy guide includes its own small setup. The source guides are readable without Pandoc. Source
 bundles built with vignettes also provide `browseVignettes("vertical")`.
 
 ## A four-product market

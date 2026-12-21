@@ -11,8 +11,8 @@ Test economic behavior and cross-package integration where relevant. Run proport
 ## Contributor and release checks
 
 Run `R CMD build` with the vignettes, then run `R CMD check` on the resulting
-source tarball. The current package requires `antitrust >= 1.0.1` and CI checks
-optional interoperability with `trade >= 0.9.0`. For ordinary development use
+source tarball. Read the minimum antitrust version from `DESCRIPTION`. CI checks
+optional interoperability with trade. For ordinary development use
 the shared installer from the README. A compatible antitrust release must be available on CRAN
 before submitting vertical. The trade package is optional for CI comparisons.
 
