@@ -14,9 +14,15 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-A retailer buys a rival. Now suppose the buyer also acquires
-the suppliers of both products. Could the second deal lower prices even
-if the first raises them? Start with a familiar `antitrust` merger.
+A retailer buys a rival. Could retail prices fall if the deal also
+included both suppliers? Common ownership of competing products gives
+the retailer an incentive to raise prices. Integrating with suppliers
+can eliminate wholesale markups and push prices down.
+
+We start with a retail merger in `antitrust`, then let suppliers and
+retailers negotiate wholesale prices in `vertical`. Comparing alternative
+deals against the same four-product market shows when the savings from
+integration outweigh the loss of retail competition.
 
 ## From retail prices to a linked market
 

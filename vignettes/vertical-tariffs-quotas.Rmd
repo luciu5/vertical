@@ -14,11 +14,15 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-Who bears a tariff when wholesale prices are negotiated? The `trade`
-package studies price responses in a single market. Here we follow the
-payment through two tiers. Compare a 2% deduction from gross wholesale payments
-with the same rate on retail purchases, then replace the tax with a quota.
-Only `vertical` and its dependencies are needed.
+Does a tariff raise retail prices by more when it applies to wholesale
+payments or to retail purchases? Suppliers and retailers can renegotiate
+wholesale prices, so the answer depends on how they share the cost.
+
+Starting from a supply chain with no duties or quotas, we compare a 2%
+deduction from gross wholesale payments with the same rate on retail
+purchases. A separate counterfactual caps sales of one product and
+traces the price response of its rivals. Only `vertical` and its
+dependencies are needed.
 
 ## Start from the same four products
 

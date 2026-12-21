@@ -14,14 +14,16 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-A supplier buys a rival and both firms' retailers. Can selling off the
-rival's supplier alone protect consumers? If the buyer must sell both
-the supplier and the retailer, does it matter who buys them?
+A supplier acquires a rival and both retailers. How would retail prices
+change if the merged firm sold the acquired supplier, its retailer or
+both? If it sells both, does it matter whether they go to the same buyer?
 
-We use the market from [A linked supply-chain merger](linked-supply-chain-merger.html).
-Each supplier bargains with one retailer over a wholesale price. A common
-owner can eliminate the markup between the two tiers. Selling assets can
-restore competition while also breaking that link.
+In the market from [A linked supply-chain merger](linked-supply-chain-merger.html),
+each supplier bargains with one retailer over a wholesale price.
+Divestiture can restore competition but also bring back a wholesale
+markup that integration eliminated. We compare each proposal with the
+original market, then measure the additional price change from a sale
+after the merger.
 
 ## Check who owns what today
 
