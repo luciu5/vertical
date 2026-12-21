@@ -1,8 +1,10 @@
-#' Supply-Chain Bargaining and Merger Simulation
+#' Counterfactual Analysis of Supply Chain Mergers, Divestitures, and Trade Policy
 #'
-#' Tools for upstream/downstream bargaining and horizontal, vertical, and hybrid
-#' merger simulation, implemented on the structural state and demand machinery
-#' owned by antitrust.
+#' Compare wholesale and retail prices after horizontal, vertical or hybrid
+#' mergers. Use `ownership_table()` to check who owns each product at each
+#' tier before simulating a divestiture. The guide
+#' `vignette("divestitures", package = "vertical")` compares remedies at
+#' one or both tiers.
 #'
 #' Start with `vignette("linked-supply-chain-merger", package = "vertical")`,
 #' then `vignette("vertical-tariffs-quotas", package = "vertical")` for policy.

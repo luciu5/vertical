@@ -1,12 +1,14 @@
 Package: vertical
 Type: Package
-Title: Supply-Chain Bargaining and Merger Simulation
+Title: Counterfactual Analysis of Supply Chain Mergers, Divestitures, and Trade Policy
 Version: 0.3.1.9002
 Authors@R: c(person("Charles", "Taragin", email = "ctaragin+antitrustr@gmail.com",
                   role = c("aut", "cre")))
-Description: Models upstream/downstream bargaining and simulates horizontal,
-    vertical, and hybrid mergers using the structural state and demand machinery
-    provided by the 'antitrust' package.
+Description: Simulate horizontal, vertical, and hybrid mergers when suppliers
+    and retailers negotiate wholesale prices. Compare divestitures at either
+    or both levels of the supply chain and evaluate how tariffs and quotas
+    affect wholesale and retail prices. The models extend the demand systems
+    in 'antitrust'.
 License: CC0
 Encoding: UTF-8
 Depends:
