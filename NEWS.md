@@ -1,3 +1,7 @@
+# vertical 0.3.1.9003
+
+- Add a Republic/Santek waste collection and disposal example.
+
 # vertical 0.3.1.9002
 
 - Validate costs consistently across ordinary and policy paths and share the trade interoperability check.
