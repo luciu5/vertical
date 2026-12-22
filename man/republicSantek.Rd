@@ -20,18 +20,20 @@ Table 2, section 4.2 and Appendix B, \doi{10.17016/FEDS.2023.005}.
 republicSantek
 }
 \description{
-Republic acquired Santek. Both companies collected waste and operated
-disposal facilities. A collector can use its own landfill or negotiate a
-disposal fee with another firm. Each row links one collector to one
-disposal supplier.
+Republic acquired Santek, a rival in waste collection and disposal. A
+collector can use its own landfill or negotiate a fee to use another
+firm's facility. Each row pairs a collector with a disposal supplier.
 }
 \details{
-The example simulates common ownership at both levels before any remedy.
-It converts dollar margins to fractions and excludes internal transfers
-from bargaining. Only one collection margin is available. Each mean uses
-that equilibrium's volume shares, so changes include shifts in volume.
-Compare the reconstruction to the paper's simulated effects in section
-4.2. Facility-level divestiture volumes are unavailable.
+The example simulates the merger of the collection and disposal
+businesses before any divestitures. It converts dollar margins to
+fractions and excludes internal transfers from bargaining. The data
+include only one collection margin.
+
+Each average uses the volume shares from the corresponding equilibrium,
+so changes reflect shifts in volume as well as prices. Compare the
+results with the paper's simulations in Section 4.2. The data do not
+show the volume divested at each facility.
 
 On July 1, 2021, a federal court entered a final judgment requiring
 divestitures, including collection and disposal assets in the Chattanooga

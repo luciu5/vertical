@@ -1,16 +1,18 @@
 #' Republic and Santek waste services in Chattanooga
 #'
-#' Republic acquired Santek. Both companies collected waste and operated
-#' disposal facilities. A collector can use its own landfill or negotiate a
-#' disposal fee with another firm. Each row links one collector to one
-#' disposal supplier.
+#' Republic acquired Santek, a rival in waste collection and disposal. A
+#' collector can use its own landfill or negotiate a fee to use another
+#' firm's facility. Each row pairs a collector with a disposal supplier.
 #'
-#' The example simulates common ownership at both levels before any remedy.
-#' It converts dollar margins to fractions and excludes internal transfers
-#' from bargaining. Only one collection margin is available. Each mean uses
-#' that equilibrium's volume shares, so changes include shifts in volume.
-#' Compare the reconstruction to the paper's simulated effects in section
-#' 4.2. Facility-level divestiture volumes are unavailable.
+#' The example simulates the merger of the collection and disposal
+#' businesses before any divestitures. It converts dollar margins to
+#' fractions and excludes internal transfers from bargaining. The data
+#' include only one collection margin.
+#'
+#' Each average uses the volume shares from the corresponding equilibrium,
+#' so changes reflect shifts in volume as well as prices. Compare the
+#' results with the paper's simulations in Section 4.2. The data do not
+#' show the volume divested at each facility.
 #'
 #' On July 1, 2021, a federal court entered a final judgment requiring
 #' divestitures, including collection and disposal assets in the Chattanooga
@@ -47,30 +49,33 @@
 
 #' Tempur Sealy, Mattress Firm and raising rivals' costs
 #'
-#' Mattress manufacturer Tempur Sealy acquired retailer Mattress Firm.
-#' A supplier that owns a retailer can recapture some lost sales when
-#' it raises the wholesale price paid by another retailer. The example
-#' measures this raising rivals' costs (RRC) incentive while every
-#' manufacturer continues to supply both retailers.
+#' Mattress manufacturer Tempur Sealy acquired Mattress Firm, a retailer.
+#' If Tempur Sealy raises the wholesale price it charges a rival retailer,
+#' some shoppers may switch to Mattress Firm. The example measures this
+#' incentive to raise rivals' costs (RRC) while both manufacturers continue
+#' to supply both retailers.
 #'
 #' The court denied a preliminary injunction on January 31, 2025. The
 #' FTC dismissed its complaint on April 11, 2025.
 #' \href{https://www.ftc.gov/legal-library/browse/cases-proceedings/231-0016-tempur-sealy-international-inc-mattress-firm-group-inc-matter}{FTC case}.
 #'
-#' The 8.8 percent figure measures third-party sales exposed to removal
-#' from Mattress Firm. It does not measure an increase in wholesale costs.
-#' The FTC expert's scenarios describe retail outcomes under alternative
-#' assumptions about access to Mattress Firm. The court questioned the
-#' model. These estimates are separate from the illustrative RRC exercise.
+#' Third-party mattresses sold at Mattress Firm accounted for 8.8 percent
+#' of US unit sales at or above 2,000 dollars. That share measures sales at
+#' risk if Mattress Firm drops those products. The FTC expert modeled five
+#' scenarios for suppliers' access to Mattress Firm. The court questioned
+#' that model. The RRC example below examines a separate question about
+#' wholesale prices.
 #'
-#' The example groups private labels with Tempur Sealy, pools rival
-#' suppliers and treats all other outlets as one competing retailer.
-#' The split at those outlets is assumed. Other assumptions are a 20
-#' percent outside share, dollar prices of 3000 retail and 1500 wholesale,
-#' a 30 percent supplier margin and a Logit price coefficient of -0.002.
-#' Retail margins follow from multiproduct Bertrand pricing. Read the
-#' results as sensitivity to the assumed sales mix. The public exhibits
-#' do not identify link-specific prices, margins or bargaining weights.
+#' The example groups private labels with Tempur Sealy, combines rival
+#' suppliers and treats all other stores as one competing retailer. It
+#' varies Tempur Sealy's assumed share of sales at that retailer and
+#' reports the wholesale and retail price changes for its mattresses there.
+#'
+#' The public exhibits do not identify prices, margins or bargaining
+#' weights for each supplier and retailer pair. The example assumes a 20
+#' percent outside share, retail and wholesale prices of 3,000 and 1,500
+#' dollars, a 30 percent supplier margin and a Logit price coefficient of
+#' -0.002. Multiproduct Bertrand pricing determines retail margins.
 #'
 #' @format A list with two elements. \code{shares} gives fractions of US
 #' unit sales priced at least 2000 dollars. \code{combined} includes
