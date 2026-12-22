@@ -3,9 +3,7 @@ run-name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/
 
 on:
   push:
-    branches: [main, 'release/**']
-  pull_request:
-    branches: [main, 'release/**']
+    branches: ['release/**']
   workflow_dispatch:
     inputs:
       publish_release:
