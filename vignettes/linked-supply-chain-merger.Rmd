@@ -32,10 +32,10 @@ price**. The retailer margin is after paying the wholesale price. A wholesale
 price is a transfer within the chain, not an additional physical production cost.
 Enter a missing margin as `NA` where permitted; zero asserts zero markup.
 
-With Logit price sensitivity -1, each independent retailer's
-dollar markup is `1 / (1 - share)`. We construct wholesale prices so that
-the supplier earns the same markup. This makes the bargaining split easy
-to verify.
+With flat Logit demand and Bertrand pricing, an independent single-product retailer's
+dollar markup is $-1/[\alpha(1-s_i)]$. Setting the price coefficient to
+$\alpha=-1$ gives `markup = 1 / (1 - shares)`. We construct wholesale prices
+to give each supplier the same dollar markup as its retailer.
 
 ```{r market}
 shares <- c(.15, .20, .12, .18)
@@ -64,9 +64,8 @@ To let the payment respond, split the same cost into the wholesale price
 and the retailer's distribution cost.
 
 ```{r linked-fit}
-linked <- vertical::model_spec("logit")
-fit <- vertical::calibrate_model(linked,
-  prices = prices_down, shares = shares, margins = markup / prices_down,
+fit <- vertical::calibrate(
+  "logit", prices = prices_down, shares = shares, margins = markup / prices_down,
   ownerPre = owners_down, pricesUp = prices_up,
   marginsUp = markup / prices_up, ownerPreUp = owners_up,
   insideSize = 65, labels = labels
@@ -77,11 +76,11 @@ knitr::kable(data.frame(product = labels, supplier_cost = costs$up,
              caption = "Recovered physical costs (currency per unit).")
 ```
 
-Product shares sum to .65, leaving outside share .35. `insideSize=65` means
-65 physical inside units; the implied total market size is 100 for this example.
-The recovered costs should match the positive supplied construction costs.
-The price scale, marginal costs and dollar markups use the same currency per
-physical unit. Margins such as .25 mean 25%, not .25 currency units.
+The four products account for 65% of the market, leaving an outside share of
+35%. With `insideSize = 65` physical units, the implied total market size is
+100 units. The recovered physical costs match the values used to construct
+prices. Prices, costs and dollar markups are in currency per physical unit.
+A proportional margin of `.25` means 25%.
 
 ```{r calibration-accounting, include=FALSE}
 stopifnot(
@@ -158,19 +157,18 @@ knitr::kable(100 * prices, digits = 2, caption = "Retail price changes (%)")
   fall by about 12% and 14%. Adding the separate percentage changes would
   ignore how firms respond to one another's new prices.
 
-For integrated products the model sets the upstream operating margin to
-zero. Wholesale transfers equal production costs in this example, and the
-combined owner earns profits downstream. To evaluate partial remedies—such
-as divesting product two's supplier, its retailer, or both—see
-[Divestitures in a supply-chain merger](divestitures.html), which takes
-the hybrid deal above as its unremedied benchmark.
+For integrated products, the model sets the upstream operating margin to zero.
+Wholesale transfers equal production costs here, and the combined owner earns
+its profits downstream. What if it divests product two's supplier, its retailer,
+or both? [Divestitures in a supply-chain merger](divestitures.html) compares
+each remedy with this hybrid deal.
 
 ## When does the hybrid merger raise prices?
 
-Keep both sets of observed prices, quantities and retailer margins fixed.
-Try smaller supplier margins, using the markup relationship above to
-generate the observations. Each row recalibrates supplier costs and the
-bargaining weight. The merger itself is identical across rows.
+Hold wholesale and retail prices, quantities and retailer margins fixed. Each
+row uses the markup relationship above to construct smaller supplier margins
+as the retailer's bargaining weight $b$ increases. We recalibrate supplier
+costs and the bargaining weight, then simulate the same hybrid merger.
 
 ```{r sensitivity}
 compare <- function(b) {
@@ -196,15 +194,15 @@ points(sensitivity[, "retailer_weight"], sensitivity[, "price_pct"],
        pch = 19, col = "#CB612A")
 ```
 
-The Paasche index prices the post-merger basket at both sets of prices.
-With the equal split, the index falls 9.38% and consumers gain about 24
-currency units (negative compensating variation). Inside sales rise from
-65 to about 72.5 units, so total spending can rise despite lower prices.
-Use `index = "laspeyres"` for the original basket.
+The Paasche index prices the postmerger basket at both sets of prices. Set
+`index = "laspeyres"` to use the original basket. With an equal split
+($b=0.5$), the retail index falls 9.38% and consumers gain 24.15 currency
+units (negative compensating variation). Inside sales rise from 65 to about
+72.5 units, so total spending can rise even as prices fall.
 
-With $b=0.85$, the retail index **rises 0.95%**. The supplier earns a
-smaller markup before the deal, leaving less double marginalization to
-eliminate. The loss of horizontal competition now dominates.
+At $b=0.85$, the retail index rises 0.95%. Suppliers earned smaller markups
+before the deal, leaving less double marginalization to eliminate. The loss of
+horizontal competition now dominates.
 
 ## Two concentration comparisons
 
@@ -219,17 +217,19 @@ after <- vertical::hhi(result, FALSE)
 knitr::kable(cbind(before, after, change = after - before), digits = 1)
 ```
 
-Both tiers combine the same products. With inside quantity weights, the
-ownership change alone adds $2(15/65)(20/65)\times 10,000$, or 1,420 points.
-The table above also captures switching toward the integrated products,
-raising the change to 2,299 points. Hold quantity shares fixed to isolate
-the ownership effect.
+Both tiers combine the same two products. Holding premerger inside quantity
+shares fixed, the ownership change adds $2(15/65)(20/65)\times 10,000$, or
+1,420 HHI points. With fixed revenue shares, the default in `summary()`, the
+increase is 1,467 points.
+
+The `hhi()` table uses quantity shares at each equilibrium. As buyers switch
+toward the integrated products, the increase grows from 1,420 to 2,299 points.
+To see the fixed-share quantity comparison in the market summary, use
+`revenue = FALSE`.
 
 ```{r fixed-shares}
 vertical::summary(result, market = TRUE, revenue = FALSE)
 ```
-
-The default revenue weights give a fixed-share increase of 1,467 points.
 
 ## Check the result
 
@@ -309,13 +309,15 @@ the constructed margins favor the flat specification.
   is `r signif(vertical::summary(nested)$diagnostics$nesting_identification$condition_number, 3)`).
   A large value means retail markups respond weakly to some parameter
   combinations; the check is local and cannot rule out another fit elsewhere.
-- **Model variants and auction units.** `vertical::model_spec()` with
-  `calibrate_model()` uses the same equations as `vertical::calibrate()`.
-  Unlike the standalone `antitrust` Logit auction (which takes level margins),
-  linked second-score models take proportional margins (e.g., a markup of 2
-  on a price of 10 enters as `.20`) and take proportional upstream cost
-  changes alongside level downstream cost changes. Bertrand fits and
-  `vertical.barg()` take proportional cost changes in both tiers.
+
+## Other vertical models and conventions
+
+`vertical::model_spec()` with `calibrate_model()` uses the same equations as
+`vertical::calibrate()`. The standalone `antitrust` Logit auction takes level
+margins. Linked second-score models in `vertical` take proportional margins:
+a markup of 2 on a price of 10 enters as `.20`. For linked auctions, supply
+upstream cost changes as proportions and downstream changes in currency per
+unit. Bertrand fits and `vertical.barg()` take proportional changes at both tiers.
 
 See [Tariffs and quotas in a fitted supply chain](vertical-tariffs-quotas.html)
 for policy experiments. The model follows Sheu and Taragin (2021),

@@ -46,34 +46,28 @@ fit <- vertical::calibrate(
 policy_fit <- vertical::as_vertical_trade_fit(fit)
 ```
 
-`as_vertical_trade_fit()` preserves the calibrated market. It requires
-zero initial tariffs and unconstrained capacity. Each simulation below
-starts from that same baseline. For nested Bertrand the wholesale and
-retail responses depend on which products buyers switch to. Promotion
-keeps the fitted nesting scales, even if a quota binds or a product exits.
-To compare a different scale, first run `update(nested_fit, sigma = .7)`
-on the original nested fit, then promote it and repeat the same policy.
-The [merger guide](linked-supply-chain-merger.html) illustrates this sensitivity check.
+`as_vertical_trade_fit()` preserves the calibrated market without refitting.
+It requires zero initial tariffs and unconstrained capacity. Each simulation
+below starts from that same baseline.
 
 ## Does it matter where the tariff applies?
 
 The tariff is a fraction of the **gross purchaser price**. A supplier
 receives $(1-t_U)w$ from a wholesale payment $w$, and a retailer retains
 $(1-t_D)p$ from a consumer payment $p$ before paying the supplier.
-For a statutory rate $a$ quoted on a net invoice, enter $a/(1+a)$.
-A 25% duty therefore requires `.20`. For a statutory rate, convert once
-when defining the proposal.
+For a statutory rate $a$ quoted on a net invoice, convert once to $a/(1+a)$
+with `vertical::tariff_rate()`. A 25% statutory duty enters as `.20`.
+Entering `.25` directly would imply a statutory rate of one third.
 
 ```{r statutory}
 duty <- vertical::tariff_rate(.25)
 stopifnot(duty == .20)
-proposal <- vertical::counterfactual(tariff = list(up = duty))
+duty
 ```
 
-The solver takes buyer-price fractions. Entering `.25`
-directly implies a statutory rate of one third. The example uses a 2%
-gross deduction at each tier in turn. The tax bases differ, so revenue
-can differ too.
+We apply a 2% gross deduction to wholesale payments in one scenario and to
+retail purchases in the other. Government revenue depends on which payment
+is taxed.
 
 ```{r tariff-comparison}
 tariff_result <- vertical::simulate(
@@ -96,12 +90,12 @@ knitr::kable(rbind(Wholesale = incidence(tariff_result),
              caption = "Price changes (%) and welfare changes (currency units)")
 ```
 
-Consumers pay more in both cases. Wholesale prices move in opposite
-directions. With the upstream tariff the wholesale index rises 0.89%,
-too little to restore suppliers' original receipts per unit after the 2%
-deduction. With the downstream tariff it falls 1.17%, shifting some of
-the retailer's burden to suppliers. The retail index rises 0.46% and
-0.69%, respectively.
+Consumers pay more in both scenarios, while wholesale prices move in opposite
+directions. Under the upstream tariff, the wholesale index rises 0.89%, too
+little to restore suppliers' pre-tariff receipts per unit after the 2%
+deduction. The retail index rises 0.46%. Under the downstream tariff, the
+wholesale index falls 1.17% as retailers shift some of the burden to suppliers,
+and the retail index rises 0.69%.
 
 ## Follow the money
 
@@ -167,10 +161,10 @@ stopifnot(
 )
 ```
 
-Product one sells 12 units, down from 15. The quota binds. Its shadow
-value of about 0.35 currency units measures the marginal value of relaxing
-the constraint in the retailer's pricing condition. The other retailers
-face no limit. Check how they respond as buyers switch to them.
+Product one sells 12 units under the quota, down from 15, so its ceiling
+binds. Its shadow value of about 0.35 measures the marginal value, in currency
+per additional unit of capacity, of relaxing that limit in the retailer's
+pricing condition. How do the three unconstrained rivals respond?
 
 ```{r quota-incidence}
 round(100 * vertical::calcPriceDelta(quota_result)$down, 2)
@@ -179,13 +173,18 @@ checks <- vertical::checkEquilibrium(quota_result)
 with(subset(checks, stage == "post"), table(check, status))
 ```
 
-Product one's price rises 6.92% and all three rivals raise prices slightly.
-Retailers as a group gain about 2.28 currency units, while suppliers lose
-about 1.88. The model leaves scarcity rents with firms and generates no
-tariff revenue from the quota. A positive shadow value is consistent with
-a binding constraint. A slack constraint must have zero shadow value.
+Product one's retail price rises 6.92% and all three rivals raise prices
+slightly. Retailers' aggregate profit rises by about 2.28 currency units,
+while suppliers' aggregate profit falls by about 1.88. In this model, firms
+retain the scarcity rents and the quota generates no government receipts.
+The binding constraint has a positive shadow value here. Slack constraints
+have zero shadow value.
 
 ## Keep policies and anchors straight in a path
+
+Step 1 deducts 10% of the gross wholesale payment. Step 2 retains that tariff,
+adds a 5% deduction from the gross retail payment and cuts upstream physical
+costs by 1%.
 
 ```{r policy-path}
 path <- vertical::simulate(
@@ -200,15 +199,12 @@ vertical::calcPrices(vertical::final_result(path), preMerger = FALSE)
 with(vertical::checkEquilibrium(path), table(stage, status))
 ```
 
-Omitted tiers retain their preceding policies. Set a tariff to `0` or quota to
-`Inf` explicitly to remove that restriction. Cost changes compound from the
-originating fitted state; `-.01` is a proportional cost reduction. Quantity
-anchors remain the originating fitted quantities through steps and resumed
-paths, even when prices and actual quantities change. The source fit remains
-available for another scenario.
-
-The path above uses tariffs and costs only. Do not extend it by adding a finite
-quota to the same tariff tier: that combination is deliberately unsupported.
+An omitted tier keeps its preceding policy. Set a tariff to `0` or a quota to
+`Inf` to remove it. Proportional cost changes compound across steps. Quotas
+stay anchored to the originating fit's physical quantities, including when a
+path resumes after sales have changed. The original `policy_fit` remains
+available for other scenarios. A tier with an active tariff cannot also carry
+a finite quota.
 
 ## Supported combinations and reporting limits
 
@@ -221,8 +217,14 @@ quota to the same tariff tier: that combination is deliberately unsupported.
 | Zero quota on positive fitted Logit output | Rejected: no finite price attains zero output |
 | Flat second-score auction | Upstream tariffs; downstream tariffs and finite quotas unsupported |
 
-Linked-product exit is a different scenario from a zero quota: it removes the
-upstream and downstream flow together and keeps survivor primitives fixed.
+Linked-product exit removes the upstream and downstream flow together and keeps
+survivor primitives fixed.
+
+For nested Bertrand models, promotion preserves the fitted nesting scales,
+even when a quota binds or a product exits. To test another scale, run
+`update(nested_fit, sigma = .7)` on the original fit before promoting it and
+repeating the policy. The [merger guide](linked-supply-chain-merger.html)
+illustrates sensitivity to the nesting scale.
 
 See `?vertical::as_vertical_trade_fit` for policy options and
 `?vertical::vertical_policy_diagnostics` for the units of the residuals.
