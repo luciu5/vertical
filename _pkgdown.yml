@@ -40,7 +40,9 @@ articles:
   - vertical-tariffs-quotas
 reference:
 - title: Example markets
-  contents: republicSantek
+  contents:
+  - republicSantek
+  - tempurSealy
 - title: Fit and inspect a supply chain
   contents:
   - compare

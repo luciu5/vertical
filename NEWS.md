@@ -1,3 +1,7 @@
+# vertical 0.3.1.9004
+
+- Add Tempur Sealy and Mattress Firm case data and an example measuring the wholesale price paid by a rival retailer.
+
 # vertical 0.3.1.9003
 
 - Add a Republic/Santek waste collection and disposal example.
