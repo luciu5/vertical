@@ -26,7 +26,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Compare R setup time with ubuntu-latest before changing other packages.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     permissions:
       contents: read
       pages: read
