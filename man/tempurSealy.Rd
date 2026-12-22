@@ -56,12 +56,14 @@ dollars, a 30 percent supplier margin and a Logit price coefficient of
 -0.002. Multiproduct Bertrand pricing determines retail margins.
 }
 \examples{
+# Published access scenarios. Below, access is maintained and wholesale prices adjust after integration.
 tempurSealy$benchmarks
 rrc <- function(otherMix) {
   x <- tempurSealy$shares
   s <- 0.8 * c(x[1:2], x[3] * c(otherMix, 1 - otherMix))
   supplier <- rep(c("TS", "Rival"), 2)
   retailer <- rep(c("MF", "Other"), each = 2)
+  # 500 is -1 / (-0.002). The denominator uses the share of all products sold by the retailer.
   markup <- 500 / (1 - stats::ave(s, retailer, FUN = sum))
   fit <- vertical::vertical.barg(
     sharesDown = s, pricesDown = rep(3000, 4), marginsDown = markup / 3000,
