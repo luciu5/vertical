@@ -15,12 +15,10 @@ changes in percent (\code{priceLow}, \code{priceHigh}) and annual
 consumer harm in millions of dollars (\code{harmLow}, \code{harmHigh}).
 }
 \source{
-FTC v. Tempur Sealy, No. 4:24-cv-02508, Document 515, p. 80
+U.S. District Court for the Southern District of Texas (2025), FTC v. Tempur Sealy, No. 4:24-cv-02508, Document 515, p. 80
 (PDX5, slide 46) and pp. 92-93 (Exhibits 5976 and 5977),
 \url{https://www.govinfo.gov/content/pkg/USCOURTS-txsd-4_24-cv-02508/pdf/USCOURTS-txsd-4_24-cv-02508-1.pdf}.
-Related theory: Bisceglia, Israel, Piccolo and Ramezzana (2026),
-RPM and Vertical Integration With Upstream Competition and
-Noncontractible Efforts, \doi{10.1111/joie.70026}.
+Related theory: \insertCite{bisceglia2026;textual}{vertical}.
 }
 \usage{
 tempurSealy
@@ -78,6 +76,9 @@ rrc <- function(otherMix) {
 }
 mix <- c(0.25, 0.40, 0.55)
 data.frame(mix, t(vapply(mix, rrc, numeric(2))))
+}
+\references{
+\insertAllCited{}
 }
 \seealso{
 \code{\link{vertical.barg}}, \code{\link{calcPriceDelta}}

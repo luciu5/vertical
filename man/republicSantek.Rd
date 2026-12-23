@@ -12,9 +12,7 @@ WasteConn denotes Waste Connections. \code{volume} is thousands of tons.
 internal supply. Missing collection margins are \code{NA}.
 }
 \source{
-Loudermilk, Sheu and Taragin (2023), Beyond Horizontal and
-Vertical: The Welfare Effects of Complex Integration, FEDS 2023-005,
-Table 2, section 4.2 and Appendix B, \doi{10.17016/FEDS.2023.005}.
+\insertCite{loudermilk2023;textual}{vertical}, Table 2, section 4.2 and Appendix B.
 }
 \usage{
 republicSantek
@@ -57,6 +55,9 @@ average <- function(pre) {
 }
 cbind(changePct = 100 * (average(FALSE) / average(TRUE) - 1),
       paperPct = c(up = -2.8, down = 12))
+}
+\references{
+\insertAllCited{}
 }
 \seealso{
 \code{\link{vertical.barg}}

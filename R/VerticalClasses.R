@@ -20,6 +20,7 @@
 #' @slot control.slopes,control.eq Numerical solver controls.
 #' @name Vertical-Classes
 #' @aliases VertBargBertLogit VertBarg2ndLogit VertBargBertLogitNests VertBarg2ndLogitNests
+#' @importFrom Rdpack insert_ref
 #' @importFrom methods setClass new
 NULL
 

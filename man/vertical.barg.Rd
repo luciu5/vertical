@@ -161,9 +161,7 @@ result <- vertical.barg(sharesDown = shares, pricesDown = retail,
 calcPrices(result, preMerger = FALSE)$down
 }
 \references{
-Sheu, G. and Taragin, C. (2021), "Simulating mergers in a
-vertical supply chain with bargaining," \emph{RAND Journal of Economics},
-52: 596--632. \doi{10.1111/1756-2171.12385}.
+\insertRef{sheuTaragin2021}{vertical}
 }
 \author{
 Charles Taragin

@@ -1,5 +1,6 @@
 ---
 title: "A linked supply-chain merger"
+bibliography: ../inst/REFERENCES.bib
 output:
   rmarkdown::html_vignette:
     toc: true
@@ -320,6 +321,6 @@ upstream cost changes as proportions and downstream changes in currency per
 unit. Bertrand fits and `vertical.barg()` take proportional changes at both tiers.
 
 See [Tariffs and quotas in a fitted supply chain](vertical-tariffs-quotas.html)
-for policy experiments. The model follows Sheu and Taragin (2021),
-*RAND Journal of Economics* 52, 596–632,
-[doi:10.1111/1756-2171.12385](https://doi.org/10.1111/1756-2171.12385).
+for policy experiments. The model follows @sheuTaragin2021.
+
+## References

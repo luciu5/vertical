@@ -24,9 +24,8 @@
 #' \code{disposalPrice}, \code{collectionPrice}, \code{disposalMargin} and
 #' \code{collectionMargin} are dollars per ton. Zero disposal margins denote
 #' internal supply. Missing collection margins are \code{NA}.
-#' @source Loudermilk, Sheu and Taragin (2023), Beyond Horizontal and
-#' Vertical: The Welfare Effects of Complex Integration, FEDS 2023-005,
-#' Table 2, section 4.2 and Appendix B, \doi{10.17016/FEDS.2023.005}.
+#' @source \insertCite{loudermilk2023;textual}{vertical}, Table 2, section 4.2 and Appendix B.
+#' @references \insertAllCited{}
 #' @seealso \code{\link{vertical.barg}}
 #' @examples
 #' d <- republicSantek
@@ -85,12 +84,11 @@
 #' scenarios (SSB denotes Serta Simmons Bedding), average retail price
 #' changes in percent (\code{priceLow}, \code{priceHigh}) and annual
 #' consumer harm in millions of dollars (\code{harmLow}, \code{harmHigh}).
-#' @source FTC v. Tempur Sealy, No. 4:24-cv-02508, Document 515, p. 80
+#' @source U.S. District Court for the Southern District of Texas (2025), FTC v. Tempur Sealy, No. 4:24-cv-02508, Document 515, p. 80
 #' (PDX5, slide 46) and pp. 92-93 (Exhibits 5976 and 5977),
 #' \url{https://www.govinfo.gov/content/pkg/USCOURTS-txsd-4_24-cv-02508/pdf/USCOURTS-txsd-4_24-cv-02508-1.pdf}.
-#' Related theory: Bisceglia, Israel, Piccolo and Ramezzana (2026),
-#' RPM and Vertical Integration With Upstream Competition and
-#' Noncontractible Efforts, \doi{10.1111/joie.70026}.
+#' Related theory: \insertCite{bisceglia2026;textual}{vertical}.
+#' @references \insertAllCited{}
 #' @seealso \code{\link{vertical.barg}}, \code{\link{calcPriceDelta}}
 #' @examples
 #' # Published access scenarios. Below, access is maintained and wholesale prices adjust after integration.

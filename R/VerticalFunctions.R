@@ -93,9 +93,7 @@
 #'   ownerPostUp = c("U1", "U2"), chain_level = "retailer")
 #' calcPrices(result, preMerger = FALSE)$down
 #' @author Charles Taragin
-#' @references Sheu, G. and Taragin, C. (2021), "Simulating mergers in a
-#'   vertical supply chain with bargaining," *RAND Journal of Economics*,
-#'   52: 596--632. \doi{10.1111/1756-2171.12385}.
+#' @references \insertRef{sheuTaragin2021}{vertical}
 #' @export
 vertical.barg <- function(
     supplyDown = c("bertrand", "2nd"),
