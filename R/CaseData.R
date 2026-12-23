@@ -7,7 +7,9 @@
 #' The example simulates the merger of the collection and disposal
 #' businesses before any divestitures. It converts dollar margins to
 #' fractions and excludes internal transfers from bargaining. The data
-#' include only one collection margin.
+#' include only one collection margin. Each input share is a pair's volume
+#' divided by total volume across the nine observed collector-disposal pairs.
+#' This assigns all baseline volume to those pairs.
 #'
 #' Each average uses the volume shares from the corresponding equilibrium,
 #' so changes reflect shifts in volume as well as prices. Compare the
@@ -94,6 +96,7 @@
 #' # Published access scenarios. Below, access is maintained and wholesale prices adjust after integration.
 #' tempurSealy$benchmarks
 #' rrc <- function(otherMix) {
+#'   # The exhibits supply the group shares. The outside share and rival mix are assumed.
 #'   x <- tempurSealy$shares
 #'   s <- 0.8 * c(x[1:2], x[3] * c(otherMix, 1 - otherMix))
 #'   supplier <- rep(c("TS", "Rival"), 2)

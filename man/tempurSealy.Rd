@@ -57,6 +57,7 @@ dollars, a 30 percent supplier margin and a Logit price coefficient of
 # Published access scenarios. Below, access is maintained and wholesale prices adjust after integration.
 tempurSealy$benchmarks
 rrc <- function(otherMix) {
+  # The exhibits supply the group shares. The outside share and rival mix are assumed.
   x <- tempurSealy$shares
   s <- 0.8 * c(x[1:2], x[3] * c(otherMix, 1 - otherMix))
   supplier <- rep(c("TS", "Rival"), 2)

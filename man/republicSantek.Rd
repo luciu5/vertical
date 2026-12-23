@@ -26,7 +26,9 @@ firm's facility. Each row pairs a collector with a disposal supplier.
 The example simulates the merger of the collection and disposal
 businesses before any divestitures. It converts dollar margins to
 fractions and excludes internal transfers from bargaining. The data
-include only one collection margin.
+include only one collection margin. Each input share is a pair's volume
+divided by total volume across the nine observed collector-disposal pairs.
+This assigns all baseline volume to those pairs.
 
 Each average uses the volume shares from the corresponding equilibrium,
 so changes reflect shifts in volume as well as prices. Compare the
