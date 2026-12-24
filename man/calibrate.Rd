@@ -49,6 +49,14 @@ When estimating scales, \code{fit@diagnostics$nesting_identification} reports
 the initial scales and the singular values and condition number of the
 fitted retail markup Jacobian in log inverse price sensitivity and log
 scales. Larger condition numbers suggest weaker separation of parameters.
+\code{summary(fit)$diagnostics$bargaining} gives the original pool,
+negotiated status, informative equations, support, fitted retailer weight
+and binding limit for each product. Internal links have no bargaining
+equation. A binding weight remains a valid constrained estimate.
+Observed and recovered margins are in currency units. Supplier and
+retailer gains use the calibration inputs per lost unit. The residual
+subtracts retailer gain times (1 - weight) / weight from supplier gain.
+Compare this discrepancy with the separate equilibrium check at fitted costs.
 With missing negotiated margins, \code{fit@diagnostics$sparse} records
 observed and fitted unit markups, scaled residuals, Jacobian rank and
 conditioning, and binding bounds. Local identification does not imply

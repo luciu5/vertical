@@ -180,6 +180,14 @@ setClass(
 #'   the initial scales and the singular values and condition number of the
 #'   fitted retail markup Jacobian in log inverse price sensitivity and log
 #'   scales. Larger condition numbers suggest weaker separation of parameters.
+#'   `summary(fit)$diagnostics$bargaining` gives the original pool,
+#'   negotiated status, informative equations, support, fitted retailer weight
+#'   and binding limit for each product. Internal links have no bargaining
+#'   equation. A binding weight remains a valid constrained estimate.
+#'   Observed and recovered margins are in currency units. Supplier and
+#'   retailer gains use the calibration inputs per lost unit. The residual
+#'   subtracts retailer gain times (1 - weight) / weight from supplier gain.
+#'   Compare this discrepancy with the separate equilibrium check at fitted costs.
 #'   With missing negotiated margins, `fit@diagnostics$sparse` records
 #'   observed and fitted unit markups, scaled residuals, Jacobian rank and
 #'   conditioning, and binding bounds. Local identification does not imply
@@ -257,6 +265,9 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
   model@down <- antitrust::initialize_cost_state(model@down)
   attr(model, "vertical_cost_state_initialized") <- TRUE
 
+  bargaining <- attr(model, "vertical_bargaining", exact = TRUE)
+  bargaining$fitted_up <- model@up@pricePre - model@up@mcPre
+  bargaining$fitted_down <- model@down@pricePre - model@up@pricePre - model@down@mcPre
   calibration_args <- c(
     list(
       demand = spec$demand, conduct = spec$conduct, prices = prices,
@@ -273,6 +284,7 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
     diagnostics = list(
       status = "completed", source = "calibrated", route = "vertical",
       retailer_objective = if (model@chain_level == "retailer") .vertical_objective(model),
+      bargaining = bargaining,
       sparse = attr(model, "vertical_sparse", exact = TRUE),
       nesting = attr(model@down, "vertical_nesting")$mode,
       nesting_identification = attr(model@down, "vertical_identification"),

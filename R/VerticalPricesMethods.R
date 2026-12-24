@@ -56,7 +56,7 @@ vertical_path_prices <- function(path, tier = c("down", "up")) {
   prices
 }
 
-.vertical_second_score_foc <- function(market, prices) {
+.vertical_second_score_foc <- function(market, prices, per_unit = TRUE) {
   i <- seq_len(market$n)
   w <- prices[i]
   p <- prices[market$n + i]
@@ -67,6 +67,9 @@ vertical_path_prices <- function(path, tier = c("down", "up")) {
   # The ordinary auction bargains over expected payments at every trial.
   up <- (market$a * div) %*% (w - market$cu) -
     (market$b * div) %*% auction$margin
+  # Probability-weighted residuals vanish as bids become uncompetitive,
+  # even with a large transfer error. Verify each active agreement per win.
+  if (per_unit) up <- up / s
   c(p - w - market$cd - auction$margin, as.vector(up))
 }
 
@@ -145,9 +148,10 @@ setMethod(
     market <- .vertical_market(object, preMerger)
     active <- market$active
     start <- c(object@up@priceStart[active], object@down@priceStart[active])
-    fn <- function(x) .vertical_second_score_foc(market, x)
+    fn <- function(x) .vertical_second_score_foc(market, x, per_unit = FALSE)
+    verify <- function(x) .vertical_second_score_foc(market, x)
     prices <- .vertical_auction_solve(start, fn,
-      isTRUE(.vertical_classify_model(object)$hybrid), object@down@control.equ, ...)
+      isTRUE(.vertical_classify_model(object)$hybrid), object@down@control.equ, ..., verify = verify)
     i <- seq_len(market$n)
     up <- down <- rep(NA_real_, length(active))
     up[active] <- prices[i]

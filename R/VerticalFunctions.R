@@ -56,6 +56,11 @@
 #'   Use "global" for one common weight (default), "pair" for each
 #'   supplier-retailer pair, "wholesaler" by supplier, or "retailer" by
 #'   retailer. Separate weights require enough independent margin information.
+#'   The calibration pool of each link stays fixed across ownership changes.
+#'   An internal transfer suppresses bargaining. Separation restores the
+#'   original pool weight when supported by negotiated observations.
+#'   A new negotiation without such evidence requires recalibration using
+#'   an informative pool. Fixed wholesale prices and exits are exempt.
 #' @param chain_level Equilibrium level: `"full"`, `"wholesaler"`, or
 #'   `"retailer"`. Full solves both tiers jointly. Wholesaler fixes retail prices
 #'   and retailer fixes wholesale prices in the Bertrand game. Second-score
@@ -214,7 +219,7 @@ vertical.barg <- function(
       weights = rep(1, length(sharesDown)), priceOutside = priceOutside,
       priceStart = priceStartDown,
       shareInside = ifelse(isTRUE(all.equal(sum(sharesDown), 1,
-        check.names = FALSE, tolerance = 1e-3)), 1, sum(sharesDown)),
+        check.names = FALSE)), 1, sum(sharesDown)),
       labels = labels
     ))
   } else {
@@ -226,7 +231,7 @@ vertical.barg <- function(
       nests = nests, constraint = TRUE, subset = subset,
       weights = rep(1, length(sharesDown)),
       shareInside = ifelse(isTRUE(all.equal(sum(sharesDown), 1,
-        check.names = FALSE, tolerance = 1e-3)), 1, sum(sharesDown)),
+        check.names = FALSE)), 1, sum(sharesDown)),
       priceOutside = priceOutside, priceStart = priceStartDown,
       labels = labels
     ))

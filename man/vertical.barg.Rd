@@ -93,7 +93,12 @@ quantities for them; second-score reports \code{NA} shares and quantities.}
 \item{constrain}{How to pool retailer bargaining weights across contracts.
 Use "global" for one common weight (default), "pair" for each
 supplier-retailer pair, "wholesaler" by supplier, or "retailer" by
-retailer. Separate weights require enough independent margin information.}
+retailer. Separate weights require enough independent margin information.
+The calibration pool of each link stays fixed across ownership changes.
+An internal transfer suppresses bargaining. Separation restores the
+original pool weight when supported by negotiated observations.
+A new negotiation without such evidence requires recalibration using
+an informative pool. Fixed wholesale prices and exits are exempt.}
 
 \item{chain_level}{Equilibrium level: \code{"full"}, \code{"wholesaler"}, or
 \code{"retailer"}. Full solves both tiers jointly. Wholesaler fixes retail prices
