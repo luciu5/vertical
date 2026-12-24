@@ -31,7 +31,9 @@ again. A path checks the baseline and each successive outcome.
 }
 \details{
 Checks compare implied and actual markups at endogenous tiers,
-or evaluate auction or policy equations. Partial-chain policy checks
+or evaluate auction or policy equations. Consolidated retail pricing
+checks the joint portfolio derivative, including supplier profits from
+sales to other retailers. Partial-chain policy checks
 assess stationarity only at the endogenous tier. Raw residuals for both
 tiers remain available from \code{\link[=vertical_policy_diagnostics]{vertical_policy_diagnostics()}}.
 Finite quotas also require

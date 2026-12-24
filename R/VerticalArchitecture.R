@@ -25,11 +25,23 @@ setClass(
     stop("second-score auctions require chain_level = 'full'")
 }
 
+.vertical_objective <- function(model) {
+  value <- attr(model, "vertical_retailer_objective", exact = TRUE)
+  if (is.null(value)) "divisional" else value
+}
+
+.vertical_consolidated <- function(model) {
+  identical(.vertical_objective(model), "consolidated")
+}
+
 .vertical_assert_model <- function(model) {
   if (!methods::is(model, "VertBargBertLogit")) {
     stop("vertical model must inherit from 'VertBargBertLogit'")
   }
   .vertical_validate_chain(model@supplyDown, model@chain_level)
+  if (.vertical_consolidated(model) && (model@chain_level != "retailer" ||
+      model@supplyDown != "bertrand" || !is.null(.vertical_policy_state(model))))
+    stop("Consolidated pricing requires ordinary Bertrand with chain_level = 'retailer'.")
   invisible(model)
 }
 
@@ -134,7 +146,7 @@ setClass(
   optional <- c(
     "diversions", "normIndex", "priceStartDown", "priceStartUp",
     "isMax", "constrain", "chain_level", "control.slopes", "control.equ",
-    "labels", "sigma", "nest_constraint"
+    "labels", "sigma", "nest_constraint", "supplier_missing", "retailer_objective"
   )
   unsupported <- setdiff(names(dots), c(optional, "supplyDown", "nests",
     "pricesUp", "marginsUp", "ownerPreUp", "insideSize", "priceOutside"))
@@ -168,6 +180,18 @@ setClass(
 #'   the initial scales and the singular values and condition number of the
 #'   fitted retail markup Jacobian in log inverse price sensitivity and log
 #'   scales. Larger condition numbers suggest weaker separation of parameters.
+#'   `summary(fit)$diagnostics$bargaining` gives the original pool,
+#'   negotiated status, informative equations, support, fitted retailer weight
+#'   and binding limit for each product. Internal links have no bargaining
+#'   equation. A binding weight remains a valid constrained estimate.
+#'   Observed and recovered margins are in currency units. Supplier and
+#'   retailer gains use the calibration inputs per lost unit. The residual
+#'   subtracts retailer gain times (1 - weight) / weight from supplier gain.
+#'   Compare this discrepancy with the separate equilibrium check at fitted costs.
+#'   With missing negotiated margins, `fit@diagnostics$sparse` records
+#'   observed and fitted unit markups, scaled residuals, Jacobian rank and
+#'   conditioning, and binding bounds. Local identification does not imply
+#'   global uniqueness. Equilibrium checks assess a separate property.
 #' @return A `VerticalFit` retaining the selected model, observed inputs,
 #'   calibrated parameters and equilibrium model. Baseline readers such as
 #'   [calcMC()] return results directly from the fit. For a merger or policy
@@ -189,12 +213,15 @@ setClass(
 calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
                       margins = NULL, ownerPre, quantities = NULL,
                       variant = "standard", ..., sigma = NULL,
-                      nest_constraint = TRUE) {
+                      nest_constraint = TRUE, supplier_missing = c("error", "identify"),
+                      retailer_objective = c("divisional", "consolidated")) {
   dots <- list(...)
   if (!is.null(quantities)) stop("Vertical calibration uses 'shares', not 'quantities'.")
   if (length(dots) && (is.null(names(dots)) || any(!nzchar(names(dots))) ||
                        anyDuplicated(names(dots))))
     stop("Supply unique, nonempty names for vertical calibration options.")
+  if (!missing(retailer_objective)) dots$retailer_objective <- match.arg(retailer_objective)
+  if (!missing(supplier_missing)) dots$supplier_missing <- match.arg(supplier_missing)
   if (!missing(sigma)) dots["sigma"] <- list(sigma)
   if (!missing(nest_constraint)) dots$nest_constraint <- nest_constraint
   if (inherits(demand, "vertical_model_spec")) {
@@ -238,6 +265,9 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
   model@down <- antitrust::initialize_cost_state(model@down)
   attr(model, "vertical_cost_state_initialized") <- TRUE
 
+  bargaining <- attr(model, "vertical_bargaining", exact = TRUE)
+  bargaining$fitted_up <- model@up@pricePre - model@up@mcPre
+  bargaining$fitted_down <- model@down@pricePre - model@up@pricePre - model@down@mcPre
   calibration_args <- c(
     list(
       demand = spec$demand, conduct = spec$conduct, prices = prices,
@@ -253,6 +283,9 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
     observed = .vertical_observed(prices, shares, margins, ownerPre, dots),
     diagnostics = list(
       status = "completed", source = "calibrated", route = "vertical",
+      retailer_objective = if (model@chain_level == "retailer") .vertical_objective(model),
+      bargaining = bargaining,
+      sparse = attr(model, "vertical_sparse", exact = TRUE),
       nesting = attr(model@down, "vertical_nesting")$mode,
       nesting_identification = attr(model@down, "vertical_identification"),
       model_class = class(model)[[1L]], calibration_args = calibration_args,

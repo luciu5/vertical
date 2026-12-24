@@ -4,10 +4,39 @@
 \alias{calibrate_model}
 \alias{specify_model}
 \title{Construct a model using the shared antitrust generics}
+\usage{
+calibrate_model(spec, ...)
+specify_model(spec, ...)
+}
+\arguments{
+\item{spec}{A vertical model specification from \code{\link[=model_spec]{model_spec()}}.}
+
+\item{...}{Named observations and options passed to \code{\link[=calibrate]{calibrate()}}.}
+}
+\value{
+\code{calibrate_model()} returns the calibrated vertical model.
+\code{specify_model()} signals an error for vertical specifications.
+}
 \description{
 Use \code{vertical::model_spec()} to choose the model. Pass named inputs to
 \code{\link[antitrust]{calibrate_model}} or \code{\link[antitrust]{specify_model}}.
 Vertical models support calibration from linked prices and margins.
 Structural specification is unavailable. To impose nesting scales use
 \code{sigma} at calibration. See \code{\link{calibrate}}.
+}
+\examples{
+shares <- c(.15, .20, .12, .18)
+markup <- 1 / (1 - shares)
+prices_up <- c(1, 1.2, .9, 1.1) + markup
+prices_down <- prices_up + c(.5, .6, .4, .55) + markup
+owners_up <- c("U1", "U2", "U3", "U4")
+owners_down <- c("D1", "D2", "D3", "D4")
+
+fit <- vertical::calibrate_model(
+  vertical::model_spec("logit"),
+  prices = prices_down, shares = shares, margins = markup / prices_down,
+  ownerPre = owners_down, pricesUp = prices_up,
+  marginsUp = markup / prices_up, ownerPreUp = owners_up,
+  insideSize = 65, labels = c("one", "two", "three", "four")
+)
 }

@@ -1,3 +1,32 @@
+# vertical 0.3.1.9008
+
+- Retain estimated contract pools across changes in integration. Identify
+  unsupported new negotiations before solving. Report calibration gains,
+  bounds and recovered margins in the fit summary.
+- Check second-score bargaining per win so that tiny probabilities cannot
+  conceal large transfer errors. Refine poorly resolved pool weights at
+  the fitted demand parameters using the same least-squares objective.
+- Preserve small outside shares in flat and nested demand inversion.
+
+# vertical 0.3.1.9007
+
+- Add `retailer_objective = "consolidated"` for retailer-only Bertrand
+  pricing at fixed wholesale terms. The default remains divisional pricing.
+  Trade-policy and auction models do not support this option.
+
+# vertical 0.3.1.9006
+
+- Opt into local identification of missing supplier margins in Bertrand
+  calibration with `supplier_missing = "identify"`. The default remains
+  rejection. Inspect the scaled residuals and rank in `fit@diagnostics$sparse`.
+
+# vertical 0.3.1.9005
+
+- Require finite margins for negotiated suppliers and check every computed
+  calibration residual. Missing internal transfers still have zero markup.
+- Explain fixed internal transfers in retailer-only pricing and warn when
+  they create a nonzero upstream markup on an active integrated link.
+
 # vertical 0.3.1.9004
 
 - Add Tempur Sealy and Mattress Firm case data and an example measuring the wholesale price paid by a rival retailer.

@@ -22,8 +22,11 @@
     down <- calcMargins(retailer, TRUE, level = TRUE)[active[previous]]
   }
 
-  if (!pre && object@chain_level == "retailer") {
-    up <- object@up@pricePre[active] - market$cu
+  # The original pre-state infers costs from bargaining. A promoted
+  # retailer-only state already has physical costs and fixed contracts.
+  promoted <- !is.null(attr(object, "vertical_pre_subset", exact = TRUE))
+  if (object@chain_level == "retailer" && (!pre || promoted)) {
+    up <- w - market$cu
   } else {
     ratio <- .vertical_solve_linear(market$a * div, market$b * div)
     up <- drop(.vertical_solve_linear(diag(market$n) + ratio %*% adjustment,

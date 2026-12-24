@@ -53,7 +53,7 @@
     use <- cross[, 2] > 0
     weight[use] <- pmin(99, pmax(1 / 99, cross[use, 1] / cross[use, 2]))
     error <- c((md_obs - md)[observed], y - weight[id] * z)
-    list(loss = sum(error^2), md = md[observed], sigma = sigma,
+    list(loss = sum(error^2), md = md[observed], all_md = md, sigma = sigma,
          alpha = -exp(-x[1L]), b = 1 / (1 + weight))
   }
 

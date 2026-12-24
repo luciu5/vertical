@@ -76,16 +76,22 @@
   .vertical_solver_failure("Bertrand", c(attempts, list(a, b)), settings$tolerance)
 }
 
-.vertical_auction_solve <- function(start, fn, hybrid, control, ...) {
+.vertical_auction_solve <- function(start, fn, hybrid, control, ..., verify = NULL) {
   settings <- .vertical_solver_controls(control)
-  a <- .vertical_solver_attempt(start, fn, "Broyden", settings$nleq)
+  attempt <- function(...) {
+    trial <- .vertical_solver_attempt(...)
+    if (!is.null(verify) && trial$residual <= settings$tolerance)
+      trial$residual <- .vertical_candidate_residual(verify, trial$x, length(start))
+    trial
+  }
+  a <- attempt(start, fn, "Broyden", settings$nleq)
   if (a$residual <= settings$tolerance) return(.vertical_verified_prices(a))
-  b <- .vertical_solver_attempt(start, fn, "BBsolve", control, ...)
+  b <- attempt(start, fn, "BBsolve", control, ...)
   if (b$residual <= settings$tolerance) return(.vertical_verified_prices(b))
-  fallback <- list(.vertical_solver_attempt(start, fn, "Newton", settings$nleq, "gline"))
+  fallback <- list(attempt(start, fn, "Newton", settings$nleq, "gline"))
   if (hybrid) {
     for (scale in c(.75, .5, .33)) {
-      trial <- .vertical_solver_attempt(start * scale, fn, "Broyden",
+      trial <- attempt(start * scale, fn, "Broyden",
         c(settings$nleq, list(allowSingular = TRUE)))
       trial$method <- paste0("Broyden(scale=", scale, ")")
       fallback <- c(fallback, list(trial))

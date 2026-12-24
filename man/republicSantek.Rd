@@ -43,13 +43,16 @@ area.
 \examples{
 d <- republicSantek
 combine <- function(x) ifelse(x == "Santek", "Republic", x)
-fit <- with(d, vertical::vertical.barg(
-  sharesDown = volume / sum(volume), pricesDown = collectionPrice,
-  marginsDown = collectionMargin / collectionPrice,
-  ownerPreDown = collection, ownerPostDown = combine(collection),
+base <- with(d, vertical::calibrate("logit",
+  shares = volume / sum(volume), prices = collectionPrice,
+  margins = collectionMargin / collectionPrice,
+  ownerPre = collection,
   pricesUp = disposalPrice, ownerPreUp = disposal,
-  ownerPostUp = combine(disposal), constrain = "wholesaler",
+  constrain = "wholesaler",
   marginsUp = ifelse(disposal == collection, NA, disposalMargin / disposalPrice)))
+merger <- vertical::counterfactual(ownership = list(
+  up = combine(d$disposal), down = combine(d$collection)))
+fit <- vertical::simulate(base, merger)
 average <- function(pre) {
   weights <- calcShares(fit, preMerger = pre)
   vapply(calcPrices(fit, preMerger = pre), stats::weighted.mean,
@@ -62,6 +65,6 @@ cbind(changePct = 100 * (average(FALSE) / average(TRUE) - 1),
 \insertAllCited{}
 }
 \seealso{
-\code{\link{vertical.barg}}
+\code{\link{calibrate}}, \code{\link{simulate}}
 }
 \keyword{datasets}

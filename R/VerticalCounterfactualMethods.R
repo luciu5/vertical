@@ -114,6 +114,8 @@
 .vertical_simulate_model <- function(model, ownerPost = NULL, mcDelta = NULL,
                                      subset = NULL, dots = list()) {
   .vertical_assert_model(model)
+  if ("retailer_objective" %in% names(dots))
+    stop("Select retailer_objective in calibrate() or update() before simulation.")
   ownerPost <- .vertical_resolve_owner(model, ownerPost)
   mcDelta <- .vertical_validate_costs(model, mcDelta)
   if (any(mcDelta$up > 0, na.rm = TRUE) ||
@@ -137,9 +139,8 @@
   model@up@mcDelta <- mcDelta$up
   model@down@mcDelta <- mcDelta$down
   model@down@subset <- subset
-  model@up@bargpowerPost <- model@up@bargpowerPre
-  integrated <- model@up@ownerPost == model@down@ownerPost
-  model@up@bargpowerPost[integrated] <- 1
+  model@up@bargpowerPost <- .vertical_post_weights(
+    model, ownerPost$up, ownerPost$down, subset)
   model <- .vertical_refresh_flags(model)
   model <- ownerToMatrix(model, preMerger = FALSE)
 
@@ -166,7 +167,7 @@
   }
   model@up@pricePost <- prices$up
   model@down@pricePost <- prices$down
-  model
+  .vertical_report_transfers(model)
 }
 
 .vertical_promote <- function(model) {
@@ -235,6 +236,8 @@
   if (!is.list(steps) || !length(steps) ||
       !all(vapply(steps, methods::is, logical(1), "CounterfactualStep")))
     stop("'steps' must be a non-empty list of CounterfactualStep objects")
+  if (!identical(.vertical_objective(object@model), .vertical_objective(last_result)))
+    stop("Cannot resume with a different retailer_objective.")
   object@model <- last_result
   validate_counterfactual(object, new("Counterfactual", steps = steps))
   state <- .vertical_promote(last_result)
@@ -261,8 +264,12 @@
       stop(label, " does not support counterfactual field(s): ",
            paste(unsupported, collapse = ", "))
     }
-    .vertical_resolve_owner(state, changes$ownership)
+    owners <- .vertical_resolve_owner(state, changes$ownership)
     state@down@subset <- .vertical_exit_subset(state, changes$exit)
+    state@up@bargpowerPre <- .vertical_post_weights(
+      state, owners$up, owners$down, state@down@subset)
+    state@up@ownerPre <- owners$up
+    state@down@ownerPre <- owners$down
     if (!is.null(changes$costs)) .vertical_validate_costs(state, changes$costs)
     if (policy)
       state <- .vertical_policy_update(state, changes, state@down@subset, NULL)

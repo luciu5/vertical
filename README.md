@@ -94,6 +94,8 @@ horizontal <- vertical::simulate(fit, vertical::counterfactual(
 result <- vertical::simulate(fit, vertical::counterfactual(
   ownership = list(up = c(two = "U1"), down = c(one = "U1", two = "U1"))))
 vertical::merger_type(result)
+vertical::compare(retailer = horizontal, hybrid = result, tier = "down",
+                  outcomes = "price", reference = "initial")
 round(100 * cbind(retailer = vertical::calcPriceDelta(horizontal)$down,
                   hybrid = vertical::calcPriceDelta(result)$down), 2)
 vertical::checkEquilibrium(result)
@@ -125,6 +127,19 @@ Rows are linked products, and column `"0"` is the fitted baseline. A product
 exit leaves an `NA` in both tiers for that step and subsequent steps.
 `update(fit, ...)` recalibrates revised observations under the same model.
 
+## Case studies and calibration choices
+
+Use `?vertical::republicSantek` to reproduce a waste collection and disposal
+merger. The `?vertical::tempurSealy` example varies a rival's share of sales
+to measure how integration affects wholesale prices at an independent retailer.
+
+For Bertrand models, `supplier_missing = "identify"` allows missing supplier
+margins on negotiated links when the remaining observations and bargaining
+equations identify a consistent local solution. With ordinary Bertrand and
+`chain_level = "retailer"`, use `retailer_objective = "consolidated"` to
+price against physical costs across both tiers. Set initial internal transfers
+at cost and their supplier margins to `NA`. This option excludes trade policy.
+
 ## Implemented models
 
 ```r
@@ -150,6 +165,9 @@ One recovers flat Logit. Set `sigma = .1` to reproduce the former assumption.
 Use `update(fit, sigma = .7)` to recalibrate a sensitivity case.
 
 ## Tariffs and quotas
+
+See the [vertical trade policy guide](https://github.com/oligopod/vertical/blob/main/docs/vertical-trade-policy.md)
+for the policy equations and supported scenarios.
 
 Promote a calibrated fit to its policy-aware form, then apply a scenario using
 vertical's policy solver. Promotion preserves the fitted state.

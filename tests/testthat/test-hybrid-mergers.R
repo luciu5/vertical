@@ -160,7 +160,8 @@ test_that("all registered vertical variants solve hybrid ownership", {
   for (chain_level in c("wholesaler", "retailer")) {
     args <- vertical_case_args("hybrid_upstream")
     args$chain_level <- chain_level
-    result <- fixture_costs(do.call(vertical.barg, args))
+    expect_warning(result <- fixture_costs(do.call(vertical.barg, args)),
+                   if (chain_level == "retailer") "Divisional pricing" else NA)
     expect_identical(merger_type(result), "hybrid")
     expect_true(all(is.finite(c(result@up@pricePost,
                                 result@down@pricePost))))

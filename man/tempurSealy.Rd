@@ -52,6 +52,11 @@ weights for each supplier and retailer pair. The example assumes a 20
 percent outside share, retail and wholesale prices of 3,000 and 1,500
 dollars, a 30 percent supplier margin and a Logit price coefficient of
 -0.002. Multiproduct Bertrand pricing determines retail margins.
+A retailer-only sensitivity at fixed wholesale prices charges Mattress
+Firm the internal transfer and includes TS profits on sales to Other.
+This divisional incentive can change the sign of the retail response.
+To cancel the transfer while holding external contracts fixed, use
+\code{chain_level = "retailer", retailer_objective = "consolidated"}.
 }
 \examples{
 # Published access scenarios. Below, access is maintained and wholesale prices adjust after integration.
@@ -64,12 +69,15 @@ rrc <- function(otherMix) {
   retailer <- rep(c("MF", "Other"), each = 2)
   # 500 is -1 / (-0.002). The denominator uses the share of all products sold by the retailer.
   markup <- 500 / (1 - stats::ave(s, retailer, FUN = sum))
-  fit <- vertical::vertical.barg(
-    sharesDown = s, pricesDown = rep(3000, 4), marginsDown = markup / 3000,
+  base <- vertical::calibrate("logit",
+    shares = s, prices = rep(3000, 4), margins = markup / 3000,
     pricesUp = rep(1500, 4), marginsUp = rep(0.30, 4),
-    ownerPreUp = supplier, ownerPostUp = supplier,
-    ownerPreDown = retailer, ownerPostDown = ifelse(retailer == "MF", "TS", retailer),
+    ownerPreUp = supplier,
+    ownerPre = retailer,
     constrain = "wholesaler")
+  merger <- vertical::counterfactual(ownership = list(
+    down = ifelse(retailer == "MF", "TS", retailer)))
+  fit <- vertical::simulate(base, merger)
   # Track the same TS product at the independent retailer in both states.
   j <- supplier == "TS" & retailer == "Other"
   change <- calcPriceDelta(fit)
@@ -82,6 +90,6 @@ data.frame(mix, t(vapply(mix, rrc, numeric(2))))
 \insertAllCited{}
 }
 \seealso{
-\code{\link{vertical.barg}}, \code{\link{calcPriceDelta}}
+\code{\link{calibrate}}, \code{\link{simulate}}, \code{\link{calcPriceDelta}}
 }
 \keyword{datasets}

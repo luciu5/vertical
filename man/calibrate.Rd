@@ -15,7 +15,9 @@ calibrate(
   variant = "standard",
   ...,
   sigma = NULL,
-  nest_constraint = TRUE
+  nest_constraint = TRUE,
+  supplier_missing = c("error", "identify"),
+  retailer_objective = c("divisional", "consolidated")
 )
 }
 \arguments{
@@ -46,7 +48,19 @@ identification requirements. Read the fitted scales from
 When estimating scales, \code{fit@diagnostics$nesting_identification} reports
 the initial scales and the singular values and condition number of the
 fitted retail markup Jacobian in log inverse price sensitivity and log
-scales. Larger condition numbers suggest weaker separation of parameters.}
+scales. Larger condition numbers suggest weaker separation of parameters.
+\code{summary(fit)$diagnostics$bargaining} gives the original pool,
+negotiated status, informative equations, support, fitted retailer weight
+and binding limit for each product. Internal links have no bargaining
+equation. A binding weight remains a valid constrained estimate.
+Observed and recovered margins are in currency units. Supplier and
+retailer gains use the calibration inputs per lost unit. The residual
+subtracts retailer gain times (1 - weight) / weight from supplier gain.
+Compare this discrepancy with the separate equilibrium check at fitted costs.
+With missing negotiated margins, \code{fit@diagnostics$sparse} records
+observed and fitted unit markups, scaled residuals, Jacobian rank and
+conditioning, and binding bounds. Local identification does not imply
+global uniqueness. Equilibrium checks assess a separate property.}
 
 \item{sigma}{Supply one unnamed scale in (0, 1] or a numeric vector named
 by nest, including every non-singleton nest. One gives flat Logit.
@@ -57,6 +71,22 @@ the earlier fixed-scale specification.}
 \item{nest_constraint}{With \code{sigma = NULL}, estimate one scale across
 non-singleton nests (\code{TRUE}) or one per non-singleton nest (\code{FALSE}).
 The separate \code{constrain} argument pools bargaining weights.}
+
+\item{supplier_missing}{The default \code{"error"} requires observed negotiated
+supplier margins. For Bertrand models, \code{"identify"} permits \code{NA} on
+negotiated links only if the observed margins and bargaining equations
+have a locally identified, numerically consistent solution. Use
+\code{\link[=calibrate]{calibrate()}} to retain the original observations and diagnostics.}
+
+\item{retailer_objective}{At fixed wholesale prices the default
+\code{"divisional"} treats internal wholesale transfers as retail costs.
+With \code{"consolidated"}, internal transfers cancel and the integrated
+retailer prices against the physical costs of both tiers. Both rules
+include upstream profits on sales to other retailers. Consolidated
+pricing requires ordinary Bertrand with \code{chain_level = "retailer"}
+and excludes trade-policy promotion. Baseline internal transfers must
+be at physical cost. Use \code{NA} for their supplier margins. \code{\link[=checkEquilibrium]{checkEquilibrium()}} tests the
+selected equations and does not establish optimality or calibration fit.}
 }
 \value{
 A \code{VerticalFit} retaining the selected model, observed inputs,

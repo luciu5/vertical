@@ -21,6 +21,14 @@
   a <- slice(if (pre) object@ownerUpLambdaPre else object@ownerUpLambdaPost)
   b <- slice(if (pre) object@ownerDownLambdaPre else object@ownerDownLambdaPost)
   v <- slice(if (pre) object@ownerDownPre else object@ownerDownPost)
+  if (.vertical_consolidated(object)) {
+    # Row i prices for retailer i. A sale j contributes (p-w-cd) if that
+    # retailer owns j downstream and (w-cu) if it owns j upstream. Replacing
+    # v includes internal links once and retains external supply incentives.
+    retailer <- (if (pre) down@ownerPre else down@ownerPost)[active]
+    supplier <- (if (pre) up@ownerPre else up@ownerPost)[active]
+    v <- outer(retailer, supplier, "==")
+  }
   policy <- NULL
   ru <- rd <- 1
   if (!is.null(.vertical_policy_state(object))) {

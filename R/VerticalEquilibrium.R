@@ -60,6 +60,12 @@
       }
       return(rows)
     }
+    if (.vertical_consolidated(x)) {
+      # Evaluate the portfolio profit derivative directly, including on a
+      # promoted active set after exit, independently of implied markups.
+      foc <- .vertical_foc(.vertical_market(x, pre), c(w, p))
+      return(equation(foc$down, "down (consolidated)"))
+    }
     if (pre && any(!active))
       return(row("stationarity", status = "unavailable",
         message = "Check the preceding step after a linked exit"))
@@ -95,7 +101,9 @@
 #'   the larger of one and both absolute prices as scale. Capacity uses the
 #'   larger of one and capacity. Complementarity uses both scales.
 #' @details Checks compare implied and actual markups at endogenous tiers,
-#'   or evaluate auction or policy equations. Partial-chain policy checks
+#'   or evaluate auction or policy equations. Consolidated retail pricing
+#'   checks the joint portfolio derivative, including supplier profits from
+#'   sales to other retailers. Partial-chain policy checks
 #'   assess stationarity only at the endogenous tier. Raw residuals for both
 #'   tiers remain available from [vertical_policy_diagnostics()].
 #'   Finite quotas also require

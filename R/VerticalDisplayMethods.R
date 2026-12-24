@@ -6,6 +6,10 @@ setMethod("summary", "VertBargBertLogit", function(object, revenue = TRUE,
   levels = FALSE, parameters = FALSE, market = FALSE, insideOnly = FALSE,
   digits = 2, index = c("paasche", "laspeyres"), ...) {
   index <- match.arg(index)
+  if (.vertical_consolidated(object))
+    cat("Consolidated pricing cancels internal transfers and includes upstream sales to other retailers.\n")
+  else if (object@chain_level == "retailer")
+    cat("Divisional pricing treats fixed internal transfers as costs and includes upstream sales to other retailers.\n")
   curWidth <- getOption("width")
   up <- object@up
   down <- object@down
@@ -175,3 +179,20 @@ setMethod("show", "VertBargBertLogit", function(object) {
   summary(object, market = TRUE)
   NULL
 })
+
+# Report once per completed scenario, never during a solver iteration.
+.vertical_report_transfers <- function(model) {
+  if (model@chain_level != "retailer" || .vertical_consolidated(model)) return(model)
+  active <- .vertical_active_subset(model, FALSE)
+  internal <- active & model@up@ownerPost == model@down@ownerPost
+  w <- model@up@pricePost
+  cu <- model@up@mcPost
+  if (!is.null(.vertical_policy_state(model)))
+    w <- w * .vertical_policy_values(model, FALSE)$retention$up
+  affected <- internal & abs(w - cu) > sqrt(.Machine$double.eps) * pmax(1, abs(w), abs(cu))
+  if (any(affected))
+    warning("Divisional pricing retains an internal markup on ",
+            paste(model@down@labels[affected], collapse = ", "),
+            ". Consolidated retail incentives can differ.", call. = FALSE)
+  model
+}

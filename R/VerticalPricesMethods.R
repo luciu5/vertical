@@ -56,7 +56,7 @@ vertical_path_prices <- function(path, tier = c("down", "up")) {
   prices
 }
 
-.vertical_second_score_foc <- function(market, prices) {
+.vertical_second_score_foc <- function(market, prices, per_unit = TRUE) {
   i <- seq_len(market$n)
   w <- prices[i]
   p <- prices[market$n + i]
@@ -67,6 +67,9 @@ vertical_path_prices <- function(path, tier = c("down", "up")) {
   # The ordinary auction bargains over expected payments at every trial.
   up <- (market$a * div) %*% (w - market$cu) -
     (market$b * div) %*% auction$margin
+  # Probability-weighted residuals vanish as bids become uncompetitive,
+  # even with a large transfer error. Verify each active agreement per win.
+  if (per_unit) up <- up / s
   c(p - w - market$cd - auction$margin, as.vector(up))
 }
 
@@ -84,6 +87,8 @@ setMethod(
     down <- object@down
     n <- market$n
     i <- seq_len(n)
+    if (.vertical_consolidated(object) && !market$outside && all(market$od == 1))
+      stop("A single consolidated retailer without an outside option has no finite price optimum.")
     solve_index <- switch(object@chain_level, full = seq_len(2L * n),
       retailer = n + i, wholesaler = i)
     priceStart <- c(object@up@priceStart[active], down@priceStart[active])[solve_index]
@@ -114,9 +119,19 @@ setMethod(
       c(foc$up, foc$down)
     }
 
-    expand(.vertical_bertrand_solve(priceStart,
+    prices <- expand(.vertical_bertrand_solve(priceStart,
       if (object@chain_level == "full") direct else NULL, implied,
       !is.null(market$nest), down@control.equ, ...))
+    if (.vertical_consolidated(object)) {
+      # A generalized inverse can give finite markups even when the
+      # original portfolio derivatives have no root.
+      active_prices <- c(prices$up[active], prices$down[active])
+      residual <- .vertical_foc(market, active_prices)$down
+      tol <- .vertical_solver_controls(down@control.equ)$tolerance
+      if (any(!is.finite(residual)) || max(abs(residual)) > tol)
+        stop("Consolidated retail prices fail the portfolio first-order conditions.")
+    }
+    prices
   }
 )
 
@@ -133,9 +148,10 @@ setMethod(
     market <- .vertical_market(object, preMerger)
     active <- market$active
     start <- c(object@up@priceStart[active], object@down@priceStart[active])
-    fn <- function(x) .vertical_second_score_foc(market, x)
+    fn <- function(x) .vertical_second_score_foc(market, x, per_unit = FALSE)
+    verify <- function(x) .vertical_second_score_foc(market, x)
     prices <- .vertical_auction_solve(start, fn,
-      isTRUE(.vertical_classify_model(object)$hybrid), object@down@control.equ, ...)
+      isTRUE(.vertical_classify_model(object)$hybrid), object@down@control.equ, ..., verify = verify)
     i <- seq_len(market$n)
     up <- down <- rep(NA_real_, length(active))
     up[active] <- prices[i]

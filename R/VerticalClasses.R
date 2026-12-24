@@ -3,6 +3,9 @@
 #' These classes contain the vertical-specific upstream/downstream state while
 #' reusing the structural demand and bargaining classes supplied by antitrust.
 #'
+#' The `VertBarg2ndLogitNests` class is outside [supportedModels()].
+#' For a second-score auction use standard Logit demand.
+#'
 #' @slot up An antitrust `Bargaining` object containing upstream state.
 #' @slot down An antitrust `Logit`, `LogitNests`, `Auction2ndLogit`, or
 #'   `Auction2ndLogitNests` object containing downstream state.
