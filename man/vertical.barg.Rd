@@ -33,7 +33,9 @@ vertical.barg(
   labels = paste0("Prod", 1:length(pricesUp)),
   ...,
   sigma = NULL,
-  nest_constraint = TRUE
+  nest_constraint = TRUE,
+  supplier_missing = c("error", "identify"),
+  retailer_objective = c("divisional", "consolidated")
 )
 }
 \arguments{
@@ -63,7 +65,9 @@ cost changes in currency per unit.}
 \item{pricesUp}{Upstream prices.}
 
 \item{marginsUp}{Supplier operating profit per unit divided by its wholesale
-price. Align both tiers in the same product order.}
+price. Align both tiers in the same product order. Supply finite margins
+for all pre-merger negotiated links. An internal transfer may have
+an unobserved margin (\code{NA}), treated as zero.}
 
 \item{ownerPreUp, ownerPostUp}{Upstream ownership vectors. Simultaneous
 upstream/downstream ownership changes are supported.}
@@ -114,6 +118,22 @@ the earlier fixed-scale specification.}
 \item{nest_constraint}{With \code{sigma = NULL}, estimate one scale across
 non-singleton nests (\code{TRUE}) or one per non-singleton nest (\code{FALSE}).
 The separate \code{constrain} argument pools bargaining weights.}
+
+\item{supplier_missing}{The default \code{"error"} requires observed negotiated
+supplier margins. For Bertrand models, \code{"identify"} permits \code{NA} on
+negotiated links only if the observed margins and bargaining equations
+have a locally identified, numerically consistent solution. Use
+\code{\link[=calibrate]{calibrate()}} to retain the original observations and diagnostics.}
+
+\item{retailer_objective}{At fixed wholesale prices the default
+\code{"divisional"} treats internal wholesale transfers as retail costs.
+With \code{"consolidated"}, internal transfers cancel and the integrated
+retailer prices against the physical costs of both tiers. Both rules
+include upstream profits on sales to other retailers. Consolidated
+pricing requires ordinary Bertrand with \code{chain_level = "retailer"}
+and excludes trade-policy promotion. Baseline internal transfers must
+be at physical cost. Use \code{NA} for their supplier margins. \code{\link[=checkEquilibrium]{checkEquilibrium()}} tests the
+selected equations and does not establish optimality or calibration fit.}
 }
 \value{
 A \code{VertBargBertLogit}, \code{VertBargBertLogitNests}, or
@@ -131,7 +151,7 @@ hold one tier's observed prices fixed while solving the other tier.
 Nested calibration inverts shares at each candidate scale.
 It jointly minimizes squared retail markup and bargaining residuals
 in currency units, profiling bargaining weights within their bounds.
-Each negotiated supplier margin must be observed. The Jacobian of
+With complete supplier margins, the Jacobian of
 observed retail markup predictions with respect to demand parameters
 must have full column rank at the solution. If the initial scale of
 0.5 gives deficient rank, calibration tries alternative starting scales.

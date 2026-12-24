@@ -42,7 +42,9 @@ setMethod(
     id <- data.frame(up.firm = owner.up.pre, down.firm = owner.down.pre)
     nprods <- nrow(id)
     if (constrain == "pair") {
-      id <- with(id, interaction(up.firm, down.firm))
+      # Delimiters in firm names must not pool unrelated contracts.
+      id <- with(id, interaction(as.integer(factor(up.firm)),
+                                 as.integer(factor(down.firm)), drop = TRUE))
     } else if (constrain == "wholesaler") {
       id <- with(id, up.firm)
     } else if (constrain == "retailer") {
@@ -52,6 +54,19 @@ setMethod(
     }
     id <- factor(id)
 
+    integrated <- owner.up.pre == owner.down.pre
+    external_missing <- !integrated & is.na(marginsUp)
+    sparse <- any(external_missing)
+    if (sparse && (is2nd || !identical(attr(object, "vertical_supplier_missing"), "identify"))) {
+      stop("Missing supplier margins on negotiated links: ",
+           paste0(down@labels[external_missing], " (", owner.up.pre[external_missing],
+                  ")", collapse = ", "), call. = FALSE)
+    }
+    if (any(is.nan(marginsUp) | is.infinite(marginsUp)) ||
+        any(is.nan(marginsDown) | is.infinite(marginsDown)))
+      stop("Margins must be finite where observed.")
+    observed <- !is.na(marginsDown)
+    if (!any(observed)) stop("At least one downstream margin must be observed.")
     marginsUp <- marginsUp * pricesUp
     if (!is2nd) marginsDown <- marginsDown * pricesDown
 
@@ -64,7 +79,6 @@ setMethod(
 
     od <- ownerToMatrix(down, TRUE)
     ou <- ownerToMatrix(up, TRUE)
-    integrated <- owner.up.pre == owner.down.pre
     # An unobserved internal transfer has zero negotiated operating margin.
     marginsUp[integrated & is.na(marginsUp)] <- 0
     # Row j is the negotiated link. A seller may own other retailers,
@@ -76,7 +90,17 @@ setMethod(
     buyer[, integrated] <- FALSE
     id <- as.integer(id)
     fitted_nests <- !is.null(nests) && spec$mode != "supplied"
-    if (fitted_nests) {
+    if (sparse) {
+      fit <- .vertical_sparse(if (!is.null(nests)) spec, nests, sharesDown,
+        marginsDown, marginsUp, od, ou, buyer, seller, integrated, id,
+        down@labels, down@control.slopes)
+      fit$diagnostics$moments$observed_up[is.na(up@margins)] <- NA_real_
+      attr(object, "vertical_sparse") <- fit$diagnostics
+      if (fitted_nests) attr(down, "vertical_identification") <- fit$identification
+      if (!is.null(nests)) sigma <- fit$sigma
+      alphaOpt <- fit$alpha
+      bOpt <- fit$b
+    } else if (fitted_nests) {
       fit <- .vertical_fit_nesting(spec, nests, sharesDown, marginsDown, marginsUp,
         od, ou, buyer, seller, integrated, id, down@control.slopes)
       attr(down, "vertical_identification") <- fit$identification
@@ -95,7 +119,7 @@ setMethod(
       if (!is.na(idx)) utility <- utility - utility[idx]
     }
     price_gap <- (if (is2nd) pricesUp else pricesDown) - idxPrice
-    if (!fitted_nests) {
+    if (!sparse && !fitted_nests) {
       terms <- .vertical_demand_terms(sharesDown, 1, .vertical_nests(nests, sigma))
       div <- terms$diversion
       fixed_up <- drop((ou * div) %*% marginsUp)
@@ -148,7 +172,10 @@ setMethod(
           bargaining <- fixed_up - weight * buyer_up -
             weight * drop(buyer_down %*% md) + drop(seller_down %*% md)
         }
-        sum(c(bargaining, marginsDown - md, share_error)^2, na.rm = TRUE)
+        residual <- c(bargaining, (marginsDown - md)[observed], share_error)
+        if (any(!is.finite(c(residual, md))))
+          stop("Nonfinite calibration residual. Check margins, prices and demand.")
+        sum(residual^2)
       }
 
       lowerB <- rep(0.01, length(parmStart))

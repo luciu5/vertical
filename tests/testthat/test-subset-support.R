@@ -54,9 +54,11 @@ test_that("flat and nested Bertrand masks agree in direct and fitted simulations
     class_name <- if (nested) "VertBargBertLogitNests" else "VertBargBertLogit"
     for (chain in c("full", "wholesaler", "retailer")) {
       args <- subset_direct_args(if (nested) "logit_nests" else "logit", chain_level = chain)
-      direct <- fixture_costs(do.call(vertical.barg, args))
+      warning_pattern <- if (chain == "retailer") "Divisional pricing.*product1" else NA
+      expect_warning(direct <- fixture_costs(do.call(vertical.barg, args)), warning_pattern)
       fit <- vertical_calibrate(case, chain)
-      simulated <- simulate(fit, ownerPost = subset_owner(), subset = subset_mask)
+      expect_warning(simulated <- simulate(fit, ownerPost = subset_owner(), subset = subset_mask),
+                     warning_pattern)
       for (model in list(direct, simulated)) {
         expect_s4_class(model, class_name)
         expect_identical(model@down@subset, subset_mask)

@@ -31,7 +31,14 @@
 #'   cost changes in currency per unit.
 #' @param pricesUp Upstream prices.
 #' @param marginsUp Supplier operating profit per unit divided by its wholesale
-#'   price. Align both tiers in the same product order.
+#'   price. Align both tiers in the same product order. Supply finite margins
+#'   for all pre-merger negotiated links. An internal transfer may have
+#'   an unobserved margin (`NA`), treated as zero.
+#' @param supplier_missing The default `"error"` requires observed negotiated
+#'   supplier margins. For Bertrand models, `"identify"` permits `NA` on
+#'   negotiated links only if the observed margins and bargaining equations
+#'   have a locally identified, numerically consistent solution. Use
+#'   [calibrate()] to retain the original observations and diagnostics.
 #' @param ownerPreUp,ownerPostUp Upstream ownership vectors. Simultaneous
 #'   upstream/downstream ownership changes are supported.
 #' @param mcDeltaUp Upstream proportional cost changes.
@@ -56,13 +63,22 @@
 #'   bargaining uses implied downstream markups. A policy simulation uses
 #'   realized downstream profit at fixed retail prices, so the two can
 #'   differ even at zero tariffs and unrestricted quotas.
+#' @param retailer_objective At fixed wholesale prices the default
+#'   `"divisional"` treats internal wholesale transfers as retail costs.
+#'   With `"consolidated"`, internal transfers cancel and the integrated
+#'   retailer prices against the physical costs of both tiers. Both rules
+#'   include upstream profits on sales to other retailers. Consolidated
+#'   pricing requires ordinary Bertrand with `chain_level = "retailer"`
+#'   and excludes trade-policy promotion. Baseline internal transfers must
+#'   be at physical cost. Use `NA` for their supplier margins. [checkEquilibrium()] tests the
+#'   selected equations and does not establish optimality or calibration fit.
 #' @param control.slopes,control.equ Optimizer controls.
 #' @param labels Product labels.
 #' @param ... Reserved. Additional arguments are rejected.
 #' @details Nested calibration inverts shares at each candidate scale.
 #'   It jointly minimizes squared retail markup and bargaining residuals
 #'   in currency units, profiling bargaining weights within their bounds.
-#'   Each negotiated supplier margin must be observed. The Jacobian of
+#'   With complete supplier margins, the Jacobian of
 #'   observed retail markup predictions with respect to demand parameters
 #'   must have full column rank at the solution. If the initial scale of
 #'   0.5 gives deficient rank, calibration tries alternative starting scales.
@@ -115,7 +131,8 @@ vertical.barg <- function(
     chain_level = c("full", "wholesaler", "retailer"),
     control.slopes, control.equ,
     labels = paste0("Prod", 1:length(pricesUp)), ...,
-    sigma = NULL, nest_constraint = TRUE
+    sigma = NULL, nest_constraint = TRUE, supplier_missing = c("error", "identify"),
+    retailer_objective = c("divisional", "consolidated")
 ) {
   trapWarning <- function(expr) {
     withCallingHandlers(
@@ -135,6 +152,11 @@ vertical.barg <- function(
   supplyDown <- match.arg(supplyDown)
   constrain <- match.arg(constrain)
   chain_level <- match.arg(chain_level)
+  supplier_missing <- match.arg(supplier_missing)
+  retailer_objective <- match.arg(retailer_objective)
+  if (retailer_objective == "consolidated" &&
+      (chain_level != "retailer" || supplyDown != "bertrand"))
+    stop("Consolidated pricing requires ordinary Bertrand with chain_level = 'retailer'.")
   .vertical_validate_chain(supplyDown, chain_level)
 
   classification <- .vertical_classify_ownership(
@@ -144,6 +166,10 @@ vertical.barg <- function(
   isHorizontal <- classification$horizontal
   isUpstream <- classification$upstream_horizontal
 
+  if (retailer_objective == "consolidated" &&
+      any(ownerPreUp == ownerPreDown & !is.na(marginsUp) & marginsUp != 0))
+    stop("Consolidated pricing requires baseline internal transfers at physical cost. ",
+         "Use NA for their supplier margins only if this assumption holds.")
   if (supplyDown == "2nd") marginsDown <- marginsDown * pricesDown
 
   if (!missing(nests) && !is.null(nests) && !all(is.na(nests)))
@@ -221,6 +247,8 @@ vertical.barg <- function(
     isHorizontal = isHorizontal, isUpstream = isUpstream
   )
 
+  attr(result, "vertical_retailer_objective") <- retailer_objective
+  attr(result, "vertical_supplier_missing") <- supplier_missing
   unchanged <- identical(ownerPreUp, ownerPostUp) &&
     identical(ownerPreDown, ownerPostDown) && all(subset) &&
     all(mcDeltaUp == 0) && all(mcDeltaDown == 0)
@@ -235,6 +263,7 @@ vertical.barg <- function(
   result@down@mcPost <- costs$down * (1 + result@down@mcDelta)
   result@up@mcPost <- costs$up * (1 + result@up@mcDelta)
   pre <- calcPrices(result, TRUE)
+  .vertical_verify_sparse(result, pre, costs)
   result@down@pricePre <- pre$down
   result@up@pricePre <- pre$up
 
@@ -253,5 +282,5 @@ vertical.barg <- function(
   post <- if (reuse) pre else calcPrices(result, FALSE)
   result@down@pricePost <- post$down
   result@up@pricePost <- post$up
-  result
+  .vertical_report_transfers(result)
 }

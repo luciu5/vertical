@@ -114,6 +114,8 @@
 .vertical_simulate_model <- function(model, ownerPost = NULL, mcDelta = NULL,
                                      subset = NULL, dots = list()) {
   .vertical_assert_model(model)
+  if ("retailer_objective" %in% names(dots))
+    stop("Select retailer_objective in calibrate() or update() before simulation.")
   ownerPost <- .vertical_resolve_owner(model, ownerPost)
   mcDelta <- .vertical_validate_costs(model, mcDelta)
   if (any(mcDelta$up > 0, na.rm = TRUE) ||
@@ -166,7 +168,7 @@
   }
   model@up@pricePost <- prices$up
   model@down@pricePost <- prices$down
-  model
+  .vertical_report_transfers(model)
 }
 
 .vertical_promote <- function(model) {
@@ -235,6 +237,8 @@
   if (!is.list(steps) || !length(steps) ||
       !all(vapply(steps, methods::is, logical(1), "CounterfactualStep")))
     stop("'steps' must be a non-empty list of CounterfactualStep objects")
+  if (!identical(.vertical_objective(object@model), .vertical_objective(last_result)))
+    stop("Cannot resume with a different retailer_objective.")
   object@model <- last_result
   validate_counterfactual(object, new("Counterfactual", steps = steps))
   state <- .vertical_promote(last_result)

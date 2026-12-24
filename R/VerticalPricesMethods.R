@@ -84,6 +84,8 @@ setMethod(
     down <- object@down
     n <- market$n
     i <- seq_len(n)
+    if (.vertical_consolidated(object) && !market$outside && all(market$od == 1))
+      stop("A single consolidated retailer without an outside option has no finite price optimum.")
     solve_index <- switch(object@chain_level, full = seq_len(2L * n),
       retailer = n + i, wholesaler = i)
     priceStart <- c(object@up@priceStart[active], down@priceStart[active])[solve_index]
@@ -114,9 +116,19 @@ setMethod(
       c(foc$up, foc$down)
     }
 
-    expand(.vertical_bertrand_solve(priceStart,
+    prices <- expand(.vertical_bertrand_solve(priceStart,
       if (object@chain_level == "full") direct else NULL, implied,
       !is.null(market$nest), down@control.equ, ...))
+    if (.vertical_consolidated(object)) {
+      # A generalized inverse can give finite markups even when the
+      # original portfolio derivatives have no root.
+      active_prices <- c(prices$up[active], prices$down[active])
+      residual <- .vertical_foc(market, active_prices)$down
+      tol <- .vertical_solver_controls(down@control.equ)$tolerance
+      if (any(!is.finite(residual)) || max(abs(residual)) > tol)
+        stop("Consolidated retail prices fail the portfolio first-order conditions.")
+    }
+    prices
   }
 )
 

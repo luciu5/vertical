@@ -171,6 +171,8 @@ setMethod("as_vertical_trade_fit", "VerticalFit",
     }
     model <- object@model
     .vertical_assert_model(model)
+    if (.vertical_consolidated(model))
+      stop("Consolidated retail pricing does not support trade-policy promotion.")
     n <- length(model@down@prices)
     tariff <- .vertical_policy_list(tariffPre, n, "tariff", "tariffPre")
     quota <- .vertical_policy_list(quotaPre, n, "quota", "quotaPre")

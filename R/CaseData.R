@@ -77,6 +77,11 @@
 #' percent outside share, retail and wholesale prices of 3,000 and 1,500
 #' dollars, a 30 percent supplier margin and a Logit price coefficient of
 #' -0.002. Multiproduct Bertrand pricing determines retail margins.
+#' A retailer-only sensitivity at fixed wholesale prices charges Mattress
+#' Firm the internal transfer and includes TS profits on sales to Other.
+#' This divisional incentive can change the sign of the retail response.
+#' To cancel the transfer while holding external contracts fixed, use
+#' \code{chain_level = "retailer", retailer_objective = "consolidated"}.
 #'
 #' @format A list with two elements. \code{shares} gives fractions of US
 #' unit sales priced at least 2000 dollars. \code{combined} includes

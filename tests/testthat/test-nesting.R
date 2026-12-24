@@ -137,3 +137,15 @@ test_that("typed calibration preserves the linked specification and imposed scal
   expect_error(calibrate_model(spec, variant = "auction2nd"), "variant")
   expect_error(specify_model(spec), "unsupported")
 })
+
+test_that("a missing supplier markup cannot substitute for retail nesting information", {
+  a <- nest_data(c(.4, .7))
+  a$marginsUp[2] <- NA_real_
+  a$supplier_missing <- "identify"
+  fit <- do.call(calibrate, c(a, list(nest_constraint = FALSE)))
+  expect_equal(fit@parameters$down$sigma, c(red = .4, blue = .7), tolerance = 1e-5)
+  expect_equal(unname(calcMC(fit)$up), rep(2, 4), tolerance = 1e-5)
+  known <- update(fit, sigma = c(red = .4, blue = .7))
+  expect_equal(unname(calcMC(known)$up), rep(2, 4), tolerance = 1e-5)
+  expect_error(update(fit, margins = c(a$margins[1:2], NA, NA)), "do not identify")
+})
