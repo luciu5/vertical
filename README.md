@@ -4,7 +4,7 @@ A retailer buys a rival and the suppliers of both products. Common control
 of competing products can raise retail prices. Integrating suppliers can lower
 them by eliminating double marginalization. Which force dominates?
 
-`vertical` extends [antitrust](https://github.com/luciu5/antitrust) with
+`vertical` extends [antitrust](https://github.com/oligopod/antitrust) with
 negotiated wholesale prices. Compare the proposed merger with counterfactuals
 in which the firms divest a supplier, a retail product, or both. You can also
 trace the effects of tariffs and quotas through the supply chain.
