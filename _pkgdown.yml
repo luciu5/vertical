@@ -1,4 +1,4 @@
-url: https://luciu5.github.io/vertical/
+url: https://oligopod.github.io/vertical/
 destination: .scratch/pkgdown
 template:
   bootstrap: 5
@@ -22,7 +22,7 @@ navbar:
       - text: trade
         href: https://luciu5.github.io/trade/
       - text: vertical
-        href: https://luciu5.github.io/vertical/
+        href: https://oligopod.github.io/vertical/
       - text: financial
         href: https://github.com/luciu5/financial#readme
       - text: antitrustBayes

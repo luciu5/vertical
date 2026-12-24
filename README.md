@@ -9,7 +9,7 @@ negotiated wholesale prices. Compare the proposed merger with counterfactuals
 in which the firms divest a supplier, a retail product, or both. You can also
 trace the effects of tariffs and quotas through the supply chain.
 
-[Release notes](NEWS.md) · [Report a bug](https://github.com/luciu5/vertical/issues/new?template=bug_report.yml)
+[Release notes](NEWS.md) · [Report a bug](https://github.com/oligopod/vertical/issues/new?template=bug_report.yml)
 
 ## Installation
 
