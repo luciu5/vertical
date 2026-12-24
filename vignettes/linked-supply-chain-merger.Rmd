@@ -172,21 +172,21 @@ as the retailer's bargaining weight $b$ increases. We recalibrate supplier
 costs and the bargaining weight, then simulate the same hybrid merger.
 
 ```{r sensitivity}
-compare <- function(b) {
+bargaining_effect <- function(b) {
   revised <- update(fit, marginsUp = ((1 - b) / b) * markup / prices_up)
   x <- vertical::simulate(revised, hybrid)
   c(retailer_weight = b,
     price_pct = 100 * vertical::calcPriceDelta(x, market = TRUE)$down,
     consumer_harm = vertical::CV(x))
 }
-sensitivity <- t(vapply(c(.5, .8, .85, .9), compare, numeric(3)))
+sensitivity <- t(vapply(c(.5, .8, .85, .9), bargaining_effect, numeric(3)))
 knitr::kable(sensitivity, digits = 2,
              caption = "Hybrid merger with alternative supplier margins")
 ```
 
 ```{r bargaining-curve, fig.width=7, fig.height=3.7, fig.alt="The retail price effect changes from negative to positive near a retailer weight of 0.8."}
 weights <- seq(.50, .90, .025)
-curve_data <- t(vapply(weights, compare, numeric(3)))
+curve_data <- t(vapply(weights, bargaining_effect, numeric(3)))
 plot(weights, curve_data[, "price_pct"], type = "l", lwd = 2,
      col = "#008575", xlab = "Retailer bargaining weight",
      ylab = "Retail price index change (%)", las = 1, bty = "l")

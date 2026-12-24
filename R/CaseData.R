@@ -28,17 +28,20 @@
 #' internal supply. Missing collection margins are \code{NA}.
 #' @source \insertCite{loudermilk2023;textual}{vertical}, Table 2, section 4.2 and Appendix B.
 #' @references \insertAllCited{}
-#' @seealso \code{\link{vertical.barg}}
+#' @seealso \code{\link{calibrate}}, \code{\link{simulate}}
 #' @examples
 #' d <- republicSantek
 #' combine <- function(x) ifelse(x == "Santek", "Republic", x)
-#' fit <- with(d, vertical::vertical.barg(
-#'   sharesDown = volume / sum(volume), pricesDown = collectionPrice,
-#'   marginsDown = collectionMargin / collectionPrice,
-#'   ownerPreDown = collection, ownerPostDown = combine(collection),
+#' base <- with(d, vertical::calibrate("logit",
+#'   shares = volume / sum(volume), prices = collectionPrice,
+#'   margins = collectionMargin / collectionPrice,
+#'   ownerPre = collection,
 #'   pricesUp = disposalPrice, ownerPreUp = disposal,
-#'   ownerPostUp = combine(disposal), constrain = "wholesaler",
+#'   constrain = "wholesaler",
 #'   marginsUp = ifelse(disposal == collection, NA, disposalMargin / disposalPrice)))
+#' merger <- vertical::counterfactual(ownership = list(
+#'   up = combine(d$disposal), down = combine(d$collection)))
+#' fit <- vertical::simulate(base, merger)
 #' average <- function(pre) {
 #'   weights <- calcShares(fit, preMerger = pre)
 #'   vapply(calcPrices(fit, preMerger = pre), stats::weighted.mean,
@@ -96,7 +99,7 @@
 #' \url{https://www.govinfo.gov/content/pkg/USCOURTS-txsd-4_24-cv-02508/pdf/USCOURTS-txsd-4_24-cv-02508-1.pdf}.
 #' Related theory: \insertCite{bisceglia2026;textual}{vertical}.
 #' @references \insertAllCited{}
-#' @seealso \code{\link{vertical.barg}}, \code{\link{calcPriceDelta}}
+#' @seealso \code{\link{calibrate}}, \code{\link{simulate}}, \code{\link{calcPriceDelta}}
 #' @examples
 #' # Published access scenarios. Below, access is maintained and wholesale prices adjust after integration.
 #' tempurSealy$benchmarks
@@ -108,12 +111,15 @@
 #'   retailer <- rep(c("MF", "Other"), each = 2)
 #'   # 500 is -1 / (-0.002). The denominator uses the share of all products sold by the retailer.
 #'   markup <- 500 / (1 - stats::ave(s, retailer, FUN = sum))
-#'   fit <- vertical::vertical.barg(
-#'     sharesDown = s, pricesDown = rep(3000, 4), marginsDown = markup / 3000,
+#'   base <- vertical::calibrate("logit",
+#'     shares = s, prices = rep(3000, 4), margins = markup / 3000,
 #'     pricesUp = rep(1500, 4), marginsUp = rep(0.30, 4),
-#'     ownerPreUp = supplier, ownerPostUp = supplier,
-#'     ownerPreDown = retailer, ownerPostDown = ifelse(retailer == "MF", "TS", retailer),
+#'     ownerPreUp = supplier,
+#'     ownerPre = retailer,
 #'     constrain = "wholesaler")
+#'   merger <- vertical::counterfactual(ownership = list(
+#'     down = ifelse(retailer == "MF", "TS", retailer)))
+#'   fit <- vertical::simulate(base, merger)
 #'   # Track the same TS product at the independent retailer in both states.
 #'   j <- supplier == "TS" & retailer == "Other"
 #'   change <- calcPriceDelta(fit)

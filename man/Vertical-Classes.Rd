@@ -16,6 +16,10 @@
 These classes contain the vertical-specific upstream/downstream state while
 reusing the structural demand and bargaining classes supplied by antitrust.
 }
+\details{
+The \code{VertBarg2ndLogitNests} class is outside \code{\link[=supportedModels]{supportedModels()}}.
+For a second-score auction use standard Logit demand.
+}
 \section{Slots}{
 
 \describe{
