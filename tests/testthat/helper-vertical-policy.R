@@ -2,12 +2,12 @@
 # These deliberately avoid vertical's policy demand, margins and FOC helpers.
 policy_quantities <- function(model, retail = model@down@pricePost,
                               wholesale = model@up@pricePost,
-                              removed = integer(), preMerger = FALSE) {
+                              removed = integer(), pre = FALSE) {
   down <- model@down
   price <- if (model@supplyDown == "2nd") wholesale else retail
   utility <- down@slopes$meanval + down@slopes$alpha *
     (price - down@priceOutside)
-  if (model@supplyDown == "2nd" && !preMerger) {
+  if (model@supplyDown == "2nd" && !pre) {
     # Legacy auction post-state normalization applies its additive cost change
     # and outside-price normalization after the vertical transfer adjustment.
     utility <- utility + down@slopes$alpha * (down@mcDelta - down@priceOutside)

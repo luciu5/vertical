@@ -4,7 +4,7 @@
 \alias{vertical_policy_diagnostics}
 \title{Inspect vertical policy equilibrium diagnostics}
 \usage{
-vertical_policy_diagnostics(object, preMerger = FALSE)
+vertical_policy_diagnostics(object, pre = FALSE)
 }
 \arguments{
 \item{object}{A \code{VerticalTradeFit}, a simulated vertical policy model, or
@@ -12,7 +12,7 @@ a policy-enabled supply-chain fit, result or path. For a path, the
 two states refer to the final step. A supply-chain fit always reports
 its observed baseline.}
 
-\item{preMerger}{Whether to inspect the pre-counterfactual state.}
+\item{pre}{Whether to inspect the pre-counterfactual state.}
 }
 \value{
 A list with \code{up} and \code{down} entries indexed by product and a

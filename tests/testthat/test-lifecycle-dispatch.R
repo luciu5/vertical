@@ -69,6 +69,9 @@ test_that("vertical sequential simulation and resume preserve baseline fixtures"
   cf <- add_step(cf, costs = list(up = rep(-.01, 4L),
                                   down = rep(-.01, 4L)))
   path <- simulate(fit, cf)
+  # The cost shock starts at the merged equilibrium.
+  expect_equal(calcShares(result_at(path, 2), pre = TRUE),
+               calcShares(result_at(path, 1), pre = FALSE))
   expected <- vertical_fixture$sequential
 
   testthat::expect_s4_class(path, "CounterfactualPath")

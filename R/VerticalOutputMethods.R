@@ -65,86 +65,86 @@
 
 #' @rdname vertical-methods
 #' @export
-setMethod("calcRevenues", "VertBargBertLogit", function(object, preMerger = TRUE, market = FALSE) {
+setMethod("calcRevenues", "VertBargBertLogit", function(object, pre = TRUE, market = FALSE) {
   if (methods::is(object, "VertBarg2ndLogit") ||
       !is.null(.vertical_policy_state(object)) ||
-      any(!.vertical_active_subset(object, preMerger))) {
-    prices <- if (preMerger) object@down@pricePre else object@down@pricePost
-    revenue <- prices * calcQuantities(object, preMerger)
+      any(!.vertical_active_subset(object, pre))) {
+    prices <- if (pre) object@down@pricePre else object@down@pricePost
+    revenue <- prices * calcQuantities(object, pre)
     if (market) return(sum(revenue, na.rm = TRUE))
     return(revenue)
   }
-  calcRevenues(object@down, preMerger = preMerger, market = market)
+  calcRevenues(object@down, pre = pre, market = market)
 })
 
 #' @rdname vertical-methods
 #' @export
-setMethod("calcQuantities", "VertBargBertLogit", function(object, preMerger = TRUE, market = FALSE) {
+setMethod("calcQuantities", "VertBargBertLogit", function(object, pre = TRUE, market = FALSE) {
   if (methods::is(object, "VertBarg2ndLogit") ||
       !is.null(.vertical_policy_state(object)) ||
-      any(!.vertical_active_subset(object, preMerger))) {
+      any(!.vertical_active_subset(object, pre))) {
     size <- object@down@mktSize
     if (is.na(size)) size <- 1
-    quantity <- calcShares(object, preMerger) * size
+    quantity <- calcShares(object, pre) * size
     if (market) return(sum(quantity, na.rm = TRUE))
     return(quantity)
   }
-  calcQuantities(object@down, preMerger = preMerger, market = market)
+  calcQuantities(object@down, pre = pre, market = market)
 })
 
 #' @rdname vertical-methods
 #' @export
-setMethod("calcShares", "VertBargBertLogit", function(object, preMerger = TRUE, revenue = FALSE) {
+setMethod("calcShares", "VertBargBertLogit", function(object, pre = TRUE, revenue = FALSE) {
   down <- object@down
-  active <- .vertical_active_subset(object, preMerger)
-  if (preMerger && any(!active)) {
+  active <- .vertical_active_subset(object, pre)
+  if (pre && any(!active)) {
     down@slopes$meanval[!active] <- -Inf
     down@pricePre[!active] <- 0
   }
-  shares <- calcShares(down, preMerger = preMerger, revenue = revenue)
+  shares <- calcShares(down, pre = pre, revenue = revenue)
   shares[!active] <- 0
   shares
 })
 
 #' @rdname vertical-methods
 #' @export
-setMethod("calcShares", "VertBarg2ndLogit", function(object, preMerger = TRUE, revenue = FALSE) {
-  down <- .vertical_auction_down(object, preMerger)
+setMethod("calcShares", "VertBarg2ndLogit", function(object, pre = TRUE, revenue = FALSE) {
+  down <- .vertical_auction_down(object, pre)
   up <- object@up
   priceOutside <- down@priceOutside
-  upPrice <- if (preMerger) up@pricePre else up@pricePost
-  active <- .vertical_active_subset(object, preMerger)
-  if (preMerger && any(!active)) {
+  upPrice <- if (pre) up@pricePre else up@pricePost
+  active <- .vertical_active_subset(object, pre)
+  if (pre && any(!active)) {
     down@pricePre[!active] <- 0
     upPrice[!active] <- 0
   }
   meanval <- down@slopes$meanval
   alpha <- down@slopes$alpha
   down@slopes$meanval <- meanval + alpha * (upPrice - priceOutside)
-  shares <- calcShares(down, preMerger = preMerger, revenue = revenue)
+  shares <- calcShares(down, pre = pre, revenue = revenue)
   shares[!active] <- NA_real_
   shares
 })
 
 #' @rdname vertical-methods
 #' @export
-setMethod("elast", "VertBargBertLogit", function(object, preMerger = TRUE, market = FALSE) {
+setMethod("elast", "VertBargBertLogit", function(object, pre = TRUE, market = FALSE) {
   if (market && methods::is(object, "VertBargBertLogitNests")) {
-    active <- .vertical_active_subset(object, preMerger)
-    s <- calcShares(object, preMerger)[active]
-    p <- (if (preMerger) object@down@pricePre else object@down@pricePost)[active]
+    active <- .vertical_active_subset(object, pre)
+    s <- calcShares(object, pre)[active]
+    p <- (if (pre) object@down@pricePre else object@down@pricePost)[active]
     if (!is.finite(sum(s)) || sum(s) <= 0) return(NA_real_)
     return(unname(object@down@slopes$alpha * (1 - sum(s)) * sum(s * p) / sum(s)))
   }
-  if (preMerger && any(!.vertical_active_subset(object, TRUE)))
+  if (pre && any(!.vertical_active_subset(object, TRUE)))
     return(.vertical_pre_derivative(object, "elast", market = market))
-  elast(object@down, preMerger = preMerger, market = market)
+  elast(object@down, pre = pre, market = market)
 })
 
 #' @rdname vertical-methods
 #' @export
-setMethod("diversion", "VertBargBertLogit", function(object, preMerger = TRUE, revenue = TRUE) {
-  if (preMerger && any(!.vertical_active_subset(object, TRUE)))
+setMethod("diversion", "VertBargBertLogit", function(object, pre = TRUE, revenue = TRUE) {
+  if (pre && any(!.vertical_active_subset(object, TRUE)))
     return(.vertical_pre_derivative(object, "diversion", revenue = revenue))
-  diversion(object@down, preMerger = preMerger, revenue = revenue)
+  diversion(object@down, pre = pre, revenue = revenue)
 })

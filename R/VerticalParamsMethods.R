@@ -282,8 +282,8 @@ setMethod(
     object@up <- up
     object@up@bargpowerPost <- .vertical_post_weights(
       object, owner.up.post, owner.down.post, down@subset)
-    object <- ownerToMatrix(object, preMerger = TRUE)
-    object <- ownerToMatrix(object, preMerger = FALSE)
+    object <- ownerToMatrix(object, pre = TRUE)
+    object <- ownerToMatrix(object, pre = FALSE)
     object
   }
 )
@@ -304,7 +304,7 @@ setMethod(
         intercepts = round(down@intercepts, digits)
       )
     }
-    mcPre <- calcMC(object, preMerger = TRUE)
+    mcPre <- calcMC(object, pre = TRUE)
     result$mcUpPre <- round(mcPre$up, digits)
     result$mcDownPre <- round(mcPre$down, digits)
     result$bargpower <- round(up@bargpowerPre, digits)

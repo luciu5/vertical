@@ -23,9 +23,9 @@
   model@up@bargpowerPost <- .vertical_post_weights(
     model, ownerPost$up, ownerPost$down, subset)
   model <- .vertical_refresh_flags(model)
-  model <- ownerToMatrix(model, preMerger = FALSE)
+  model <- ownerToMatrix(model, pre = FALSE)
 
-  physical <- calcMC(model, preMerger = FALSE)
+  physical <- calcMC(model, pre = FALSE)
   model@up@mcPost <- physical$up
   model@down@mcPost <- physical$down
   if (is.null(.vertical_policy_state(model))) {
@@ -37,10 +37,10 @@
       trial@down@priceStart <- start$down
       dots$priceStart <- NULL
     }
-    prices <- do.call(calcPrices, c(list(trial, preMerger = FALSE), dots))
+    prices <- do.call(calcPrices, c(list(trial, pre = FALSE), dots))
   } else {
     prices <- do.call(.vertical_policy_solve,
-      c(list(model, preMerger = FALSE), dots))
+      c(list(model, pre = FALSE), dots))
     policy <- .vertical_policy_state(model)
     policy$shadowPost <- prices$shadow
     policy$solver <- prices$solver

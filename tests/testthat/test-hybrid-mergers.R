@@ -1,11 +1,11 @@
-vertical_manual_hhi <- function(object, preMerger, tier,
+vertical_manual_hhi <- function(object, pre, tier,
                                 revenue = FALSE) {
-  shares <- calcShares(object, preMerger = preMerger, revenue = revenue)
+  shares <- calcShares(object, pre = pre, revenue = revenue)
   shares <- shares / sum(shares, na.rm = TRUE)
   owners <- switch(
     tier,
-    upstream = if (preMerger) object@up@ownerPre else object@up@ownerPost,
-    downstream = if (preMerger) object@down@ownerPre else object@down@ownerPost
+    upstream = if (pre) object@up@ownerPre else object@up@ownerPost,
+    downstream = if (pre) object@down@ownerPre else object@down@ownerPost
   )
   as.vector(HHI(shares, owner = owners))
 }
@@ -34,7 +34,7 @@ test_that("hybrid classification uses ownership relationships", {
   both_horizontal_args$ownerPostDown <- rep("D1", 4L)
   both_horizontal <- fixture_costs(do.call(vertical.barg, both_horizontal_args))
   expect_identical(merger_type(both_horizontal), "horizontal")
-  expect_length(hhi(both_horizontal, preMerger = FALSE), 2L)
+  expect_length(hhi(both_horizontal, pre = FALSE), 2L)
 
   expect_identical(merger_type(vertical_make_case("flat_upstream_horizontal")),
                    "horizontal")
@@ -80,10 +80,10 @@ test_that("hybrid concentration is reported separately by tier", {
       upstream = vertical_manual_hhi(fit, pre, "upstream"),
       downstream = vertical_manual_hhi(fit, pre, "downstream")
     )
-    expect_equal(hhi(fit, preMerger = pre), expected, tolerance = 1e-8)
-    expect_equal(hhi(fit, preMerger = pre, tier = "upstream"),
+    expect_equal(hhi(fit, pre = pre), expected, tolerance = 1e-8)
+    expect_equal(hhi(fit, pre = pre, tier = "upstream"),
                  unname(expected[["upstream"]]), tolerance = 1e-8)
-    expect_equal(hhi(fit, preMerger = pre, tier = "downstream"),
+    expect_equal(hhi(fit, pre = pre, tier = "downstream"),
                  unname(expected[["downstream"]]), tolerance = 1e-8)
   }
 

@@ -6,7 +6,7 @@
 #'
 #' @name vertical-methods
 #' @param object A vertical equilibrium object or fitted vertical model.
-#' @param preMerger Whether to evaluate the pre-counterfactual state.
+#' @param pre Whether to evaluate the pre-counterfactual state.
 #' @param level Whether to return margin levels rather than shares of price.
 #' @param market Whether to aggregate results. Summary HHI changes hold
 #'   baseline inside shares fixed, using revenue by default. For separate
@@ -50,11 +50,11 @@ NULL
 setMethod(
   f = "ownerToMatrix",
   signature = "VertBargBertLogit",
-  definition = function(object, preMerger = TRUE) {
+  definition = function(object, pre = TRUE) {
     up <- object@up
     down <- object@down
 
-    if (preMerger) {
+    if (pre) {
       thisUpOwner <- up@ownerPre
       thisDownOwner <- down@ownerPre
       bargParm <- up@bargpowerPre
@@ -64,8 +64,8 @@ setMethod(
       bargParm <- up@bargpowerPost
     }
 
-    thisUpOwnerMat <- ownerToMatrix(up, preMerger = preMerger)
-    thisDownOwnerMat <- ownerToMatrix(down, preMerger = preMerger)
+    thisUpOwnerMat <- ownerToMatrix(up, pre = pre)
+    thisDownOwnerMat <- ownerToMatrix(down, pre = pre)
     nprods <- nrow(thisDownOwnerMat)
 
     if (!is.matrix(thisUpOwner) && !is.matrix(thisDownOwner)) {
@@ -90,7 +90,7 @@ setMethod(
         ownerDownLambda[vertrows, thisDownOwner == v] <- -1
       }
 
-      if (preMerger) {
+      if (pre) {
         object@ownerDownPre <- thisDownOwnerMatVertical
         object@ownerDownLambdaPre <- ownerDownLambda
         object@ownerUpLambdaPre <- thisUpOwnerMat

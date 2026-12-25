@@ -15,7 +15,7 @@
   # the single physical flow; calcQuantities(down) alone does not do so.
   size <- model@down@mktSize
   if (is.na(size)) size <- 1
-  quantity <- calcShares(model, preMerger = TRUE) * size
+  quantity <- calcShares(model, pre = TRUE) * size
   names(quantity) <- model@down@labels
   if (any(!is.finite(quantity)) || any(quantity < 0)) {
     stop("policy promotion requires finite non-negative fitted quantities")

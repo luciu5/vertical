@@ -45,14 +45,14 @@ setClass(
   invisible(model)
 }
 
-.vertical_active_subset <- function(object, preMerger = TRUE) {
+.vertical_active_subset <- function(object, pre = TRUE) {
   subset <- object@down@subset
   n_products <- length(object@down@shares)
   if (!is.logical(subset) || length(subset) != n_products ||
       anyNA(subset) || !any(subset)) {
     stop("vertical model contains an invalid active-product subset")
   }
-  if (preMerger) {
+  if (pre) {
     previous <- attr(object, "vertical_pre_subset", exact = TRUE)
     if (is.null(previous)) rep(TRUE, n_products) else previous
   } else subset
@@ -83,7 +83,7 @@ setClass(
 
 .vertical_parameters <- function(model) {
   .vertical_assert_model(model)
-  pre_costs <- calcMC(model, preMerger = TRUE)
+  pre_costs <- calcMC(model, pre = TRUE)
   list(
     down = model@down@slopes,
     bargpowerPre = model@up@bargpowerPre,
@@ -403,11 +403,11 @@ setMethod("calcDiagnostics", "VerticalFit", function(object, ...) {
 
 .vertical_baseline_reader <- function(reader) {
   force(reader)
-  function(object, preMerger = TRUE, ...) {
-    if (!identical(preMerger, TRUE)) {
+  function(object, pre = TRUE, ...) {
+    if (!identical(pre, TRUE)) {
       stop("VerticalFit represents a baseline. Use simulate(fit, counterfactual(...)) to inspect a merger or policy scenario.", call. = FALSE)
     }
-    reader(object@model, preMerger = TRUE, ...)
+    reader(object@model, pre = TRUE, ...)
   }
 }
 setMethod("calcPrices", "VerticalFit", .vertical_baseline_reader(calcPrices))

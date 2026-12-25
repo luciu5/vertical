@@ -1,3 +1,8 @@
+# vertical 0.3.1.9019
+
+- Use `pre` to select the state before a counterfactual (`TRUE`) or its
+  outcome (`FALSE`). The argument name has changed. Defaults are unchanged.
+
 # vertical 0.3.1.9017
 
 - Read joint equilibrium outcomes by market or contract after sourcing changes.

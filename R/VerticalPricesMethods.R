@@ -60,7 +60,7 @@ vertical_path_prices <- function(path, tier = c("down", "up"), market = NULL, ed
     model <- models[[i]]
     pre <- i == 1L
     market <- methods::slot(model, tier)
-    active <- .vertical_active_subset(model, preMerger = pre)
+    active <- .vertical_active_subset(model, pre = pre)
     price <- if (pre) market@pricePre else market@pricePost
     prices[match(market@labels[active], labels), i] <- price[active]
   }
@@ -89,11 +89,11 @@ vertical_path_prices <- function(path, tier = c("down", "up"), market = NULL, ed
 setMethod(
   f = "calcPrices",
   signature = "VertBargBertLogit",
-  definition = function(object, preMerger = TRUE, ...) {
+  definition = function(object, pre = TRUE, ...) {
     if (!is.null(.vertical_policy_state(object))) {
-      return(.vertical_policy_solve(object, preMerger, ...)[c("up", "down")])
+      return(.vertical_policy_solve(object, pre, ...)[c("up", "down")])
     }
-    market <- .vertical_market(object, preMerger)
+    market <- .vertical_market(object, pre)
     active <- market$active
     down <- object@down
     n <- market$n
@@ -113,7 +113,7 @@ setMethod(
     }
     implied <- function(x) {
       prices <- expand(x)
-      if (preMerger) {
+      if (pre) {
         object@up@pricePre <- prices$up
         object@down@pricePre <- prices$down
       } else {
@@ -122,7 +122,7 @@ setMethod(
       }
       w <- prices$up[active]
       p <- prices$down[active]
-      m <- .vertical_bargaining_margins(object, preMerger, market, w, p)
+      m <- .vertical_bargaining_margins(object, pre, market, w, p)
       c(w - market$cu - m$up, p - w - market$cd - m$down)[solve_index]
     }
     direct <- function(x) {
@@ -151,12 +151,12 @@ setMethod(
 setMethod(
   f = "calcPrices",
   signature = "VertBarg2ndLogit",
-  definition = function(object, preMerger = TRUE, ...) {
+  definition = function(object, pre = TRUE, ...) {
     .vertical_assert_model(object)
     if (!is.null(.vertical_policy_state(object))) {
-      return(.vertical_policy_solve(object, preMerger, ...)[c("up", "down")])
+      return(.vertical_policy_solve(object, pre, ...)[c("up", "down")])
     }
-    market <- .vertical_market(object, preMerger)
+    market <- .vertical_market(object, pre)
     active <- market$active
     start <- c(object@up@priceStart[active], object@down@priceStart[active])
     fn <- function(x) .vertical_second_score_foc(market, x, per_unit = FALSE)
