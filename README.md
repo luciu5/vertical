@@ -13,7 +13,8 @@ trace the effects of tariffs and quotas through the supply chain.
 
 ## Production networks on the research branch
 
-For a hypothetical network, start with an igraph and set the number
+Start with [Your first supply network](vignettes/getting-started.Rmd).
+For a hypothetical network, supply an igraph and set the number
 of firms in each market. As in `antitrust::fake_market()`, `n_products`
 counts products per firm. Here the two drinks firms sell two products
 and one product respectively.
@@ -66,12 +67,16 @@ The tariff and quota examples run without `trade` or `coordination`.
 
 ## Task guides
 
-1. [A linked supply-chain merger](vignettes/linked-supply-chain-merger.Rmd): calibrate this market and interpret a hybrid merger.
-2. [Divestitures in a supply-chain merger](vignettes/divestitures.Rmd) compares sales at one or both tiers and shows how to verify the buyers with `ownership_table()`.
-3. [Tariffs and quotas in a fitted supply chain](vignettes/vertical-tariffs-quotas.Rmd): preserve the fit, apply policy and read capacity/FOC diagnostics.
+| Starting point | Guide |
+|---|---|
+| A market graph and firm counts | [Generate a network and isolate a merger effect](vignettes/getting-started.Rmd) |
+| Product costs and supplier contracts | [Build and rewire the beverage network](vignettes/production-network.Rmd) |
+| Different sales mechanisms | [Connect retail and procurement markets](vignettes/mixed-markets.Rmd) |
+| Observed prices, shares and margins | [Calibrate a linked merger](vignettes/linked-supply-chain-merger.Rmd) |
+| A proposed remedy | [Compare divestitures](vignettes/divestitures.Rmd) |
+| Trade policy | [Apply tariffs and quotas](vignettes/vertical-tariffs-quotas.Rmd) |
 
-The policy guide includes its own small setup. The source guides are readable without Pandoc. Source
-bundles built with vignettes also provide `browseVignettes("vertical")`.
+Use `browseVignettes("vertical")` after installing a build that includes the guides.
 
 ## A four-product market
 

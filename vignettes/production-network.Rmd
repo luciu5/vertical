@@ -12,6 +12,10 @@ bottles and tea uses both. All three drinks compete for consumers. How
 much do juice prices change? Does a tariff on imported aluminum change
 the answer?
 
+[Your first supply network](getting-started.html) generates contracts
+automatically. Here we specify them ourselves because the inputs differ
+across drinks and the bottle maker negotiates separately with each buyer.
+
 ## Who chooses prices and quantities?
 
 This network uses the default Logit Bertrand model. Firms set final
@@ -31,7 +35,7 @@ strategic prices fixed. Consumers and input buyers can still substitute.
   Upstream sales follow from these purchases and any direct final sales.
 * **Input prices.** Each contract's `conduct` determines whether its
   price is posted, negotiated, fixed externally or valued internally.
-  The default is `"posted"`.
+  The default is `"posted"` unless the supplier market sets a bargaining rule.
 
 Set `demand` and `supply` on each market to change the model. The
 [mixed markets example](mixed-markets.html) combines nested Logit
@@ -83,7 +87,9 @@ e <- rbind(
   link("bottle", "tea", "bottle", 1, .7, "tea_contract", "bargain")
 )
 e$power <- ifelse(e$conduct == "bargain", .5, NA_real_)
-fit <- specify_model(supply_chain(m, p, g, e, ownerPre = owners))
+net <- supply_chain(m, p, g, e, ownerPre = owners)
+net
+fit <- specify_model(net)
 ```
 
 Four market arcs carry 17 product contracts. Each product starts with
@@ -174,19 +180,29 @@ pricing equations hold.
 
 ## Comparing acquisitions
 
-Start again from the original fit. First let the soda producer acquire
-can maker A. Value its internal supply at A's baseline unit resource
+A product transfer and a firm acquisition can have different effects.
+After the merger, A owns both A and B. Transferring only product A
+to the soda producer leaves B with its current owner. Buying both
+products also internalizes B's contract with soda.
+
+```{r}
+purchase <- counterfactual(ownership = c(A = "soda"))
+buy_both <- counterfactual(ownership = c(A = "soda", B = "soda"))
+internal_links <- function(deal) {
+  tab <- ownership_table(path, deal)
+  tab$edge[tab$newly_internal]
+}
+list(one_product = internal_links(purchase), both_products = internal_links(buy_both))
+```
+
+Now start again from the original fit, where A and B are independent.
+Let the soda producer acquire can maker A. Value its internal supply at A's baseline unit resource
 cost and hold that valuation fixed during deviations. In this example
 A uses CES inputs, so its input expenditure equals its composite cost.
 Then consider buying the mill instead. The soda producer buys no metal
 directly, so there is no new internal invoice in that case.
 
 ```{r}
-purchase <- counterfactual(ownership = c(A = "soda"))
-# After the merger, buying A alone leaves B with its current owner.
-after_merger <- ownership_table(path, purchase)
-after_merger[after_merger$edge %in% c("A_soda", "B_soda"),
-             c("edge", "upstream_pre", "upstream_post", "missing_valuation")]
 preview <- ownership_table(fit, purchase)
 preview[preview$newly_internal, c("edge", "input", "output", "missing_valuation")]
 stopifnot(identical(preview$edge[preview$missing_valuation], "A_soda"))

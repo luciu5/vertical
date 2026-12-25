@@ -1,0 +1,102 @@
+---
+title: "Your first supply network"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Your first supply network}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Two can suppliers merge. Does the merger raise a drink's price more if
+the producer has already lost access to another supplier? We can answer
+that question with one simulated network and two sourcing scenarios.
+
+## Draw the network
+
+Each vertex represents a market. The arrows point from supplier to buyer.
+Start with three firms in each market.
+
+```{r}
+library(vertical)
+g <- igraph::graph_from_literal(metal -+ cans -+ drinks)
+specify_model(fake_network(g, seed = 42))
+```
+
+Now give the can market four firms and let the two drinks firms sell
+two products and one product respectively. As in `antitrust::fake_market()`,
+`n_products` counts products per firm. Repeating the owner ID `A` gives
+the first metals firm and the first drinks firm a common owner.
+
+```{r}
+net <- fake_network(
+  g, n_firms = c(metal = 2, cans = 4, drinks = 2),
+  n_products = list(metal = 1, cans = 1, drinks = c(2, 1)),
+  ownerPre = list(metal = c("A", "B"), cans = c("C", "D", "E", "F"),
+                  drinks = c("A", "G")),
+  seed = 42
+)
+net
+net$products[c("market", "id", "owner")]
+```
+
+The counts by market sum to eight. There are seven distinct owners
+because A owns three products across two markets. Every can maker can initially
+supply every drink. The generator creates the individual contracts,
+sets CES input substitution and draws hypothetical costs and demand.
+See `?fake_network` for the assumptions.
+
+## Remove one contract
+
+Firm F stops supplying the first drink. Find the contract by its two
+product IDs so F can continue supplying the other drinks.
+
+```{r}
+fit <- specify_model(net)
+links <- subset(net$edges, input == "cans_P4" & output == "drinks_P1")
+stopifnot(nrow(links) == 1L)
+loss <- chain_change(disconnect = links$id, label = "F stops supplying one drink")
+merger <- counterfactual(ownership = c(cans_P2 = "C"), label = "C buys D")
+alone <- simulate(fit, merger)
+restricted <- simulate(fit, loss)
+```
+
+The first simulation measures the merger with all contracts intact.
+The second gives the baseline after losing F. Preview the deal from
+that baseline, then resume the simulation to apply the merger.
+
+```{r}
+preview <- ownership_table(restricted, merger)
+subset(preview, upstream_pre != upstream_post,
+       select = c(input, output, upstream_pre, upstream_post))
+path <- simulate(restricted, merger)
+```
+
+## Isolate the merger effect
+
+Measure each price change against the state immediately before the
+merger. Comparing the final path directly with `fit` would include the
+effect of losing F.
+
+```{r}
+prices <- function(x) chain_state(x)$prices[paste0("retail:drinks_P", 1:3)]
+effect <- function(before, after) 100 * (prices(after) / prices(before) - 1)
+intact <- effect(fit, alone)
+after_loss <- effect(restricted, path)
+round(cbind(intact, after_loss, difference_pp = after_loss - intact), 3)
+```
+
+For the first drink the merger raises price by
+`r sprintf("%.2f", intact[[1]])`% with all suppliers available and
+`r sprintf("%.2f", after_loss[[1]])`% after losing F. The last column
+reports the difference in percentage points. The other drinks retain
+their contracts but face the same can suppliers and compete for the
+same customers. These results describe one draw.
+
+## Where to go next
+
+* To specify costs, sourcing and contracts yourself, use the
+  [beverage network](production-network.html).
+* To sell through both retail and procurement markets, use the
+  [bicycle example](mixed-markets.html).
+* To start with observed prices, shares and margins, use the
+  [linked merger guide](linked-supply-chain-merger.html).

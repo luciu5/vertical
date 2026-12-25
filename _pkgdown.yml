@@ -31,9 +31,14 @@ navbar:
         href: https://oligopod.github.io/competitiontoolbox/
     intro:
       text: Get started
-      href: articles/linked-supply-chain-merger.html
+      href: articles/getting-started.html
 articles:
-- title: Supply-chain tasks
+- title: Build a network
+  contents:
+  - getting-started
+  - production-network
+  - mixed-markets
+- title: Work with observed prices and margins
   contents:
   - linked-supply-chain-merger
   - divestitures
@@ -45,6 +50,10 @@ reference:
   - tempurSealy
 - title: Fit and inspect a supply chain
   contents:
+  - fake_network
+  - supply_chain
+  - network_bargaining
+  - ownership_graph
   - compare
   - vertical-package
   - supportedModels
@@ -71,6 +80,11 @@ reference:
   - as_vertical_trade_fit
   - vertical_policy_diagnostics
   - VerticalTradeFit-class
+- title: Quantity and labor benchmarks
+  contents:
+  - sc_cournot
+  - sc_cournot_homogeneous
+  - sc_labor
 - title: Model classes and compatibility
   contents:
   - VerticalFit-class
