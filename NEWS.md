@@ -1,3 +1,13 @@
+# vertical 0.3.1.9024
+
+- Circular pricing now accumulates product derivatives directly, reuses
+  identical sourcing choices and shares a factorization across deviations.
+  Compatible markets clear in aggregate while retaining product-level flows.
+
+- `fake_economy()` now takes a named input-output matrix, including sparse
+  matrices, and keeps all positive inputs by default. Industry datasets
+  and their readers have moved out of the package.
+
 # vertical 0.3.1.9023
 
 - Speed up strategic deviation checks in certified circular networks.
@@ -7,8 +17,7 @@
 
 # vertical 0.3.1.9022
 
-- Use `bea_industries()` and `fake_economy()` to construct synthetic markets
-  from the 2017 US input-output accounts at summary or detailed industry level.
+- Introduce synthetic industry networks based on input-output accounts.
 - `chain_flows()` now skips strategic price derivatives for fixed-price
   production accounting.
 

@@ -279,6 +279,13 @@ named by \code{retail:} plus product ID, strategic input quotes named by
   for fixed quotes and internal valuations too.}
   \item{\code{quantities}, \code{final}, \code{product_profits}}{Total production,
   final sales and profit by product ID.}
+  \item{\code{dq}, \code{dx}}{For general pricing games, quantity and
+  shipment derivatives by product or edge (rows) and strategic price
+  (columns). Circular games store \code{dx} with more than one million
+  entries as a compact \code{FlowSlopes} object. Select rows and columns
+  with \code{dx[edges, controls, drop = FALSE]} to expand only the required
+  block. Linear indexing and \code{as.matrix(dx)} expand all entries and may require
+  substantial memory.}
   \item{\code{profits}, \code{surplus}}{Profit by owner and consumer surplus by market.}
   \item{\code{chain}}{Network tables and the IDs of live contracts in \code{chain$used}.}
   \item{\code{diagnostics}}{For general networks inspect \code{max_residual},

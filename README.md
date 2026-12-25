@@ -50,26 +50,26 @@ with `ownership_table(fit, proposal)` and inspect the final holdings with
 serving nested Logit retailers and a second-score procurement auction.
 Both markets retain their models when an input contract disappears.
 
-## Synthetic US industries
+## Synthetic production networks
 
-Use the 2017 BEA make and use tables to choose input links. The generator
-supplies synthetic firms, prices and demand. For example, raise costs at
-one farm and inspect sales to food manufacturers.
+Supply a matrix with suppliers in rows and buyers in columns. Here each
+unit of food requires 0.20 units of grain and 0.08 units of food. Raise
+one grain producer's cost by 10% and inspect sales across both markets.
 
 ```r
-bea_industries()
-net <- fake_economy(industries = c("111CA", "311FT"), n_firms = 2, seed = 11)
+ids <- c("grain", "food")
+A <- matrix(c(.10, .06, .20, .08), 2, dimnames = list(ids, ids))
+net <- fake_economy(A, n_firms = 2, seed = 11)
 net$economy$links
 fit <- specify_model(net)
-post <- simulate(fit, counterfactual(costs = c("111CA_P1" = .10)))
+post <- simulate(fit, counterfactual(costs = c("grain_P1" = .10)))
 chain_state(post)$flows
 ```
 
-For a larger exercise use `chain_flows(fake_economy("detail", seed = 11))`
-to clear all 402 industries at supplied prices. The default retains up to
-three supplier industries per buyer. See [input construction](data-raw/bea.md)
-and [circular benchmarks](docs/circular-performance.md) before running
-large strategic solves.
+Sparse matrices work too. By default the generator keeps every positive
+coefficient. Use `max_inputs` to limit the number of supplier industries
+per buyer. For large networks, start with `chain_flows(net)` to check
+production at the initial prices. See [circular benchmarks](docs/circular-performance.md).
 
 ## Installation
 

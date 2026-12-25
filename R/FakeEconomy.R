@@ -1,26 +1,27 @@
 # Direct requirements have supplying industries in rows, users in columns.
 # Keep the selected coefficients in dollars per dollar of output. Neither
 # industry selection nor truncation reallocates missing purchases to rivals.
-fake_economy <- function(aggregation = c("summary", "detail"), industries = NULL,
-                         n_firms = 3L, n_products = 1L, max_inputs = 3L,
+fake_economy <- function(requirements, industries = NULL,
+                         n_firms = 3L, n_products = 1L, max_inputs = Inf,
                          own_industry = TRUE, ownerPre = NULL, seed = NULL) {
-  aggregation <- match.arg(aggregation)
   if (!is.logical(own_industry) || length(own_industry) != 1L || is.na(own_industry))
     stop("Expected logical own_industry")
   if (!is.numeric(max_inputs) || length(max_inputs) != 1L || is.na(max_inputs) ||
       max_inputs < 1 || max_inputs != floor(max_inputs))
     stop("max_inputs must be a positive integer or Inf")
-  source <- .bea_inputs(aggregation)
-  m <- source$markets
+  links <- .sc_requirements(requirements)
+  m <- data.frame(id = unname(rownames(requirements)))
   if (!is.null(industries))
     m <- m[.sc_ids(industries, m$id, "industries"), , drop = FALSE]
   rownames(m) <- NULL
-  links <- source$links
   # Report coverage relative to all eligible purchases, before any
   # subsetting, own-industry exclusions or input-count truncation.
-  full <- rowsum(links$coefficient, links$output)
-  m$full_bill <- as.numeric(full[match(m$id, rownames(full)), 1L])
-  m$full_bill[is.na(m$full_bill)] <- 0
+  m$full_bill <- numeric(nrow(m))
+  if (nrow(links)) {
+    full <- rowsum(links$coefficient, links$output)
+    m$full_bill <- as.numeric(full[match(m$id, rownames(full)), 1L])
+    m$full_bill[is.na(m$full_bill)] <- 0
+  }
   keep <- links$input %in% m$id & links$output %in% m$id & links$coefficient > 0
   if (!own_industry) keep <- keep & links$input != links$output
   links <- links[keep, , drop = FALSE]
@@ -91,7 +92,37 @@ fake_economy <- function(aggregation = c("summary", "detail"), industries = NULL
   }
   x <- supply_chain(markets, p, categories, edges, circular = TRUE)
   x$seed <- seed
-  x$economy <- list(year = 2017L, aggregation = aggregation, markets = m, links = links,
+  x$economy <- list(markets = m, links = links,
                     max_inputs = max_inputs, own_industry = own_industry)
   x
+}
+
+
+.sc_requirements <- function(A) {
+  if (!(is.matrix(A) && is.numeric(A)) && !is(A, "dMatrix"))
+    stop("requirements must be a numeric matrix")
+  if (!nrow(A) || nrow(A) != ncol(A))
+    stop("requirements must be nonempty and square")
+  .sc_ids(rownames(A), colnames(A), "requirements rows")
+  .sc_ids(colnames(A), rownames(A), "requirements columns")
+  if (is(A, "sparseMatrix")) {
+    # Expand symmetric storage and sum duplicate triplets without allocating
+    # a dense industry-by-industry array.
+    entries <- Matrix::summary(as(as(A, "CsparseMatrix"), "generalMatrix"))
+    i <- entries$i
+    j <- entries$j
+    x <- entries$x
+  } else {
+    A <- as.matrix(A)
+    idx <- which(A != 0 | is.na(A), arr.ind = TRUE)
+    i <- idx[, 1L]
+    j <- idx[, 2L]
+    x <- A[idx]
+  }
+  if (any(!is.finite(x) | x < 0))
+    stop("requirements must be finite and nonnegative")
+  keep <- x > 0
+  data.frame(input = unname(rownames(A)[i[keep]]),
+             output = unname(colnames(A)[j[keep]]),
+             coefficient = as.numeric(x[keep]))
 }

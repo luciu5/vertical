@@ -39,7 +39,7 @@ test_that("return paths through unchanged markets survive the reduction", {
   expect_reduced_trials(x)
   # Compare the complete deviation check away from equilibrium. The game
   # must find profitable deviations and the same portfolio curvature.
-  small <- fake_economy(industries = "111CA", n_firms = 2, seed = 11)
+  small <- fake_economy(toy_inputs(), industries = "grain", n_firms = 2, seed = 11)
   game <- .sc_game(small, screen = TRUE)
   state <- game$evaluate(game$start * 1.4)
   fast <- .sc_checks(game, state, 1e-7)
@@ -50,23 +50,23 @@ test_that("return paths through unchanged markets survive the reduction", {
 })
 
 test_that("common owners retain internal sales and fixed-price alternatives", {
-  x <- fake_economy(industries = c("111CA", "311FT"), n_firms = 2,
+  x <- fake_economy(toy_inputs(), industries = c("grain", "food"), n_firms = 2,
     n_products = list(c(2,1), c(1,1)), ownerPre = list(c("A","B"), c("A","C")), seed = 19)
   e <- x$edges
-  idx <- e$input == "111CA_P1" & e$conduct == "posted"
+  idx <- e$input == "grain_P1" & e$conduct == "posted"
   e$conduct[idx] <- "outside"
   e$control[idx] <- e$id[idx]
   e$tariff <- rep_len(c(0, .04, .1), nrow(e))
   x$edges <- e
   expect_reduced_trials(.sc_rebuild(x))
   # A sole producer may have only a retail control and no input sales.
-  expect_reduced_trials(fake_economy(industries = "111CA", own_industry = FALSE,
+  expect_reduced_trials(fake_economy(toy_inputs(), industries = "grain", own_industry = FALSE,
                                      n_firms = 1, seed = 3))
   expect_null(.sc_game(x)$reduced_trials)
 })
 
 test_that("nested demand and frozen bilateral transfers retain whole-portfolio incentives", {
-  x <- fake_economy(industries = c("111CA", "311FT"), n_firms = 2L, seed = 55)
+  x <- fake_economy(toy_inputs(), industries = c("grain", "food"), n_firms = 2L, seed = 55)
   x$markets$demand <- "logit_nests"
   x$products$nest <- "inside"
   x$products$sigma <- .7
