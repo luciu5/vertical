@@ -1,3 +1,16 @@
+# vertical 0.3.1.9025
+
+- Large circular networks share equivalent CES and Logit sourcing
+  calculations. Contract lookups use row indices and deviation checks
+  reuse identical price grids.
+- Compiled routines accumulate invoice revenues and derivatives. Installing
+  from source now requires a C compiler.
+- General networks track prior and specified prices across shocks. After a
+  failed warm start the solver retries from the specified prices and checks
+  the solution again. Set `warm_start = FALSE` in `specify_model()` for
+  cold starts. Inspect `chain_state(result)$diagnostics$start` for the
+  starting point that produced the reported equilibrium.
+
 # vertical 0.3.1.9024
 
 - Circular pricing now accumulates product derivatives directly, reuses

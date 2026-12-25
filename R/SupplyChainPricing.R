@@ -163,9 +163,23 @@
              " without an outside good")
     }
   }
-  groups <- lapply(which(live[buyers]), function(g) {
+  categories <- which(live[buyers])
+  rows <- unname(layout$rows[match(as.character(categories), names(layout$rows))])
+  # Amortize the template map only on sizeable circular systems.
+  compact <- !is.null(blocks) && length(categories) >= 128L
+  if (compact) {
+    source_plan <- .sc_recipe_index(a[categories, , drop = FALSE], e, rows, input, index)
+    first_group <- which(!duplicated(source_plan))
+    # Price primitives are shared. The actual contract IDs and buyers
+    # remain indexed separately by k and j for each group.
+    templates <- lapply(first_group, function(i)
+      e[rows[[i]], c("input", "price", "tariff", "duty", "weight", "meanval"),
+        drop = FALSE])
+  }
+  groups <- lapply(seq_along(categories), function(i) {
+    g <- categories[i]
     j <- buyers[g]
-    k <- layout$rows[[as.character(g)]]
+    k <- rows[[i]]
     # A cost-based auction bid can lose volume when its input cost rises.
     # A simultaneous Bertrand price stays fixed in the same deviation.
     if (screen && !j %in% auction && all(e$conduct[k] == "posted")) {
@@ -183,9 +197,14 @@
         stop("No finite CES equilibrium at market ", p$market[j],
              ", product ", p$id[j], ": elasticity <= n/(n-1)")
     }
+    if (compact) {
+      recipe <- list(model = a$model[g], elasticity = a$elasticity[g], K = a$K[g],
+                     signed = a$signed[g], requirement = a$requirement[g])
+      return(list(cat = recipe, edges = templates[[source_plan[i]]], k = k, j = j))
+    }
     list(cat = a[g, , drop = FALSE], edges = e[k, , drop = FALSE], k = k, j = j)
   })
-  source_plan <- .sc_source_plan(groups, index)
+  if (!compact) source_plan <- .sc_source_plan(groups, index)
   pool <- anyDuplicated(source_plan) > 0L
   auction_edges <- layout$auction_edges
   ycols <- layout$ycols
@@ -194,13 +213,19 @@
   profit_cols <- layout$profit_cols
   product_map <- layout$product_map
   edge_map <- layout$edge_map
-  if (!conditional) for (g in seq_along(groups)) {
+  derivative_groups <- if (compact) first_group else seq_along(groups)
+  if (!conditional) for (g in derivative_groups) {
     k <- groups[[g]]$k
     r <- which(!is.na(index[k]))
     cols <- unique(index[k[r]])
     dd <- matrix(0, length(k), length(cols))
     dd[cbind(r, match(index[k[r]], cols))] <- gross[k[r]]
     groups[[g]]$dd <- dd
+  }
+  if (compact) {
+    amount <- as.double(a$requirement[categories])
+    sources_for <- .sc_recipe_map(groups, source_plan, layout, amount, conditional)
+    destination <- buyers[categories]
   }
   expand_rows <- function(values, cols, labels) {
     out <- matrix(0, length(labels), length(ids), dimnames = list(labels, ids))
@@ -220,21 +245,30 @@
     surplus <- stats::setNames(numeric(sum(!is.na(m$alpha))), m$id[!is.na(m$alpha)])
     dy <- dp <- lapply(lengths(ycols), numeric)
     h <- x <- stats::setNames(numeric(nrow(e)), e$id)
-    dh <- vector("list", nrow(e))
     unit <- p$cost
-    if (pool) sources <- .sc_source_batch(groups, source_plan, d)
-    for (g in seq_along(groups)) {
-      group <- groups[[g]]
-      k <- group$k
-      j <- group$j
-      src <- if (pool) sources[[g]] else .sc_source(group$cat, group$edges, d[k])
-      h[k] <- src$h
-      if (!profits_only) {
-        local <- src$jacobian %*% group$dd
-        for (r in seq_along(k)) dh[[k[r]]] <- local[r, ]
+    if (compact) {
+      batch <- sources_for(d, !profits_only)
+      h[used] <- batch$h
+      dh <- batch$dh
+      # Include the Logit resource adjustment and preserve summation order.
+      unit <- .Call(C_receipts, as.double(unit), seq_along(destination),
+                    destination, batch$price, amount)
+    } else {
+      dh <- vector("list", nrow(e))
+      if (pool) sources <- .sc_source_batch(groups, source_plan, d)
+      for (g in seq_along(groups)) {
+        group <- groups[[g]]
+        k <- group$k
+        j <- group$j
+        src <- if (pool) sources[[g]] else .sc_source(group$cat, group$edges, d[k])
+        h[k] <- src$h
+        if (!profits_only) {
+          local <- src$jacobian %*% group$dd
+          for (r in seq_along(k)) dh[[k[r]]] <- local[r, ]
+        }
+        # Inclusive expenditure includes the real Logit adjustment exactly once.
+        unit[j] <- unit[j] + group$cat$requirement * src$P
       }
-      # Inclusive expenditure includes the real Logit adjustment exactly once.
-      unit[j] <- unit[j] + group$cat$requirement * src$P
     }
     for (market in names(by_market)) {
       i <- by_market[[market]]
@@ -316,10 +350,8 @@
     # Direct price receipts equal volume. The sourcing envelope gives
     # q_j * d(unit_j) = sum_e x_e * d(delivered_e) for buyer j.
     profit <- price * y - unit * q
-    for (k in used) {
-      i <- input[k]
-      profit[i] <- profit[i] + w[k] * x[k]
-    }
+    if (length(used))
+      profit <- .Call(C_receipts, profit, used, input, as.double(w), as.double(x))
     profits <- tapply(profit, p$owner, sum)
     profits <- stats::setNames(as.numeric(profits), names(profits))
     if (conditional) {
@@ -438,12 +470,13 @@
   # prices, buyers' output stays fixed too, except for cost-based auctions.
   # Recompute only their affected input choices. All other portfolios use
   # the full game, including dual-use products and negotiated sales.
+  delivered_row <- match(seq_len(nrow(e)), used)
   local_trials <- function(fit) {
     if (!is.null(blocks)) return(function(i) NULL)
     unit <- p$cost
     for (group in groups) {
       j <- group$j
-      s <- .sc_source(group$cat, group$edges, fit$delivered[group$edges$id])
+      s <- .sc_source(group$cat, group$edges, fit$delivered[delivered_row[group$k]])
       unit[j] <- unit[j] + group$cat$requirement * s$P
     }
     unique_owner <- !(duplicated(p$owner) | duplicated(p$owner, fromLast = TRUE))
@@ -477,7 +510,7 @@
         for (edge in k) {
           group <- groups[[locations[edge]]]
           r <- match(edge, group$k)
-          d <- fit$delivered[group$edges$id]
+          d <- fit$delivered[delivered_row[group$k]]
           d[r] <- w * gross[edge] + e$duty[edge]
           s <- .sc_source(group$cat, group$edges, d)
           q <- fit$quantities[group$j]
@@ -493,7 +526,7 @@
   reduced <- if (!is.null(blocks) && certify && !length(auction))
     function(fit) .sc_reduced_trials(chain, layout, groups, fit, source_plan)
   list(layout = layout, evaluate = evaluate, account = account, local_trials = local_trials,
-       reduced_trials = reduced,
+       reduced_trials = reduced, source_plan = source_plan, delivered_row = delivered_row,
        start = z0, owner = owner, groups = groups,
        index = index, retail = retail, auction = auction, quotes = quotes, negotiated = negotiated,
        bilateral = bilateral)
@@ -534,12 +567,16 @@ chain_flows <- function(spec) {
 .sc_trials <- function(game, fit, i) {
   w <- fit$prices[i]
   trials <- w * c(1e-5, .25, .5, .9, 1.1, 2, 4, 20)
-  for (g in game$layout$affected[[as.character(i)]]) {
+  # Equivalent groups share the entire price grid. Their quantities still
+  # enter every deviation, with each buyer's requirement and tax wedges.
+  affected <- game$layout$affected[[as.character(i)]]
+  affected <- affected[!duplicated(game$source_plan[affected])]
+  for (g in affected) {
     group <- game$groups[[g]]
     r <- which(game$index[group$k] == i)
     if (!length(r)) next
     e <- group$edges
-    d <- fit$delivered[e$id]
+    d <- fit$delivered[game$delivered_row[group$k]]
     slope <- group$cat$elasticity
     if (group$cat$model == "logit") {
       pivot <- d[-r] + (e$meanval[r] - e$meanval[-r]) / slope
@@ -628,7 +665,9 @@ chain_flows <- function(spec) {
 }
 
 .sc_solve <- function(chain, tol = 1e-7, gain_tol = 1e-7, maxit = 100L,
-                      solver = "newton") {
+                      solver = "newton", warm_start = TRUE, .starts = NULL) {
+  if (!is.logical(warm_start) || length(warm_start) != 1L || is.na(warm_start))
+    stop("warm_start must be TRUE or FALSE")
   if (!is.character(solver) || length(solver) != 1L ||
       !solver %in% c("newton", "broyden", "BB", "fixed_point"))
     stop("Choose solver from newton, broyden, BB or fixed_point")
@@ -637,45 +676,79 @@ chain_flows <- function(spec) {
     stop("Supply positive finite tol, gain_tol and a positive integer maxit")
   game <- .sc_game(chain, screen = TRUE)
   evaluate <- game$evaluate
-  z <- game$start
+  # The graph carries solved prices forward, including dormant quotes.
+  # Keep the original anchors separately for a genuinely cold retry.
+  initial <- game$start
+  supplier <- c(chain$products$id[game$retail],
+                chain$edges$input[c(game$layout$first, game$negotiated)])
+  idx <- match(names(initial), names(.starts$initial))
+  reused <- !is.na(idx) & .starts$supplier[idx] == supplier &
+    .starts$solved[idx] == initial
+  if (any(reused)) initial[reused] <- .starts$initial[idx[reused]]
+  warm <- warm_start && any(reused)
   evaluations <- 0L
   residual <- function(log_prices) {
     evaluations <<- evaluations + 1L
     evaluate(exp(log_prices), full = FALSE)$residual
   }
   errors <- character()
-  if (length(z)) {
-    scales <- c(1, 1.5, .6)
+  # Apply the full economic acceptance tests to each candidate. A rejected
+  # warm solution never becomes the initial state of the next step.
+  checked <- function(z) {
+    fit <- evaluate(z)
+    if (any(!is.finite(fit$residual)) || any(abs(fit$residual) > tol))
+      stop("Rejected root: final simultaneous residual exceeded tolerance")
+    bargaining <- .sc_check_agreements(game, fit, gain_tol, tol)
+    deviations <- .sc_checks(game, fit, gain_tol)
+    curvature <- vapply(deviations, function(d) d$curvature, numeric(1))
+    for (firm in names(deviations)) {
+      dev <- deviations[[firm]]
+      if (dev$gain > dev$tolerance)
+        stop("Rejected root: profitable deviation for ", firm, ", gain ", signif(dev$gain, 7),
+             " at ", paste(names(dev$controls), signif(dev$controls, 7), collapse = ", "),
+             ", tolerance ", signif(dev$tolerance, 4))
+      if (dev$curvature > tol)
+        stop("Rejected root: positive own-profit curvature for ", firm)
+    }
+    list(fit = fit, bargaining = bargaining, deviations = deviations,
+         curvature = curvature, prices = z)
+  }
+  solve_at <- function(start, scales) {
+    if (!length(start)) return(checked(start))
     for (scale in scales) {
-      root <- tryCatch(.sc_root(log(z * scale), residual, solver, tol, maxit),
+      root <- tryCatch(.sc_root(log(start * scale), residual, solver, tol, maxit),
                        error = identity)
       if (inherits(root, "error")) {
-        errors <- c(errors, conditionMessage(root))
+        errors <<- c(errors, conditionMessage(root))
       } else if (all(is.finite(root$fvec)) && max(abs(root$fvec)) <= tol) {
-        z <- exp(root$x)
-        break
+        return(checked(exp(root$x)))
       } else {
-        errors <- c(errors, root$message)
+        errors <<- c(errors, root$message)
       }
     }
-    if (length(errors) == length(scales))
-      stop("Simultaneous pricing solver failed: ", paste(unique(errors), collapse = " / "))
+    stop("Simultaneous pricing solver failed: ", paste(unique(errors), collapse = " / "))
   }
-  fit <- evaluate(z)
-  if (any(!is.finite(fit$residual)) || any(abs(fit$residual) > tol))
-    stop("Rejected root: final simultaneous residual exceeded tolerance")
-  bargaining <- .sc_check_agreements(game, fit, gain_tol, tol)
-  deviations <- .sc_checks(game, fit, gain_tol)
-  curvature <- vapply(deviations, function(d) d$curvature, numeric(1))
-  for (firm in names(deviations)) {
-    dev <- deviations[[firm]]
-    if (dev$gain > dev$tolerance)
-      stop("Rejected root: profitable deviation for ", firm, ", gain ", signif(dev$gain, 7),
-           " at ", paste(names(dev$controls), signif(dev$controls, 7), collapse = ", "),
-           ", tolerance ", signif(dev$tolerance, 4))
-    if (dev$curvature > tol)
-      stop("Rejected root: positive own-profit curvature for ", firm)
-  }
+  source <- if (warm) "previous" else "specified"
+  scales <- c(1, 1.5, .6)
+  if (warm && !identical(game$start, initial)) {
+    candidate <- tryCatch(solve_at(game$start, 1), error = identity)
+    if (inherits(candidate, "error")) {
+      if (!length(errors)) errors <- conditionMessage(candidate)
+      source <- "cold_retry"
+      candidate <- solve_at(initial, scales)
+    }
+  } else candidate <- solve_at(initial, scales)
+  z <- candidate$prices
+  fit <- candidate$fit
+  bargaining <- candidate$bargaining
+  deviations <- candidate$deviations
+  curvature <- candidate$curvature
+  # Retain initial anchors during temporary disconnection or integration.
+  # Internal valuations and auction payments are never strategic controls.
+  idle <- which(!names(.starts$initial) %in% names(initial))
+  fit$starts <- list(initial = c(initial, .starts$initial[idle]),
+                     solved = c(z, .starts$solved[idle]),
+                     supplier = c(supplier, .starts$supplier[idle]))
   chain$products$price[game$retail] <- z[seq_along(game$retail)]
   quote <- match(chain$edges$control, game$quotes)
   update <- !is.na(quote) & chain$edges$conduct == "posted"
@@ -691,7 +764,8 @@ chain_flows <- function(spec) {
   fit$diagnostics <- list(status = "candidate", max_residual = max(0, abs(fit$residual)),
                           curvature = curvature, deviations = deviations, bargaining = bargaining,
                           tol = tol, gain_tol = gain_tol, retries = errors,
-                          solver = solver, evaluations = evaluations)
+                          solver = solver, evaluations = evaluations,
+                          start = source, warm_controls = if (warm) sum(reused) else 0L)
   fit$diagnostics$productivity <- fit$productivity
   fit
 }

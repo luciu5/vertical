@@ -202,7 +202,26 @@ setMethod("simulate_steps", "SupplyChainFit", function(object, last_result, step
         .network_step(state, step@changes, list(...), object@parameters$control)
       } else {
         chain <- .sc_apply(state$chain, step@changes, layout = state$layout)
-        do.call(.sc_solve, c(list(chain), object@parameters$control))
+        starts <- state$starts
+        if (!is.null(step@changes$drop_categories) && !is.null(starts)) {
+          # A deleted control ID can be reassigned to an entirely new
+          # contract later. Only disconnected contracts remain restorable.
+          old <- state$chain$edges
+          history <- state$chain$external
+          controls <- old$control
+          if (length(history)) {
+            # An internal edge's saved external quote can still have
+            # other customers, including other internalized edges.
+            controls[match(names(history), old$id)] <-
+              vapply(history, function(edge) edge$control, character(1))
+          }
+          gone <- !old$id %in% chain$edges$id
+          retired <- c(paste0("posted:", setdiff(controls[gone], controls[!gone])),
+                       paste0("bargain:", old$id[gone]))
+          keep <- !names(starts$initial) %in% retired
+          starts <- lapply(starts, \(v) v[keep])
+        }
+        do.call(.sc_solve, c(list(chain, .starts = starts), object@parameters$control))
       }
     }, error = function(err) {
       stop("Supply-chain step ", i, " ", attr(step, "label"), ": ",

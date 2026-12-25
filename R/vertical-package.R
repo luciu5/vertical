@@ -24,4 +24,5 @@
 #' @seealso [calibrate()], [supportedModels()], [as_vertical_trade_fit()]
 #' @keywords internal
 #' @import methods
+#' @rawNamespace useDynLib(vertical, .registration = TRUE, .fixes = "C_")
 "_PACKAGE"
