@@ -56,6 +56,8 @@ test_that("calibration recovers costs at observed prices and rejects unidentifie
   observed$products$cost <- rep(.5,5)
   fit <- calibrate_model(observed, recover = c("X","A","B","C"))
   expect_equal(chain_state(fit)$chain$products$cost, c(1,1,1,.5,1), tolerance = 1e-6)
+  expect_equal(chain_state(calibrate(observed, recover = c("X","A","B","C"))),
+               chain_state(fit))
   expect_error(calibrate_model(observed, recover = "D"), "Unidentified")
 })
 

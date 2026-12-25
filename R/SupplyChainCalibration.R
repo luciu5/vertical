@@ -53,39 +53,39 @@
   list(alpha = alpha, b = b, down = down)
 }
 
-calibrate_chain <- function(shares, prices, margins, ownerPre, pricesUp,
-                            marginsUp, ownerPreUp, constrain = "global",
-                            insideSize = NULL, labels = NULL, ...) {
-  n <- length(shares)
-  keyed <- !is.null(labels)
-  if (!keyed) labels <- as.character(seq_len(n))
-  if (!n || !is.character(labels) || length(labels) != n || anyNA(labels) ||
-      any(!nzchar(trimws(labels))) || anyDuplicated(labels))
-    stop("Supply one unique nonempty label per product")
-  align <- function(x) {
-    if (!is.atomic(x) || !is.null(dim(x)) || length(x) != n)
-      stop("Supply one value per product in each input vector")
-    if (keyed && !is.null(names(x))) {
-      if (!setequal(names(x), labels)) stop("Input names must match labels")
-      x <- x[labels]
-    }
-    unname(x)
-  }
-  shares <- align(shares)
-  prices <- align(prices)
-  pricesUp <- align(pricesUp)
-  margins <- align(margins)
-  marginsUp <- align(marginsUp)
-  ownerPre <- as.character(align(ownerPre))
-  ownerPreUp <- as.character(align(ownerPreUp))
-  if (anyNA(c(ownerPre, ownerPreUp)) || any(!nzchar(trimws(c(ownerPre, ownerPreUp)))))
-    stop("Supply nonempty owner IDs")
-  positive <- function(x) is.numeric(x) && all(is.finite(x) & x > 0)
-  if (!positive(shares) || sum(shares) > 1 || any(shares >= 1))
-    stop("Expected positive shares below one with total at most one")
-  if (!positive(prices) || !positive(pricesUp)) stop("Expected positive prices")
-  if (!is.null(insideSize) && (length(insideSize) != 1L || !positive(insideSize)))
-    stop("Expected positive insideSize")
+.sc_calibrate_bargaining <- function(chain, observations, constrain, ...) {
+  m <- chain$markets
+  p <- chain$products
+  e <- chain$edges
+  g <- chain$categories
+  n <- nrow(e)
+  u <- match(e$input, p$id)
+  d <- match(e$output, p$id)
+  final <- which(!is.na(m$size))
+  if (!n || length(final) != 1L || nrow(m) != 2L ||
+      nrow(p) != 2L * n || anyDuplicated(c(u, d)) || length(chain$used) != n ||
+      any(!is.na(p$price[u])) || anyNA(p$price[d]) ||
+      nrow(g) != n || any(g$model != "ces" | g$requirement != 1) ||
+      any(!e$conduct %in% c("bargain", "internal")) ||
+      any(e$tariff != 0 | e$duty != 0 | e$weight != 1))
+    stop("Bargaining estimation requires two tiers and one untaxed unit CES input per retail product")
+  required <- c("edge", "shares", "margins", "marginsUp")
+  if (!is.data.frame(observations) || nrow(observations) != n ||
+      !identical(sort(names(observations)), sort(required)) ||
+      anyDuplicated(observations$edge) || !setequal(observations$edge, e$id))
+    stop("Supply edge, shares, margins and marginsUp once per edge ID")
+  obs <- observations[match(e$id, observations$edge), ]
+  shares <- obs$shares
+  margins <- obs$margins
+  marginsUp <- obs$marginsUp
+  labels <- e$id
+  prices <- p$price[d]
+  pricesUp <- e$price
+  ownerPre <- p$owner[d]
+  ownerPreUp <- p$owner[u]
+  if (!is.numeric(shares) || any(!is.finite(shares) | shares <= 0 | shares >= 1) ||
+      sum(shares) > 1 || (sum(shares) < 1) != m$outside[final])
+    stop("Positive shares must agree with the market outside option")
   internal <- ownerPreUp == ownerPre
   if (all(is.na(marginsUp)) && is.logical(marginsUp)) marginsUp <- as.numeric(marginsUp)
   if (!is.numeric(margins) || !any(is.finite(margins)) ||
@@ -133,27 +133,16 @@ calibrate_chain <- function(shares, prices, margins, ownerPre, pricesUp,
   outside <- sum(shares) < 1
   reference <- if (outside) 1 - sum(shares) else shares[1L]
   delta <- log(shares) - log(reference) - est$alpha * prices
-  size <- if (is.null(insideSize)) 1 else insideSize / sum(shares)
-  u <- paste0("u", labels)
-  d <- paste0("d", labels)
-  markets <- data.frame(id = c("u", "d"), size = c(NA, size),
-    alpha = c(NA, -est$alpha), outside = c(TRUE, outside))
-  products <- data.frame(id = c(u, d), market = rep(c("u", "d"), each = n),
-    owner = c(ownerPreUp, ownerPre), cost = pmax(0, costs),
-    price = c(rep(NA_real_, n), prices), delta = c(rep(NA_real_, n), delta))
-  # With one unit-weight input CES requires exactly one unit for any
-  # elasticity. Three is assumed (not estimated) if new sources are added.
-  categories <- data.frame(product = d, category = "unit", model = "ces", elasticity = 3)
-  edges <- data.frame(id = paste0("e", labels), input = u, output = d,
-    category = "unit", weight = 1, price = pricesUp, power = info$weight,
-    conduct = ifelse(internal, "internal", "bargain"))
-  fit <- specify_model(supply_chain(markets, products, categories, edges), ...)
+  m$alpha[final] <- -est$alpha
+  p$cost[c(u, d)] <- pmax(0, costs)
+  p$delta[d] <- delta
+  e$power <- info$weight
+  fit <- specify_model(supply_chain(m, p, g, e), ...)
   solved <- fit@model$chain$products
-  if (max(abs(c(fit@model$delivered[edges$id] - pricesUp,
-                solved$price[match(d, solved$id)] - prices))) > 1e-6)
+  if (max(abs(c(fit@model$delivered[e$id] - pricesUp,
+                solved$price[match(e$output, solved$id)] - prices))) > 1e-6)
     stop("Solver did not recover observed prices")
-  fit@observed <- list(shares = shares, prices = prices, margins = margins,
-    pricesUp = pricesUp, marginsUp = marginsUp, labels = labels)
+  fit@observed <- list(observations = obs, constrain = constrain)
   fit@diagnostics$calibration <- info
   fit
 }

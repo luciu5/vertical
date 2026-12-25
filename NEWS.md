@@ -1,6 +1,12 @@
+# vertical 0.3.1.9011
+
+- Build a bargaining network with `supply_chain(..., estimate = TRUE)`
+  and pass edge observations to `calibrate()` or `calibrate_model()`.
+  Preserve market IDs, product IDs, ownership, size and sourcing technology.
+
 # vertical 0.3.1.9010
 
-- Calibrate two-tier Logit bargaining networks with `calibrate_chain()`.
+- Calibrate two-tier Logit bargaining networks from observed shares and margins.
   Allow final markets with no outside good via `outside = FALSE`.
 - Reproduce Republic–Santek and the three Tempur Sealy scenarios directly
   from the example inputs. Check 31 counterfactuals against the linked model.

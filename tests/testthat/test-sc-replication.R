@@ -17,7 +17,8 @@ chain_observables <- function(state, ids) {
 
 compare_linked_fit <- function(data) {
   linked <- do.call(vertical::calibrate, c(list(demand = "logit"), data))
-  dag <- do.call(vertical::calibrate_chain, data)
+  network <- do.call(observed_network, data)
+  dag <- vertical::calibrate(network$spec, network$observations, constrain = network$constrain)
   labels <- if (is.null(data$labels)) seq_along(data$shares) else data$labels
   ids <- list(edge = paste0("e", labels), up = paste0("u", labels),
               down = paste0("d", labels))

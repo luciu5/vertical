@@ -21,11 +21,13 @@ costs and tariffs. An edge is an economic sourcing alternative for one
 buyer product. Firms choose their prices simultaneously.
 }
 \usage{
-supply_chain(markets, products, categories = data.frame(), edges = data.frame())
+supply_chain(markets, products, categories = data.frame(), edges = data.frame(),
+             estimate = FALSE)
 
 \method{specify_model}{SupplyChainDAG}(spec, ...)
 
-\method{calibrate_model}{SupplyChainDAG}(spec, recover, ...)
+\method{calibrate_model}{SupplyChainDAG}(spec, observations = NULL, ...,
+                                      recover = NULL, constrain = "global")
 
 chain_change(connect = NULL, disconnect = NULL, restore = NULL,
              add_markets = NULL, add_products = NULL, add_categories = NULL,
@@ -63,6 +65,15 @@ valuations under common ownership, or \code{"bargain"} with buyer
 For \code{"cournot"} use \code{\link{sc_cournot}} separately.
 Delivered price equals net price divided by one minus \code{tariff},
 plus \code{duty}. Both default to zero. \code{active} defaults to TRUE.}
+\item{estimate}{Use TRUE to build a bargaining specification for estimation.
+Supply observed retail and edge prices, ownership, categories and market
+sizes. Omit product costs, final utilities, demand slopes and bargaining
+weights. See \code{\link{network_bargaining}} for examples.}
+\item{observations}{Data frame with one row per edge. Supply \code{edge}
+(edge ID), retail \code{shares}, retail \code{margins} and supplier
+\code{marginsUp}. Both margins are fractions of the corresponding price.}
+\item{constrain}{Pool bargaining weights by \code{"global"},
+\code{"wholesaler"}, \code{"retailer"} or \code{"pair"}.}
 \item{spec}{The network returned by \code{supply_chain}.}
 \item{recover}{Character IDs of products whose physical costs are to
 be inferred from observed retail and posted prices. Provide starting
@@ -100,8 +111,9 @@ prices, \code{calibrate_model} instead solves the linear system in the
 specified unknown costs at observed prices and rejects unidentified or
 inconsistent inversions. Supply demand slopes, mean utilities, category
 requirements and sourcing primitives in both cases.
-Use \code{\link{calibrate_chain}} to estimate two-tier Logit bargaining
-networks from shares, prices, ownership and margins. With no outside good,
+For two-tier flat Logit bargaining, use \code{estimate = TRUE} and
+\code{calibrate(spec, observations)} or equivalently
+\code{calibrate_model(spec, observations = observations)}. With no outside good,
 compare surplus changes using a common utility normalization.
 
 Use \code{simulate(fit, proposal)} with \code{chain_change} for network edits

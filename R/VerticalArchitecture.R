@@ -157,9 +157,10 @@ setClass(
 
 #' Calibrate a vertical bargaining model
 #'
-#' @param demand A demand-system name or a `vertical_model_spec`.
+#' @param demand A demand-system name, a `vertical_model_spec` or a [supply_chain()] graph.
 #' @param conduct The vertical conduct name; omitted when `demand` is a model
-#'   specification.
+#'   specification. For a graph, pass the observations table here or as
+#'   `observations` in `...`. See [network_bargaining].
 #' @param prices,shares,margins Observed retail prices, unit shares (win probabilities
 #'   for second-score auctions) and proportional retail margins net of
 #'   wholesale purchases. Divide supplier margins by wholesale prices.
@@ -192,7 +193,8 @@ setClass(
 #'   observed and fitted unit markups, scaled residuals, Jacobian rank and
 #'   conditioning, and binding bounds. Local identification does not imply
 #'   global uniqueness. Equilibrium checks assess a separate property.
-#' @return A `VerticalFit` retaining the selected model, observed inputs,
+#' @return A graph returns a `SupplyChainFit`. Other models return a
+#'   `VerticalFit` retaining the selected model, observed inputs,
 #'   calibrated parameters and equilibrium model. Baseline readers such as
 #'   [calcMC()] return results directly from the fit. For a merger or policy
 #'   scenario, pass the fit to [antitrust::simulate()].
@@ -215,6 +217,15 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
                       variant = "standard", ..., sigma = NULL,
                       nest_constraint = TRUE, supplier_missing = c("error", "identify"),
                       retailer_objective = c("divisional", "consolidated")) {
+  if (inherits(demand, "SupplyChainDAG")) {
+    if (!missing(prices) || !missing(shares) || !missing(margins) ||
+        !missing(ownerPre) || !missing(quantities) || !missing(variant) ||
+        !missing(sigma) || !missing(nest_constraint) || !missing(supplier_missing) ||
+        !missing(retailer_objective))
+      stop("Supply network prices and ownership on the graph and margins and shares in observations")
+    if (missing(conduct)) return(calibrate_model(demand, ...))
+    return(calibrate_model(demand, observations = conduct, ...))
+  }
   dots <- list(...)
   if (!is.null(quantities)) stop("Vertical calibration uses 'shares', not 'quantities'.")
   if (length(dots) && (is.null(names(dots)) || any(!nzchar(names(dots))) ||

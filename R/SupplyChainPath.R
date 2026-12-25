@@ -7,6 +7,7 @@ setClass("SupplyChainResult", slots = c(pre = "list", post = "list",
 .sc_rebuild <- function(x) supply_chain(x$markets, x$products, x$categories, x$edges)
 
 specify_model.SupplyChainDAG <- function(spec, ...) {
+  if (isTRUE(spec$estimate)) stop("Use calibrate_model() with observations first")
   baseline <- .sc_solve(.sc_rebuild(spec), ...)
   new("SupplyChainFit", spec = list(id = "supply_chain"), model = baseline,
       parameters = list(control = list(...)), diagnostics = baseline$diagnostics)
@@ -14,12 +15,23 @@ specify_model.SupplyChainDAG <- function(spec, ...) {
 
 # With fixed observed quotes, flows and quantity derivatives are invariant to
 # physical marginal costs. Each observed owner FOC is linear in those costs.
-calibrate_model.SupplyChainDAG <- function(spec, recover, ...) {
+calibrate_model.SupplyChainDAG <- function(spec, observations = NULL, ...,
+                                           recover = NULL, constrain = "global") {
+  if (isTRUE(spec$estimate)) {
+    if (!is.null(recover)) stop("Cost selection is only available for posted prices")
+    chain <- supply_chain(spec$markets, spec$products, spec$categories, spec$edges,
+                          estimate = TRUE)
+    return(.sc_calibrate_bargaining(chain, observations, constrain, ...))
+  }
+  if (!missing(constrain)) stop("Pooling requires bargaining calibration")
+  # Preserve positional cost selection for posted-price networks.
+  if (is.character(observations) && is.null(recover)) recover <- observations
+  else if (!is.null(observations)) stop("Build the bargaining network with estimate = TRUE")
   chain <- .sc_rebuild(spec)
+  if (any(chain$edges$conduct == "bargain" & chain$edges$id %in% chain$used))
+    stop("Bargaining calibration requires estimate = TRUE and observations")
   p <- chain$products
   idx <- .sc_ids(recover, p$id, "recover")
-  if (any(chain$edges$conduct == "bargain" & chain$edges$id %in% chain$used))
-    stop("Posted-price inversion excludes bargaining. Use calibrate_chain() for two-tier Logit bargaining or supply primitives via specify_model().")
   game <- .sc_game(chain, screen = TRUE)
   trial <- game$evaluate()
   exposure <- t(trial$dq[idx, , drop = FALSE]) *

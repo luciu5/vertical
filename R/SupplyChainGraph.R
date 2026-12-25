@@ -65,24 +65,34 @@
 }
 
 supply_chain <- function(markets, products, categories = data.frame(),
-                         edges = data.frame()) {
-  .sc_graph_build(markets, products, categories, edges)
+                         edges = data.frame(), estimate = FALSE) {
+  .sc_graph_build(markets, products, categories, edges, estimate = estimate)
 }
 
 .sc_graph_build <- function(markets, products, categories, edges,
-                            entry = NULL, previous = NULL, added = integer()) {
+                            entry = NULL, previous = NULL, added = integer(),
+                            estimate = FALSE) {
   m <- .sc_graph_table(markets, .sc_market_fields, "market")
   p <- .sc_graph_table(products, .sc_product_fields, "product")
   g <- .sc_graph_table(categories, .sc_category_fields, "category")
   e <- .sc_graph_edges(edges)
   if (!nrow(m) || !nrow(p) || !all(p$market %in% m$id))
     stop("Products require known market IDs")
-  if (anyNA(p$cost) || any(p$cost < 0)) stop("Invalid product cost")
-  retail <- !is.na(p$delta)
+  if (!is.logical(estimate) || length(estimate) != 1L || is.na(estimate))
+    stop("Expected logical estimate")
+  if (estimate) {
+    if (any(!is.na(c(p$cost, p$delta, m$alpha, e$power))))
+      stop("Omit costs, utilities, slopes and bargaining weights when estimating")
+    retail <- !is.na(p$price)
+  } else {
+    if (anyNA(p$cost) || any(p$cost < 0)) stop("Invalid product cost")
+    retail <- !is.na(p$delta)
+  }
   if (any(retail != !is.na(p$price)) || any(p$price[retail] <= 0))
     stop("Final products require positive price and finite delta together")
   final <- !is.na(m$size)
-  if (any(final != !is.na(m$alpha)) || any(m$size[final] <= 0 | m$alpha[final] <= 0) ||
+  if ((!estimate && (any(final != !is.na(m$alpha)) || any(m$alpha[final] <= 0))) ||
+      any(m$size[final] <= 0) ||
       !all(p$market[retail] %in% m$id[final]))
     stop("Final markets require positive size and alpha")
 
@@ -102,7 +112,7 @@ supply_chain <- function(markets, products, categories = data.frame(),
   if (!all(e$conduct %in% c("posted", "outside", "internal", "cournot", "bargain")))
     stop("Unsupported edge conduct")
   # Integrated links can retain the original terms for a later separation.
-  if (any(e$conduct == "bargain" & is.na(e$power)) ||
+  if ((!estimate && any(e$conduct == "bargain" & is.na(e$power))) ||
       any(!is.na(e$power) & (!e$conduct %in% c("bargain", "internal") |
                              e$power <= 0 | e$power >= 1)))
     stop("Bargaining links require buyer power strictly between zero and one")
@@ -187,9 +197,11 @@ supply_chain <- function(markets, products, categories = data.frame(),
       stop("Cournot sourcing requires exactly one available outside source")
     .sc_source(g[i, ], choices, .sc_graph_price(choices))
   }
-  structure(list(markets = m, products = p, categories = g, edges = e,
+  chain <- structure(list(markets = m, products = p, categories = g, edges = e,
                  order = markets_order, live = p$id[live], used = e$id[used]),
             class = "SupplyChainDAG")
+  if (estimate) chain$estimate <- TRUE
+  chain
 }
 
 .sc_edit <- function(chain, connect = NULL, disconnect = NULL, restore = NULL,
