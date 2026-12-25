@@ -50,7 +50,12 @@
   for (k in rows) hcols[k] <- list(unique(index[k[!is.na(index[k])]]))
   qcols <- ycols
   xcols <- empty(nrow(e))
-  for (k in upstream) {
+  if (isTRUE(chain$circular)) {
+    # Cyclic paths can carry any control back to its origin. The block
+    # solve propagates derivatives rather than a single reverse pass.
+    qcols[which(live)] <- list(seq_along(ids))
+    xcols[used] <- list(seq_along(ids))
+  } else for (k in upstream) {
     i <- input[k]
     xcols[[k]] <- unique(c(qcols[[output[k]]], hcols[[k]]))
     qcols[[i]] <- unique(c(qcols[[i]], xcols[[k]]))
@@ -79,7 +84,7 @@
          cost = match(index[k], profit_cols[[j]]))
   })
   list(live = live, used = used, final = final, affected = affected,
-       locations = locations,
+       locations = locations, hcols = hcols,
        auction = auction, retail = retail,
        negotiated = negotiated, variable = variable, quotes = quotes,
        first = first, ids = ids, input = input,
@@ -92,11 +97,34 @@
 
 # Assemble the active game once. The graph order is for physical accounting,
 # never for sequencing strategic decisions.
-.sc_game <- function(chain, screen = FALSE, agreements = TRUE) {
+# Along a ray increasing all controls of a captive group, its buyer must
+# retain positive volume. Trace a path with fixed requirements to a final
+# sale whose demand cannot vanish. An affected auction is not such a sale.
+.sc_captive_volume <- function(chain, layout, j, k) {
+  if (j %in% layout$retail) return(TRUE)
+  e <- chain$edges
+  p <- chain$products
+  moving <- layout$used[e$control[layout$used] %in% e$control[k]]
+  affected <- layout$output[moving]
+  auctions <- layout$auction
+  fixed <- c(layout$retail, auctions[!p$market[auctions] %in% p$market[affected]])
+  # A constant quote can lose share in a group touched by a moving quote.
+  # Excluding all such groups gives a conservative lower bound.
+  rows <- layout$used[!layout$locations[layout$used] %in% layout$locations[moving]]
+  repeat {
+    if (j %in% fixed) return(TRUE)
+    next_set <- union(fixed, layout$input[rows[layout$output[rows] %in% fixed]])
+    if (length(next_set) == length(fixed)) return(FALSE)
+    fixed <- next_set
+  }
+}
+
+.sc_game <- function(chain, screen = FALSE, agreements = TRUE, certify = screen) {
   p <- chain$products
   e <- chain$edges
   m <- chain$markets
   a <- chain$categories
+  blocks <- if (isTRUE(chain$circular)) .sc_blocks(chain, certify = certify)
   layout <- attr(chain, "pricing_layout", exact = TRUE)
   if (is.null(layout)) layout <- .sc_layout(chain)
   live <- layout$live
@@ -137,12 +165,12 @@
     if (screen && !j %in% auction && all(e$conduct[k] == "posted")) {
       suppliers <- input[k]
       firms <- p$owner[suppliers]
-      if (length(unique(firms)) == 1L)
+      if (length(unique(firms)) == 1L && .sc_captive_volume(chain, layout, j, k))
         stop("Unbounded posted profit with captive demand at market ",
              p$market[j], ", product ", p$id[j], ", category ", a$category[g])
       # Sharp only in the independent, single-use, positive-cost benchmark.
       n <- length(k)
-      if (a$model[g] == "ces" && a$elasticity[g] <= n / (n - 1) &&
+      if (n > 1L && a$model[g] == "ces" && a$elasticity[g] <= n / (n - 1) &&
           all(p$cost[suppliers] > 0 | e$duty[k] > 0) && !anyDuplicated(firms) &&
           sum(live & p$owner %in% firms) == n &&
           !any(suppliers %in% c(final, buyers, input[setdiff(used, k)])))
@@ -173,7 +201,7 @@
   }
 
   account <- function(z = z0, payments = NULL, awards = NULL, full = TRUE,
-                      profits_only = FALSE) {
+                      profits_only = FALSE, responses = FALSE) {
     names(z) <- ids
     w <- e$price
     w[variable] <- z[index[variable]]
@@ -247,25 +275,37 @@
       common <- intersect(names(surplus), names(offset))
       surplus[common] <- surplus[common] + offset[common]
     }
-    q <- y
-    if (!profits_only) {
-      dq <- lapply(lengths(qcols), numeric)
-      dx <- vector("list", nrow(e))
-      for (i in final) dq[[i]][product_map[[i]]$yq] <- dy[[i]]
-    }
-    for (k in upstream) {
-      i <- input[k]
-      j <- output[k]
-      x[k] <- h[k] * q[j]
+    if (!is.null(blocks)) {
+      cleared <- if (profits_only) .sc_clear(blocks, h, y) else
+        .sc_clear(blocks, h, y, expand_rows(dh, layout$hcols, e$id),
+                  expand_rows(dy, ycols, p$id))
+      q <- cleared$q
+      x <- cleared$x
       if (!profits_only) {
-        map <- edge_map[[k]]
-        flow <- numeric(length(xcols[[k]]))
-        flow[map$qx] <- h[k] * dq[[j]]
-        flow[map$hx] <- flow[map$hx] + dh[[k]] * q[j]
-        dx[[k]] <- flow
-        dq[[i]][map$xq] <- dq[[i]][map$xq] + flow
+        dq <- lapply(seq_len(nrow(p)), function(i) cleared$dq[i, ])
+        dx <- lapply(seq_len(nrow(e)), function(k) cleared$dx[k, ])
       }
-      q[i] <- q[i] + x[k]
+    } else {
+      q <- y
+      if (!profits_only) {
+        dq <- lapply(lengths(qcols), numeric)
+        dx <- vector("list", nrow(e))
+        for (i in final) dq[[i]][product_map[[i]]$yq] <- dy[[i]]
+      }
+      for (k in upstream) {
+        i <- input[k]
+        j <- output[k]
+        x[k] <- h[k] * q[j]
+        if (!profits_only) {
+          map <- edge_map[[k]]
+          flow <- numeric(length(xcols[[k]]))
+          flow[map$qx] <- h[k] * dq[[j]]
+          flow[map$hx] <- flow[map$hx] + dh[[k]] * q[j]
+          dx[[k]] <- flow
+          dq[[i]][map$xq] <- dq[[i]][map$xq] + flow
+        }
+        q[i] <- q[i] + x[k]
+      }
     }
 
     # Direct price receipts equal volume. The sourcing envelope gives
@@ -318,7 +358,17 @@
          surplus = surplus, delivered = stats::setNames(d[used], e$id[used]),
          duties = (d - w) * x, prices = z, gradient = gradient,
          residual = gradient / volume)
-    if (full) {
+    if (!is.null(blocks)) {
+      state$productivity <- cleared$diagnostics
+      if (responses) {
+        state$dy <- expand_rows(dy, ycols, p$id)
+        state$requirements <- h
+      }
+      if (full) {
+        state$dq <- cleared$dq
+        state$dx <- cleared$dx
+      }
+    } else if (full) {
       state$dq <- expand_rows(dq, qcols, p$id)
       state$dx <- expand_rows(dx, xcols, e$id)
     }
@@ -334,9 +384,11 @@
     # One contract per bargaining edge. Removing it cannot introduce any
     # controls. Compile each disagreement graph once, without nested bargaining.
     fallback <- lapply(e$id[negotiated], function(id) {
-      failed <- tryCatch(.sc_edit(chain, disconnect = id), error = function(err)
+      tryCatch({
+        failed <- .sc_edit(chain, disconnect = id)
+        .sc_game(failed, agreements = FALSE, certify = certify)
+      }, error = function(err)
         stop("Disagreement on ", id, ": ", conditionMessage(err), call. = FALSE))
-      .sc_game(failed, agreements = FALSE)
     })
     evaluate <- function(z = z0, full = TRUE) {
       state <- account(z, full = full)
@@ -346,8 +398,10 @@
       for (i in seq_along(fallback)) {
         other <- fallback[[i]]
         # All surviving prices stay fixed, including other negotiated prices.
-        pi0 <- other$account(state$prices[names(other$start)], state$payments,
-                             profits_only = TRUE)
+        pi0 <- tryCatch(
+          other$account(state$prices[names(other$start)], state$payments, profits_only = TRUE),
+          error = function(err) stop("Disagreement on ", parties$id[i], ": ",
+                                    conditionMessage(err), call. = FALSE))
         parties$supplier_fallback[i] <- pi0[[parties$supplier[i]]]
         parties$buyer_fallback[i] <- pi0[[parties$buyer[i]]]
       }
@@ -362,6 +416,7 @@
   # Recompute only their affected input choices. All other portfolios use
   # the full game, including dual-use products and negotiated sales.
   local_trials <- function(fit) {
+    if (!is.null(blocks)) return(function(i) NULL)
     unit <- p$cost
     for (group in groups) {
       j <- group$j
@@ -433,6 +488,17 @@
                  b$power * b$supplier_gain * b$buyer_derivative) /
     (state$flows[b$id] * (abs(b$supplier_gain) + abs(b$buyer_gain)))
   b
+}
+
+# Conditional accounting deliberately excludes the strategic search and
+# its disagreement problems. Supplied quotes may fail those stronger tests.
+chain_flows <- function(spec) {
+  if (!inherits(spec, "SupplyChainDAG") || isTRUE(spec$estimate))
+    stop("Supply a network with specified costs and demand")
+  game <- .sc_game(.sc_rebuild(spec), agreements = FALSE)
+  state <- game$account(full = FALSE)
+  state[intersect(c("quantities", "flows", "final", "product_profits", "profits",
+                    "delivered", "duties", "surplus", "payments", "productivity"), names(state))]
 }
 
 .sc_evaluate <- function(chain) .sc_game(chain)$evaluate()
@@ -597,6 +663,7 @@
                           curvature = curvature, deviations = deviations, bargaining = bargaining,
                           tol = tol, gain_tol = gain_tol, retries = errors,
                           solver = solver, evaluations = evaluations)
+  fit$diagnostics$productivity <- fit$productivity
   fit
 }
 

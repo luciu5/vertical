@@ -2,6 +2,7 @@
 \alias{supply_chain}
 \alias{chain_change}
 \alias{chain_state}
+\alias{chain_flows}
 \alias{SupplyChainFit-class}
 \alias{SupplyChainResult-class}
 \alias{specify_model.SupplyChainDAG}
@@ -15,14 +16,14 @@
 \alias{show,SupplyChainResult-method}
 \title{Simultaneous pricing and sourcing across a network of markets}
 \description{
-Build a directed acyclic graph of markets, solve a baseline from
+Build a directed network of markets, solve a baseline from
 supplied primitives and simulate changes to ownership, input access,
 costs and tariffs. An edge is an economic sourcing alternative for one
 buyer product. Firms choose their prices simultaneously.
 }
 \usage{
 supply_chain(markets, products, categories = data.frame(), edges = data.frame(),
-             estimate = FALSE, variant = NULL, ownerPre = NULL)
+             estimate = FALSE, variant = NULL, ownerPre = NULL, circular = FALSE)
 
 \method{specify_model}{SupplyChainDAG}(spec, ...)
 
@@ -33,11 +34,13 @@ chain_change(connect = NULL, disconnect = NULL, restore = NULL,
              add_markets = NULL, add_products = NULL, add_categories = NULL,
              drop_categories = NULL, valuation = NULL, label = NULL)
 
+chain_flows(spec)
+
 chain_state(object, pre = FALSE)
 }
 \arguments{
 \item{markets}{A data frame with unique character \code{id} or a
-directed acyclic \code{igraph} with one vertex per market. Final markets
+directed \code{igraph} with one vertex per market. Final markets
 also need positive \code{size} and positive Logit price sensitivity
 \code{alpha}. Use NA for both in input-only markets. Logical
 \code{outside} defaults to TRUE. With FALSE, final customers choose among
@@ -80,6 +83,10 @@ valuations under common ownership, or \code{"bargain"} with buyer
 For \code{"cournot"} use \code{\link{sc_cournot}} separately.
 Delivered price equals net price divided by one minus \code{tariff},
 plus \code{duty}. Both default to zero. \code{active} defaults to TRUE.}
+\item{circular}{Set TRUE to allow cycles between markets or products, including
+within-market supply and internal self-use. The default requires a market
+DAG. Circular production requires supplied primitives. It cannot be used
+with \code{estimate = TRUE}.}
 \item{estimate}{Use TRUE to build a bargaining specification for estimation.
 Supply observed retail and edge prices, ownership, categories and market
 sizes. Omit product costs, final utilities, demand slopes and bargaining
@@ -167,9 +174,10 @@ See \code{\link{ownership_graph}} for an example.
 Check each required category for each Bertrand buyer. If one firm controls all
 live posted quotes and no other sourcing alternative is available, it
 can raise every quote together. With final prices held fixed during that
-deviation, the buyer still requires the input. The solver rejects this
-case as unbounded. A cost-based auction bid can lose sales when input
-costs rise, so this screen does not apply to a direct auction buyer. Two brands owned by one supplier do not provide
+deviation, the buyer still requires the input if its volume stays
+positive and bounded away from zero. The solver checks for a path of
+fixed requirements to final sales that survive the increase. A common
+quote may affect downstream auction awards and eliminate that demand. Two brands owned by one supplier do not provide
 independent competition. Consider an independent substitute, a fixed
 outside quote (\code{conduct = "outside"}) or a negotiated contract
 when the economic setting supports it. An outside good for consumers
@@ -213,7 +221,38 @@ operating profits. Scalar consumer welfare is available for a single final
 market. Use \code{chain_state} for market-specific surplus, network profits
 by owner and duties by input edge.
 }
+\section{Circular production}{
+With \code{circular = TRUE}, physical clearing takes place in strongly
+connected components of the live product graph. For fixed strategic
+prices the gross output vector solves \eqn{(I-H)q=y}, where
+\eqn{H_{ij}} is the requirement for input i per unit of output j and
+\eqn{y} is final demand. The equilibrium solver holds rival prices fixed
+and differentiates these equations through all return paths. The order
+of clearing has no effect on the timing of pricing decisions.
+
+Use \code{chain_flows(spec)} to evaluate the supplied terms alone. It checks
+productivity at these prices without requiring equilibrium, participation
+or feasible disagreements. To fit a strategic model, \code{specify_model}
+requires a sufficient productivity certificate over all price deviations
+for every live cycle and required disagreement. Failure to obtain a bound
+can occur even when the supplied prices allow finite production. The
+solver stops in that case. A lost essential input can instead shut down
+a product. Rewiring and each failed negotiation trigger fresh checks.
+
+Inspect \code{chain_state(fit)$diagnostics$productivity} for each cyclic
+block. The certificate margin measures slack in a weighted contraction.
+Amplification is the maximum row sum of the inverse clearing matrix,
+\code{rcond} the reciprocal infinity-norm condition number, and
+\code{clearing_error} the scaled residual. Near the productivity boundary
+a well-conditioned block can still require enormous gross output.
+Circular mode uses sparse block systems but can store dense price
+derivatives. Use the default for large acyclic networks.
+}
 \value{
+\code{chain_flows} returns a list of conditional quantities, final sales,
+flows, profits, duties, delivered prices and surplus, plus auction payments
+when applicable and productivity diagnostics in circular mode.
+
 A \code{SupplyChainDAG} specification, a \code{SupplyChainFit} for
 the construction methods, a \code{Counterfactual} for \code{chain_change},
 or a list of solved quantities, flows, prices, profits, duties, surplus,
@@ -263,4 +302,16 @@ chain_state(antitrust::result_at(full, 2))$flows
 chain_state(full)$prices
 chain_state(full)$delivered["a"]
 chain_state(full)$diagnostics$max_residual
+
+# Internal recycling. One quarter of each unit is used in production.
+market <- data.frame(id = "mill", size = 6, alpha = 1)
+product <- data.frame(id = "paper", market = "mill", owner = "A",
+                      cost = 1, price = 3, delta = 3)
+category <- data.frame(product = "paper", category = "pulp",
+                       requirement = .25, model = "ces", elasticity = 3)
+recycle <- data.frame(id = "reuse", input = "paper", output = "paper",
+                      category = "pulp", price = 1, weight = 1, conduct = "internal")
+loop <- supply_chain(market, product, category, recycle, circular = TRUE)
+chain_flows(loop)$quantities  # 3 final units require 4 gross units
+chain_state(specify_model(loop))$diagnostics$productivity
 }

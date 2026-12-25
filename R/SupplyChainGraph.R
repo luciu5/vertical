@@ -116,16 +116,69 @@
   m
 }
 
+# Prune from the full enabled set so mutually dependent products survive
+# unless a category becomes unavailable. Process each lost product once,
+# decrementing the number of available sources for each affected category.
+.sc_circular_active <- function(active, required_by, group, eligible, seller) {
+  count <- tabulate(group[eligible], length(required_by))
+  lost <- unique(required_by[count == 0L])
+  active[lost] <- FALSE
+  n <- length(active)
+  outgoing <- split(group[eligible], factor(seller[eligible], levels = seq_len(n)))
+  queue <- integer(n)
+  end <- length(lost)
+  queue[seq_len(end)] <- lost
+  i <- 1L
+  while (i <= end) {
+    for (g in outgoing[[queue[i]]]) {
+      count[g] <- count[g] - 1L
+      j <- required_by[g]
+      if (count[g] == 0L && active[j]) {
+        active[j] <- FALSE
+        end <- end + 1L
+        queue[end] <- j
+      }
+    }
+    i <- i + 1L
+  }
+  active
+}
+
+# Traverse backwards from surviving final offerings. Unneeded cycles
+# remain in the specification for restoration but have no live controls.
+.sc_circular_live <- function(live, eligible, seller, buyer) {
+  n <- length(live)
+  incoming <- split(seller[eligible], factor(buyer[eligible], levels = seq_len(n)))
+  queue <- integer(n)
+  end <- sum(live)
+  queue[seq_len(end)] <- which(live)
+  i <- 1L
+  while (i <= end) {
+    for (j in incoming[[queue[i]]]) {
+      if (!live[j]) {
+        live[j] <- TRUE
+        end <- end + 1L
+        queue[end] <- j
+      }
+    }
+    i <- i + 1L
+  }
+  live
+}
+
 supply_chain <- function(markets, products, categories = data.frame(),
                          edges = data.frame(), estimate = FALSE, variant = NULL,
-                         ownerPre = NULL) {
+                         ownerPre = NULL, circular = FALSE) {
+  if (!is.logical(circular) || length(circular) != 1L || is.na(circular))
+    stop("Expected logical circular")
   products <- .network_owners(products, ownerPre)
   if (inherits(markets, "igraph")) {
-    tables <- .network_graph_inputs(markets, products, edges)
+    tables <- .network_graph_inputs(markets, products, edges, circular)
     markets <- tables$markets
     edges <- tables$edges
   }
-  graph <- .sc_graph_build(markets, products, categories, edges, estimate = estimate)
+  graph <- .sc_graph_build(markets, products, categories, edges, estimate = estimate,
+                           circular = circular)
   if (!is.null(variant)) {
     if (!estimate) stop("Set estimate = TRUE to select a bargaining variant")
     graph$variant <- match.arg(variant, c("standard", "auction2nd"))
@@ -135,7 +188,8 @@ supply_chain <- function(markets, products, categories = data.frame(),
 
 .sc_graph_build <- function(markets, products, categories, edges,
                             entry = NULL, previous = NULL, added = integer(),
-                            estimate = FALSE, check_contracts = TRUE) {
+                            estimate = FALSE, check_contracts = TRUE,
+                            circular = isTRUE(previous$circular)) {
   m <- .sc_graph_table(markets, .sc_market_fields, "market")
   p <- .sc_graph_table(products, .sc_product_fields, "product")
   g <- .sc_graph_table(categories, .sc_category_fields, "category")
@@ -144,6 +198,7 @@ supply_chain <- function(markets, products, categories = data.frame(),
     stop("Products require known market IDs")
   if (!is.logical(estimate) || length(estimate) != 1L || is.na(estimate))
     stop("Expected logical estimate")
+  if (estimate && circular) stop("Circular production requires supplied primitives, not estimate = TRUE")
   if (estimate) {
     if (any(!is.na(c(p$cost, p$delta, m$alpha, e$power))))
       stop("Omit costs, utilities, slopes and bargaining weights when estimating")
@@ -206,16 +261,24 @@ supply_chain <- function(markets, products, categories = data.frame(),
   }
 
   eligible <- e$active & p$active[seller] & p$active[buyer]
-  markets_order <- .sc_graph_order(m, e, p$market[seller], p$market[buyer], eligible)
-  # Forward production feasibility precedes the reverse demand trace.
-  feasible <- p$active
-  for (market in markets_order) {
-    outputs <- p$id[p$market == market]
-    for (i in which(g$product %in% outputs)) {
-      if (!any(eligible & group == i))
-        feasible[p$id == g$product[i]] <- FALSE
+  if (circular) {
+    # Market order is for display only. Flow accounting uses product SCCs.
+    markets_order <- m$id
+    feasible <- .sc_circular_active(p$active, match(g$product, p$id),
+                                    group, eligible, seller)
+    eligible <- eligible & feasible[seller] & feasible[buyer]
+  } else {
+    markets_order <- .sc_graph_order(m, e, p$market[seller], p$market[buyer], eligible)
+    # Forward production feasibility precedes the reverse demand trace.
+    feasible <- p$active
+    for (market in markets_order) {
+      outputs <- p$id[p$market == market]
+      for (i in which(g$product %in% outputs)) {
+        if (!any(eligible & group == i))
+          feasible[p$id == g$product[i]] <- FALSE
+      }
+      eligible <- eligible & feasible[seller]
     }
-    eligible <- eligible & feasible[seller]
   }
   if (!all(added %in% group[eligible]))
     stop("Each new category needs an available input")
@@ -224,9 +287,13 @@ supply_chain <- function(markets, products, categories = data.frame(),
   if (length(empty))
     stop("No available final product in market without an outside good: ",
          paste(empty, collapse = ", "))
-  for (market in rev(markets_order)) {
-    needed <- eligible & live[buyer] & p$market[buyer] == market
-    live[seller[needed]] <- TRUE
+  if (circular) {
+    live <- .sc_circular_live(live, eligible, seller, buyer)
+  } else {
+    for (market in rev(markets_order)) {
+      needed <- eligible & live[buyer] & p$market[buyer] == market
+      live[seller[needed]] <- TRUE
+    }
   }
   used <- eligible & live[buyer]
   # Preview keeps incomplete terms visible. A simulation requires every
@@ -292,6 +359,7 @@ supply_chain <- function(markets, products, categories = data.frame(),
   chain$surplus_offset <- previous$surplus_offset
   chain$signed_cost_ids <- previous$signed_cost_ids
   if (estimate) chain$estimate <- TRUE
+  if (circular) chain$circular <- TRUE
   chain
 }
 

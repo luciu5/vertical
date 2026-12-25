@@ -1,3 +1,11 @@
+# vertical 0.3.1.9021
+
+- Opt into circular production with `supply_chain(..., circular = TRUE)`.
+  Check flows at the supplied prices with `chain_flows()`. Strategic solves
+  require productivity throughout price deviations and disagreements.
+- Allow shared quotes to affect downstream auction demand when screening
+  captive buyers. Account for return flows when testing deviations.
+
 # vertical 0.3.1.9020
 
 - General network solves propagate derivatives over affected controls and

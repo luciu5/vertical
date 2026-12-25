@@ -51,6 +51,24 @@
       active <- which(e$active)
       supply <- p$market[match(e$input, p$id)]
       use <- p$market[match(e$output, p$id)]
+      if (isTRUE(chain$circular)) {
+        # A return path does not by itself make every horizontal pair
+        # vertical. For within-market pairs trace actual product paths.
+        paths <- function(vertices, source, target, a, b) {
+          graph <- igraph::graph_from_data_frame(data.frame(source[active], target[active]),
+                                                 directed = TRUE, vertices = vertices)
+          d <- igraph::distances(graph, v = unique(a), to = unique(b), mode = "out")
+          is.finite(d[cbind(a, b)])
+        }
+        cross <- from != to
+        if (any(cross) && (any(paths(ids, supply, use, from[cross], to[cross])) ||
+                           any(paths(ids, supply, use, to[cross], from[cross])))) return(TRUE)
+        if (!any(!cross)) return(FALSE)
+        left <- a$id[i[pairs[!cross, 1L]]]
+        right <- a$id[i[pairs[!cross, 2L]]]
+        return(any(paths(p$id, e$input, e$output, left, right)) ||
+               any(paths(p$id, e$input, e$output, right, left)))
+      }
       for (m in rev(chain$order)) {
         next_markets <- unique(use[active[supply[active] == m]])
         if (!length(next_markets)) next

@@ -58,7 +58,7 @@
                status = ifelse(ok, "pass", "fail"), message, row.names = NULL)
   }
   assess <- function() {
-    game <- .sc_game(chain)
+    game <- .sc_game(chain, certify = TRUE)
     fit <- game$evaluate()
     # General prices have two representations. Check shared quotes and
     # auction outcomes against the reported prices as well as the equations.

@@ -1,7 +1,8 @@
-# Batch E proposal — simultaneous pricing with circular production
+# Simultaneous pricing with circular production
 
-This is a mathematical specification for a future opt-in extension. The
-current DAG validator continues to reject cycles. Retain the definitions of
+Use `supply_chain(..., circular = TRUE)` for production with feedback and
+supplied primitives. The default DAG validator continues to reject cycles.
+This specification retains the definitions of
 [markets, contract rights and sourcing](network-economics.md). The proposed
 change concerns the accounting of intermediate deliveries and the domain of
 the game. It assumes stationary flows, unlimited capacity and automatic
@@ -120,6 +121,17 @@ Silently dropping an infeasible trial can manufacture an optimum. A game
 with constrained deviations or shutdown needs explicit payoffs and a
 separate equilibrium definition. Report the block, state, certificate
 margin, conditioning estimate and scaled clearing error near the boundary.
+Report a productivity gap or output amplification separately. For example,
+$h=1-10^{-12}$ and $y=1$ imply $q$ near $10^{12}$ even though the scalar
+matrix $1-h$ has condition number one and the clearing error can be zero.
+
+A productive **sequence** of deviations can itself rule out equilibrium.
+Let product B have one unit of final sales at fixed retail prices. A
+requires one unit of B and supplies $a(w)=1.2/(1+\exp(w-3))$ per unit
+of B against a competing quote of 3. At $w=3$, $a=.6$. For a fixed unit
+cost of 1.25, A earns $(w-1.25)a/(1-a)$. As $w$ decreases toward
+$3-\log 5$ from above, the positive margin survives and profit diverges.
+A nominally successful local search cannot resolve that pathology.
 
 ## 4. Derivatives and ownership
 
@@ -162,9 +174,18 @@ $$
 
 This includes paths that return to the owner's products arbitrarily many
 times. Evaluate owner directions or adjoints in batches. Avoid storing a
-dense product-by-owner matrix. Adding government wedge revenues to total
+dense product-by-owner matrix. The adjoint is an alternative to solving
+the directional equations for each variable. Adding government wedge revenues to total
 profits must leave final receipts less non-input costs and Logit resource
 adjustments, with every supplying product included.
+
+**Limits of local deviation checks.** Sourcing feedback changes buyers'
+gross output even at frozen downstream prices. Disable the DAG shortcut
+that treats it as fixed unless independence has been established. For
+example, replace the previous loop by $a(w)=1/(1+\exp(w-3))$ and
+$b=1/2$. At $w=3$ the derivative of $(w-1.25)a/(1-ab)$ is $-1/9$.
+Holding B's output fixed instead gives $+1/12$. This reverses the
+direction of a profitable deviation despite uniform productivity.
 
 ## 5. Equilibrium and disagreement
 
@@ -179,17 +200,41 @@ repeat the activation and productivity checks, and clear flows at surviving
 controls. Preserve surviving auction payments and recompute awards on the
 surviving set under the existing disagreement rule. Do not recalibrate or
 reoptimize. Define $G_A=\Pi_A-\Pi_A^{-e}$ for seller $S$ and buyer $B$.
-Since the removed transfer disappears, its own disagreement derivative is
-zero. For buyer weight $0<\lambda<1$, require both gains positive and
+The **bilateral derivative** varies the negotiated transfer at fixed
+awards and payments. The removed transfer disappears from disagreement
+and the inherited payments are constants in this derivative, so
+$\partial_{w_e}\Pi_A^{-e}=0$. For buyer weight $0<\lambda<1$, require both gains positive and
 
 $$
  (1-\lambda)G_B\,\partial_{w_e}\Pi_S
  +\lambda G_S\,\partial_{w_e}\Pi_B=0 .
 $$
 
+The **equilibrium residual Jacobian** instead differentiates the whole
+mapping from $z$ to those equations. Recompute auction payments for each
+trial vector before passing them into all disagreements. For instance, if
+a bidder survives the loss of contract $e$ with a substitute, its
+disagreement profit contains $p(z)y^{-e}$. Even if $y^{-e}$ is independent
+of $w_e$, this contributes $y^{-e}\,dp/dw_e$ to the total derivative. For
+one Logit bidder, unit slope and outside good, $s=\operatorname{logit}^{-1}(\delta-u)$
+and $p=u-\log(1-s)/s$. Thus $dp/du=-(1-s)\log(1-s)/s$. This dependence
+does not enter the bilateral first-order condition.
+
 Evaluate gains on the full owner portfolios. Remove negotiations on
 integrated links. A failed disagreement calculation invalidates that
 candidate. Report which contract failed.
+
+**Captive demand.** To reject a game for unbounded posted profit, exhibit
+a feasible deviation along which volume remains bounded below and the
+owner's other profit changes do not offset the diverging receipts, or
+provide another proof. A sole supplier to an intermediate product can
+lose all sales through auction feedback. Let A supply one unit each to B
+and C at the same quote $w$. B supplies $1/2$ per C and C supplies $1/4$
+per B at fixed quotes. Only C has final demand, with auction awards
+$y_C=1/(1+\exp(w-k))$. Then $q_B=4y_C/7$, $q_C=8y_C/7$ and A earns
+$(w-c)12y_C/7\to0$ as $w\to\infty$. B's dependence on A alone does
+not justify rejection. A disagreement with frozen surviving controls
+does not require a new strategic optimum.
 
 Solve all strategic equations jointly. Physical SCCs cannot in general
 be solved as separate games because ownership, competition and contracts
@@ -216,6 +261,10 @@ the existing conditional quantity model.
   the active loop is productive. Removing the alternative makes $a=1.2$.
   Flag the disagreement and reject an unrestricted game in which a price
   deviation can cross the same threshold.
+- **Boundary and deviations.** Check the scalar amplification, sign reversal
+  and captive auction examples above. Distinguish failure to prove a uniform
+  bound from actual failure of clearing. Test an alternative's removal
+  with the contract ID in the diagnostic.
 - **Independent derivatives.** Compare direct solves, adjoints and centered
   differences on productive mixed CES and Logit loops with common ownership,
   shared quotes and tariffs. Fix auction outcomes for bilateral differences.

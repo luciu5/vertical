@@ -21,7 +21,7 @@
                     if (nested) p$nest, if (nested) p$sigma)
 }
 
-# Within a market no contract can lead back to its supplier market. Thus
+# On a DAG no contract can lead back to its supplier market. Thus
 # own final demand responds only to retail prices (auction bids), while
 # outbound shipments respond only to contract prices. Preserve each invoice
 # until after valuing volume changes at its own prevailing price.
@@ -47,8 +47,21 @@
     # Different controls for that product move in the same proportion.
     by_product <- outer(links$product, ids, "==")
     move <- by_product[match(controls, index), , drop = FALSE] * game$start[controls]
-    dx <- game$account()$dx[k, controls, drop = FALSE]
-    out <- out + crossprod(by_product, (dx %*% move) * value[!retail])
+    feedback <- isTRUE(chain$circular) && any(retail)
+    account <- game$account(responses = feedback)
+    response <- account$dx[k, controls, drop = FALSE] %*% move
+    if (feedback) {
+      # An input quote can affect awards in the same market. A shift in
+      # final demand can also feed back into the market's input sales.
+      out[b, ] <- out[b, , drop = FALSE] +
+        (account$dy[b, controls, drop = FALSE] %*% move) * value[retail]
+      dy <- matrix(0, nrow(p), length(ids), dimnames = list(p$id, ids))
+      dy[b, b] <- sweep(demand$dq, 2L, price, "*")
+      dh <- matrix(0, nrow(chain$edges), length(ids))
+      shifted <- .sc_clear(.sc_blocks(chain), account$requirements, state$final, dh, dy)
+      response <- response + shifted$dx[k, , drop = FALSE]
+    }
+    out <- out + crossprod(by_product, response * value[!retail])
   }
   out
 }
@@ -106,7 +119,7 @@
     if (any(!seq_len(nrow(e)) %in% k & game$index %in% controls))
       stop("Include every live contract sharing a candidate quote")
     for (group in game$groups) {
-      if (all(group$k %in% k) && !group$j %in% game$auction)
+      if (all(group$k %in% k) && .sc_captive_volume(chain, game$layout, group$j, group$k))
         stop("No finite upstream optimum with captive demand for ", p$id[group$j])
     }
     base <- game$start[controls]
@@ -114,8 +127,9 @@
     profit <- function(x) {
       z <- game$start
       z[controls] <- x
-      flows <- game$account(z)$flows[k]
-      sum((z[game$index[k]] - unit[e$input[k]]) * flows)
+      trial <- game$account(z, full = FALSE)
+      if (isTRUE(chain$circular)) unit <- .network_unit_cost(list(chain = chain, delivered = trial$delivered))
+      sum((z[game$index[k]] - unit[e$input[k]]) * trial$flows[k])
     }
   }
   if (!all(retail) || m$supply != "auction2nd") {

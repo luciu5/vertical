@@ -35,6 +35,12 @@ repeated draws with `antitrust::simulate_markets()`.
 The [beverage example](vignettes/production-network.Rmd) builds five markets,
 changes access to suppliers and compares merger effects with and without
 a tariff. See `?supply_chain` for the market and contract tables.
+
+For recycling or reciprocal input purchases, set `circular = TRUE` in
+`supply_chain()`. Use `chain_flows(spec)` for conditional production at the
+supplied prices and `specify_model(spec)` for simultaneous equilibrium.
+[The mathematical specification](docs/production-networks.md) explains
+how the solver checks productivity under deviations and failed agreements.
 The example uses hypothetical data. Supply a directed `igraph` of markets
 or a market table, and identify each contract by its input and output
 products. Use `ownerPre` for firm IDs across markets. Preview a proposal

@@ -1,10 +1,10 @@
 # Vertices are markets. An unlabelled market arc can represent any number of
 # product contracts. Contract attributes, by contrast, belong to specific
 # arcs and must agree with their product endpoints even on parallel arcs.
-.network_graph_markets <- function(markets) {
+.network_graph_markets <- function(markets, circular = FALSE) {
   if (!igraph::is_directed(markets))
     stop("Expected a directed igraph from supplier to buyer")
-  if (!igraph::is_dag(markets)) stop("Market cycle or self-loop in igraph")
+  if (!circular && !igraph::is_dag(markets)) stop("Market cycle or self-loop in igraph")
 
   vertices <- igraph::vertex_attr(markets)
   ids <- vertices[["name"]]
@@ -16,8 +16,8 @@
   .sc_graph_table(m, .sc_market_fields, "market")
 }
 
-.network_graph_inputs <- function(markets, products, edges) {
-  m <- .network_graph_markets(markets)
+.network_graph_inputs <- function(markets, products, edges, circular = FALSE) {
+  m <- .network_graph_markets(markets, circular)
   arcs <- igraph::as_edgelist(markets, names = FALSE)
   attrs <- igraph::edge_attr(markets)
   attrs <- attrs[intersect(names(attrs), names(.sc_edge_fields))]
@@ -76,7 +76,8 @@ print.SupplyChainDAG <- function(x, ...) {
   m <- x$markets
   p <- x$products
   firms <- unique(p[c("market", "owner")])
-  cat("SupplyChainDAG with", nrow(m), "markets,", length(unique(p$owner)),
+  label <- if (isTRUE(x$circular)) "Supply network (circular production enabled)" else "SupplyChainDAG"
+  cat(label, "with", nrow(m), "markets,", length(unique(p$owner)),
       "firms,", nrow(p), "products and", nrow(x$edges), "contracts\n")
   if (!is.null(x$seed)) cat("Seed ", x$seed, "\n", sep = "")
   counts <- function(ids) tabulate(match(ids, m$id), nbins = nrow(m))
