@@ -1,7 +1,7 @@
 # Vertices are markets. An unlabelled market arc can represent any number of
 # product contracts. Contract attributes, by contrast, belong to specific
 # arcs and must agree with their product endpoints even on parallel arcs.
-.network_graph_inputs <- function(markets, products, edges) {
+.network_graph_markets <- function(markets) {
   if (!igraph::is_directed(markets))
     stop("Expected a directed igraph from supplier to buyer")
   if (!igraph::is_dag(markets)) stop("Market cycle or self-loop in igraph")
@@ -13,8 +13,11 @@
   m <- data.frame(id = as.character(ids))
   for (field in setdiff(names(.sc_market_fields), "id"))
     m[[field]] <- vertices[[field]]
-  m <- .sc_graph_table(m, .sc_market_fields, "market")
+  .sc_graph_table(m, .sc_market_fields, "market")
+}
 
+.network_graph_inputs <- function(markets, products, edges) {
+  m <- .network_graph_markets(markets)
   arcs <- igraph::as_edgelist(markets, names = FALSE)
   attrs <- igraph::edge_attr(markets)
   attrs <- attrs[intersect(names(attrs), names(.sc_edge_fields))]
@@ -65,4 +68,31 @@
   }
   if (!"conduct" %in% names(edges)) e$conduct <- NULL
   list(markets = m, edges = e)
+}
+
+# A concise check on the proposed design before fitting it. Counts describe
+# the tables, including any dormant contracts retained for later use.
+print.SupplyChainDAG <- function(x, ...) {
+  m <- x$markets
+  p <- x$products
+  firms <- unique(p[c("market", "owner")])
+  cat("SupplyChainDAG with", nrow(m), "markets,", length(unique(p$owner)),
+      "firms,", nrow(p), "products and", nrow(x$edges), "contracts\n")
+  if (!is.null(x$seed)) cat("Seed ", x$seed, "\n", sep = "")
+  counts <- function(ids) tabulate(match(ids, m$id), nbins = nrow(m))
+  demand <- m$demand
+  supply <- m$supply
+  demand[is.na(m$size)] <- "derived"
+  source <- p$market[match(x$edges$input, p$id)]
+  for (i in which(is.na(m$size))) {
+    conduct <- unique(x$edges$conduct[source == m$id[i]])
+    supply[i] <- if (length(conduct)) paste(conduct, collapse = " + ") else "none"
+  }
+  if (isTRUE(x$estimate)) {
+    demand[is.na(demand)] <- "from data"
+    supply[is.na(supply)] <- if (identical(x$variant, "auction2nd")) "auction2nd" else "from fit"
+  }
+  print(data.frame(market = m$id, firms = counts(firms$market),
+                   products = counts(p$market), demand, supply), row.names = FALSE, ...)
+  invisible(x)
 }

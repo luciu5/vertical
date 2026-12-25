@@ -1,3 +1,9 @@
+# vertical 0.3.1.9016
+
+- Generate supply networks from igraph DAGs with `fake_network()`.
+  Set firm counts by market, product counts by firm and common ownership
+  across markets. Print the design to inspect counts before solving it.
+
 # vertical 0.3.1.9015
 
 - Choose Logit or nested Logit Bertrand pricing and flat Logit second-score

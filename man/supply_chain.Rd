@@ -232,6 +232,7 @@ named by \code{retail:} plus product ID, strategic input quotes named by
   use \code{\link{checkEquilibrium}}.}
 }
 }
+\seealso{\code{\link{fake_network}} for simulated inputs and product contracts.}
 \examples{
 m <- data.frame(id = c("cans", "drinks"), size = c(NA, 100), alpha = c(NA, 1))
 p <- data.frame(id = c("A", "B", "C", "X"), owner = c("A", "B", "C", "X"),

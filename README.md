@@ -13,6 +13,24 @@ trace the effects of tariffs and quotas through the supply chain.
 
 ## Production networks on the research branch
 
+For a hypothetical network, start with an igraph and set the number
+of firms in each market. As in `antitrust::fake_market()`, `n_products`
+counts products per firm. Here the two drinks firms sell two products
+and one product respectively.
+
+```r
+library(vertical)
+g <- igraph::graph_from_literal(metal -+ cans -+ drinks)
+net <- fake_network(g, n_firms = c(metal = 2, cans = 3, drinks = 2),
+                    n_products = list(metal = 1, cans = 1, drinks = c(2, 1)),
+                    seed = 42)
+net
+fit <- specify_model(net)
+```
+
+Use `?fake_network` for common ownership, alternative final games and
+repeated draws with `antitrust::simulate_markets()`.
+
 The [beverage example](vignettes/production-network.Rmd) builds five markets,
 changes access to suppliers and compares merger effects with and without
 a tariff. See `?supply_chain` after installing this branch from source.
