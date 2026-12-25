@@ -1,0 +1,88 @@
+test_that("network draws are replayable without overlapping consecutive seed sequences", {
+  set.seed(23)
+  before <- .Random.seed
+  dag <- fake_network(seed = 42)
+  expect_identical(.Random.seed, before)
+  expect_identical(dag, fake_network(seed = 42))
+  expect_false(any(dag$products$cost %in% fake_network(seed = 43)$products$cost))
+  random <- fake_network()
+  expect_identical(random, fake_network(seed = random$seed))
+  fit <- specify_model(dag)
+  result <- simulate(fit, counterfactual(ownership = c(retail_P2 = "retail_F1")))
+  expect_lt(max(abs(chain_state(result)$residual)), 1e-6)
+  expect_false(identical(chain_state(fit)$prices, chain_state(result)$prices))
+})
+
+test_that("market names align firm counts and per-firm product counts on a DAG", {
+  g <- igraph::graph_from_literal(mill -+ bread -+ shops, mill -+ shops, farm -+ bread)
+  d <- fake_network(g, n_firms = c(shops = 2, farm = 1, bread = 2, mill = 3),
+                    n_products = list(farm = 2, shops = c(1, 3), mill = 1, bread = 2),
+                    seed = 1729)
+  p <- d$products
+  expect_equal(p$owner[p$market == "shops"], c("shops_F1", rep("shops_F2", 3)))
+  expect_equal(nrow(d$edges), 3 * 4 + 4 * 4 + 3 * 4 + 2 * 4)
+  expect_equal(nrow(d$categories), 4 * 2 + 4 * 2)
+  expect_true(all(d$edges$conduct[d$edges$category == "farm"] == "outside"))
+  expect_setequal(d$live, p$id)
+  expect_setequal(d$used, d$edges$id)
+  state <- chain_state(specify_model(d))
+  expect_true(all(state$flows > 0))
+  expect_lt(max(abs(state$residual)), 1e-6)
+})
+
+test_that("vertex attributes configure counts and sink models in vertex order", {
+  g <- igraph::make_star(3, mode = "out")
+  fields <- list(n_firms = c(2, 3, 2), n_products = c(1, 1, 2),
+                 size = c(NA, 90, 100), alpha = c(NA, 2, 1), outside = c(NA, TRUE, FALSE),
+                 supply = c("bertrand", "auction2nd", "bertrand"),
+                 demand = c(NA, "logit", "logit_nests"))
+  for (key in names(fields))
+    g <- igraph::set_vertex_attr(g, key, value = fields[[key]])
+  d <- fake_network(g, seed = 2)
+  expect_identical(d$markets$id, as.character(1:3))
+  expect_equal(d$markets$size, fields$size)
+  expect_equal(d$markets$alpha, fields$alpha)
+  expect_equal(d$markets$supply, fields$supply)
+  expect_equal(d$markets$demand, fields$demand)
+  expect_equal(sum(!is.na(d$products$nest)), 4)
+  expect_equal(nrow(d$products), 9)
+  expect_equal(nrow(fake_network(g, n_products = 1, seed = 2)$products), 7)
+  state <- chain_state(specify_model(d))
+  expect_length(state$payments, 3)
+  expect_lt(max(abs(state$residual)), 1e-6)
+  isolated <- fake_network(igraph::make_empty_graph(1), n_products = c(2, 1, 3), seed = 9)
+  expect_equal(as.numeric(table(isolated$products$owner)), c(2, 1, 3))
+  expect_equal(nrow(isolated$edges), 0)
+  expect_s4_class(specify_model(isolated), "SupplyChainFit")
+})
+
+test_that("common owners receive internal links and other contracts keep their terms", {
+  owners <- list(retail = c("X", "Y"), inputs = c("X", "Z"))
+  d <- fake_network(n_firms = 2, ownerPre = owners, seed = 17)
+  expect_equal(d$edges$conduct, c("internal", rep("posted", 3)))
+  by_product <- stats::setNames(d$products$owner, d$products$id)
+  expect_identical(d, fake_network(n_firms = 2, ownerPre = rev(by_product), seed = 17))
+  expect_lt(max(abs(chain_state(specify_model(d))$residual)), 1e-6)
+  g <- igraph::graph_from_literal(mill -+ shops)
+  g <- igraph::set_vertex_attr(g, "supply", value = c("bargain", NA))
+  d <- fake_network(g, n_firms = 2, seed = 23)
+  expect_true(all(d$edges$conduct == "bargain"))
+  expect_true(all(d$edges$power == .5))
+  expect_lt(max(abs(chain_state(specify_model(d))$residual)), 1e-6)
+})
+
+test_that("invalid market graphs, counts and owners are rejected", {
+  expect_error(fake_network(igraph::make_empty_graph(0)), "at least one")
+  expect_error(fake_network(igraph::graph_from_literal(a -- b)), "directed")
+  expect_error(fake_network(igraph::graph_from_literal(a -+ b -+ a)), "cycle")
+  g <- igraph::graph_from_edgelist(matrix(c(1, 1, 2, 2), 2))
+  expect_error(fake_network(g), "one arc")
+  expect_error(fake_network(n_firms = c(inputs = 1, store = 2)), "market IDs")
+  expect_error(fake_network(n_firms = c(1, 2, 3)), "per market")
+  expect_error(fake_network(n_firms = 0), "positive integers")
+  expect_error(fake_network(n_products = 1.5), "positive integers")
+  expect_error(fake_network(n_products = list(1:2, 1)), "per firm")
+  expect_error(fake_network(ownerPre = list(1:3, c(1, 1, 2))), "distinct")
+  expect_error(fake_network(ownerPre = rep("x", 6)), "conflicts")
+  expect_error(fake_network(seed = NA_integer_), "seed")
+})

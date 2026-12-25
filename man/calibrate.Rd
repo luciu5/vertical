@@ -21,10 +21,11 @@ calibrate(
 )
 }
 \arguments{
-\item{demand}{A demand-system name or a \code{vertical_model_spec}.}
+\item{demand}{A demand-system name, a \code{vertical_model_spec} or a \code{\link{supply_chain}} graph.}
 
 \item{conduct}{The vertical conduct name; omitted when \code{demand} is a model
-specification.}
+specification. For a graph, pass the observations table here or as
+\code{observations} in \code{...}. See \code{\link{network_bargaining}}.}
 
 \item{prices, shares, margins}{Observed retail prices, unit shares (win probabilities
 for second-score auctions) and proportional retail margins net of
@@ -89,7 +90,8 @@ be at physical cost. Use \code{NA} for their supplier margins. \code{\link[=chec
 selected equations and does not establish optimality or calibration fit.}
 }
 \value{
-A \code{VerticalFit} retaining the selected model, observed inputs,
+A graph returns a \code{SupplyChainFit}. Other models return a
+\code{VerticalFit} retaining the selected model, observed inputs,
 calibrated parameters and equilibrium model. Baseline readers such as
 \code{\link[=calcMC]{calcMC()}} return results directly from the fit. For a merger or policy
 scenario, pass the fit to \code{\link[antitrust:simulate]{antitrust::simulate()}}.

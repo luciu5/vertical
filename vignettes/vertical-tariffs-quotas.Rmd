@@ -50,6 +50,14 @@ policy_fit <- vertical::as_vertical_trade_fit(fit)
 It requires zero initial tariffs and unconstrained capacity. Each simulation
 below starts from that same baseline.
 
+The same promotion works on the [calibrated two-market graph](linked-supply-chain-merger.html#second-supplier)
+before adding a supplier. For a targeted policy on that graph, use
+contract IDs upstream and retail product IDs downstream. For example,
+`vertical::counterfactual(tariff = c(two = .02), quota = c(d1 = .8))` taxes the
+second contract and caps sales of the first retail product. Tier policies
+require fixed sourcing apart from linked exits. For a tariff on an input
+in a larger network, see the [aluminum example](production-network.html).
+
 ## Does it matter where the tariff applies?
 
 The tariff is a fraction of the **gross purchaser price**. A supplier

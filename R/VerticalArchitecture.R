@@ -157,9 +157,10 @@ setClass(
 
 #' Calibrate a vertical bargaining model
 #'
-#' @param demand A demand-system name or a `vertical_model_spec`.
+#' @param demand A demand-system name, a `vertical_model_spec` or a [supply_chain()] graph.
 #' @param conduct The vertical conduct name; omitted when `demand` is a model
-#'   specification.
+#'   specification. For a graph, pass the observations table here or as
+#'   `observations` in `...`. See [network_bargaining].
 #' @param prices,shares,margins Observed retail prices, unit shares (win probabilities
 #'   for second-score auctions) and proportional retail margins net of
 #'   wholesale purchases. Divide supplier margins by wholesale prices.
@@ -192,7 +193,8 @@ setClass(
 #'   observed and fitted unit markups, scaled residuals, Jacobian rank and
 #'   conditioning, and binding bounds. Local identification does not imply
 #'   global uniqueness. Equilibrium checks assess a separate property.
-#' @return A `VerticalFit` retaining the selected model, observed inputs,
+#' @return A graph returns a `SupplyChainFit`. Other models return a
+#'   `VerticalFit` retaining the selected model, observed inputs,
 #'   calibrated parameters and equilibrium model. Baseline readers such as
 #'   [calcMC()] return results directly from the fit. For a merger or policy
 #'   scenario, pass the fit to [antitrust::simulate()].
@@ -215,6 +217,27 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
                       variant = "standard", ..., sigma = NULL,
                       nest_constraint = TRUE, supplier_missing = c("error", "identify"),
                       retailer_objective = c("divisional", "consolidated")) {
+  if (inherits(demand, "SupplyChainDAG")) {
+    if (!missing(prices) || !missing(shares) || !missing(margins) ||
+        !missing(ownerPre) || !missing(quantities))
+      stop("Supply network prices and ownership on the graph and margins and shares in observations")
+    args <- list(...)
+    if (!missing(conduct)) {
+      if ("observations" %in% names(args)) stop("Supply observations once")
+      args$observations <- conduct
+    }
+    if (!missing(variant)) {
+      if (!isTRUE(demand$estimate)) stop("Bargaining variants require estimate = TRUE")
+      if (!is.null(demand$variant) && !identical(variant, demand$variant))
+        stop("Variant conflicts with the network specification")
+      demand$variant <- variant
+    }
+    if (!missing(sigma)) args$sigma <- sigma
+    if (!missing(nest_constraint)) args$nest_constraint <- nest_constraint
+    if (!missing(supplier_missing)) args$supplier_missing <- match.arg(supplier_missing)
+    if (!missing(retailer_objective)) args$retailer_objective <- match.arg(retailer_objective)
+    return(do.call(calibrate_model, c(list(spec = demand), args)))
+  }
   dots <- list(...)
   if (!is.null(quantities)) stop("Vertical calibration uses 'shares', not 'quantities'.")
   if (length(dots) && (is.null(names(dots)) || any(!nzchar(names(dots))) ||
@@ -254,12 +277,12 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
   }
 
   args <- .vertical_calibration_args(spec, prices, shares, margins, ownerPre, dots)
-  captured <- .vertical_conditions(do.call(vertical.barg, args))
+  captured <- .vertical_conditions(do.call(.network_kernel, args))
   if (inherits(captured$value, "vertical_error")) stop(captured$value$message)
   model <- captured$value
 
-  ## Cost-state initialization belongs to the fit lifecycle, after the legacy
-  ## vertical constructor has completed its calibration and equilibrium solve.
+  ## Cost-state initialization belongs to the fit lifecycle, after the shared
+  ## two-tier solver has completed its calibration and equilibrium solve.
   ## In particular, this preserves the historical second-score calibration.
   model@up <- antitrust::initialize_cost_state(model@up)
   model@down <- antitrust::initialize_cost_state(model@down)

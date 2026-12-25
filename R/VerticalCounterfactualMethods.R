@@ -111,65 +111,6 @@
   model
 }
 
-.vertical_simulate_model <- function(model, ownerPost = NULL, mcDelta = NULL,
-                                     subset = NULL, dots = list()) {
-  .vertical_assert_model(model)
-  if ("retailer_objective" %in% names(dots))
-    stop("Select retailer_objective in calibrate() or update() before simulation.")
-  ownerPost <- .vertical_resolve_owner(model, ownerPost)
-  mcDelta <- .vertical_validate_costs(model, mcDelta)
-  if (any(mcDelta$up > 0, na.rm = TRUE) ||
-      any(mcDelta$down > 0, na.rm = TRUE)) {
-    warning("positive values of 'mcDelta' imply an INCREASE in marginal costs")
-  }
-  if (!is.null(subset) &&
-      (!is.logical(subset) ||
-       length(subset) != length(model@down@prices) ||
-       anyNA(subset) || !any(subset))) {
-    stop("'subset' must be a logical vector the same length as the fitted prices with at least one TRUE value.")
-  }
-  if (is.null(subset)) subset <- model@down@subset
-  subset <- model@down@subset & subset
-  if (!any(subset)) {
-    stop("'subset' must retain at least one product already active in the fitted model.")
-  }
-
-  model@up@ownerPost <- ownerPost$up
-  model@down@ownerPost <- ownerPost$down
-  model@up@mcDelta <- mcDelta$up
-  model@down@mcDelta <- mcDelta$down
-  model@down@subset <- subset
-  model@up@bargpowerPost <- .vertical_post_weights(
-    model, ownerPost$up, ownerPost$down, subset)
-  model <- .vertical_refresh_flags(model)
-  model <- ownerToMatrix(model, pre = FALSE)
-
-  costs <- calcMC(model, pre = FALSE)
-  model@up@mcPost <- costs$up
-  model@down@mcPost <- costs$down
-  if (is.null(.vertical_policy_state(model))) {
-    # Keep overrides local to the solve, including when a path is resumed.
-    trial <- model
-    if ("priceStart" %in% names(dots)) {
-      start <- .vertical_price_start(model, dots[["priceStart"]])
-      trial@up@priceStart <- start$up
-      trial@down@priceStart <- start$down
-      dots$priceStart <- NULL
-    }
-    prices <- do.call(calcPrices, c(list(trial, pre = FALSE), dots))
-  } else {
-    prices <- do.call(.vertical_policy_solve,
-      c(list(model, pre = FALSE), dots))
-    policy <- .vertical_policy_state(model)
-    policy$shadowPost <- prices$shadow
-    policy$solver <- prices$solver
-    attr(model, "vertical_trade_policy") <- policy
-  }
-  model@up@pricePost <- prices$up
-  model@down@pricePost <- prices$down
-  .vertical_report_transfers(model)
-}
-
 .vertical_promote <- function(model) {
   .vertical_assert_model(model)
   attr(model, "vertical_pre_subset") <- model@down@subset
@@ -204,15 +145,10 @@
 
 .vertical_solve_steps <- function(state, steps, cumulative = NULL, dots = list()) {
   results <- vector("list", length(steps))
-  policy <- !is.null(.vertical_policy_state(state))
   for (i in seq_along(steps)) {
-    changes <- steps[[i]]@changes
-    cumulative <- .vertical_step_costs(state, cumulative, changes$costs)
-    subset <- .vertical_exit_subset(state, changes$exit)
-    if (policy) state <- .vertical_policy_update(state, changes, subset, cumulative)
-    result <- .vertical_simulate_model(state, ownerPost = changes$ownership,
-      mcDelta = cumulative, subset = subset, dots = dots)
-    results[[i]] <- .vertical_attach_merger_metadata(result)
+    solved <- .network_advance(state, steps[[i]]@changes, cumulative, dots)
+    cumulative <- solved$cumulative
+    results[[i]] <- solved$model
     if (i < length(steps)) state <- .vertical_promote(results[[i]])
   }
   list(results = results, cumulative_costs = cumulative)
@@ -394,8 +330,12 @@ setMethod("simulate", "VerticalFit",
       stop("'bargpowerPost' is not supported for vertical bargaining fits.")
     }
     if (is.null(ownerPost)) stop("'ownerPost' must be supplied for simulate().")
-    result <- .vertical_simulate_model(object@model, ownerPost, mcDelta, subset,
-                                       dots = dots)
+    if (!is.null(subset) &&
+        (!is.logical(subset) || length(subset) != length(object@model@down@prices) ||
+         anyNA(subset) || !any(subset))) {
+      stop("'subset' must be a logical vector the same length as the fitted prices with at least one TRUE value.")
+    }
+    result <- .network_tier_step(object@model, ownerPost, mcDelta, subset, dots)
     attr(result, "counterfactual") <- list(
       model_spec = object@spec,
       fields = counterfactual(ownership = ownerPost, costs = mcDelta)
