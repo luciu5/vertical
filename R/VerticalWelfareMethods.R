@@ -2,21 +2,21 @@
 
 #' @rdname vertical-methods
 #' @export
-setMethod("hhi", "VertBargBertLogit", function(object, preMerger = TRUE,
+setMethod("hhi", "VertBargBertLogit", function(object, pre = TRUE,
   revenue = FALSE, insideonly = TRUE,
   tier = c("auto", "upstream", "downstream"), ...) {
   tier <- match.arg(tier)
 
   up <- object@up
   down <- object@down
-  ownerUp <- ownerToMatrix(up, preMerger = preMerger)
-  ownerDown <- ownerToMatrix(down, preMerger = preMerger)
+  ownerUp <- ownerToMatrix(up, pre = pre)
+  ownerDown <- ownerToMatrix(down, pre = pre)
 
   # All second-score auctions allocate physical output using gross wholesale prices.
   # Match public vertical shares before applying the established HHI weights.
   if (methods::is(object, "VertBarg2ndLogit")) {
-    down <- .vertical_auction_down(object, preMerger)
-    wholesale <- if (preMerger) up@pricePre else up@pricePost
+    down <- .vertical_auction_down(object, pre)
+    wholesale <- if (pre) up@pricePre else up@pricePost
     down@slopes$meanval <- down@slopes$meanval +
       down@slopes$alpha * (wholesale - down@priceOutside)
   }
@@ -25,11 +25,11 @@ setMethod("hhi", "VertBargBertLogit", function(object, preMerger = TRUE,
   # antitrust method while substituting the ownership matrix for a tier.
   hhiWithOwner <- function(owner) {
     thisDown <- down
-    if (preMerger) thisDown@ownerPre <- owner else thisDown@ownerPost <- owner
-    if (preMerger && any(!.vertical_active_subset(object, TRUE))) {
+    if (pre) thisDown@ownerPre <- owner else thisDown@ownerPost <- owner
+    if (pre && any(!.vertical_active_subset(object, TRUE))) {
       thisDown <- .vertical_reduced_down(thisDown, .vertical_active_subset(object, TRUE))
     }
-    hhi(thisDown, preMerger = preMerger, revenue = revenue,
+    hhi(thisDown, pre = pre, revenue = revenue,
       insideonly = insideonly)
   }
 
@@ -55,7 +55,7 @@ setMethod("hhi", "VertBargBertLogit", function(object, preMerger = TRUE,
   } else {
     # Preserve the legacy vertical auto HHI: products tied to a common
     # upstream/downstream owner are treated as one downstream firm.
-    if (preMerger) {
+    if (pre) {
       thisDownOwner <- down@ownerPre
       thisUpOwner <- up@ownerPre
     } else {
@@ -91,10 +91,10 @@ setMethod("CV", "VertBarg2ndLogit", function(object) {
   alpha <- down@slopes$alpha
   meanvalPre <- down@slopes$meanval
   priceDelta <- calcPriceDelta(object, levels = TRUE)
-  marginsPre <- calcMargins(object, preMerger = TRUE, level = TRUE)
-  marginsPost <- calcMargins(object, preMerger = FALSE, level = TRUE)
-  sharesPre <- calcShares(object, preMerger = TRUE, revenue = FALSE)
-  sharesPost <- calcShares(object, preMerger = FALSE, revenue = FALSE)
+  marginsPre <- calcMargins(object, pre = TRUE, level = TRUE)
+  marginsPost <- calcMargins(object, pre = FALSE, level = TRUE)
+  sharesPre <- calcShares(object, pre = TRUE, revenue = FALSE)
+  sharesPost <- calcShares(object, pre = FALSE, revenue = FALSE)
   result <- sum(marginsPost$down * sharesPost, na.rm = TRUE) -
     sum(marginsPre$down * sharesPre, na.rm = TRUE)
   idx <- down@normIndex
@@ -136,10 +136,10 @@ setMethod("calcDiagnostics", "VertBargBertLogit", function(object,
   obsElast <- down@mktElast
   preUpPrices <- unname(drop(up@pricePre))
   preDownPrices <- unname(drop(down@pricePre))
-  preMargins <- calcMargins(object, preMerger = TRUE)
-  preShares <- drop(calcShares(object, preMerger = TRUE))
+  preMargins <- calcMargins(object, pre = TRUE)
+  preShares <- drop(calcShares(object, pre = TRUE))
   preShares <- drop(preShares / sum(preShares, na.rm = TRUE))
-  preElast <- elast(object, preMerger = TRUE, market = TRUE)
+  preElast <- elast(object, pre = TRUE, market = TRUE)
   res <- data.frame(
     upPrices = 1 - obsUpPrices / preUpPrices,
     downPrices = 1 - obsDownPrices / preDownPrices,
@@ -156,17 +156,17 @@ setMethod("calcDiagnostics", "VertBargBertLogit", function(object,
 #' @rdname vertical-methods
 #' @export
 setMethod("calcProducerSurplus", "VertBargBertLogit", function(object,
-  preMerger = TRUE) {
+  pre = TRUE) {
   mktSize <- object@down@mktSize
-  margins <- calcMargins(object, preMerger = preMerger, level = TRUE)
-  output <- calcShares(object, preMerger)
+  margins <- calcMargins(object, pre = pre, level = TRUE)
+  output <- calcShares(object, pre)
   if (is.na(mktSize)) {
     warning("'insideSize' is missing; using normalized shares instead of quantities. Producer-surplus results are not in market units.")
     mktSize <- 1
   }
   psup <- margins$up * output * mktSize
   psdown <- margins$down * output * mktSize
-  inactive <- !.vertical_active_subset(object, preMerger)
+  inactive <- !.vertical_active_subset(object, pre)
   psup[inactive] <- psdown[inactive] <- 0
   names(psup) <- names(psdown) <- object@down@labels
   list(up = psup, down = psdown)
@@ -179,9 +179,9 @@ setMethod("HypoMonTest", "VertBargBertLogit", function(object, prodIndex,
   if (missing(ssnip)) ssnip <- ifelse(object@down@output, .05, -.05)
   hmg <- match.arg(hmg)
   down <- object@down
-  down@ownerPre <- ownerToMatrix(down, preMerger = TRUE)
-  down@ownerPost <- ownerToMatrix(down, preMerger = FALSE)
-  down@pricePre <- calcPrices(down, preMerger = TRUE)
+  down@ownerPre <- ownerToMatrix(down, pre = TRUE)
+  down@ownerPost <- ownerToMatrix(down, pre = FALSE)
+  down@pricePre <- calcPrices(down, pre = TRUE)
   HypoMonTest(object = down, prodIndex = prodIndex, ssnip = ssnip,
     hmg = hmg, ...)
 })
@@ -200,7 +200,7 @@ setMethod("calcPriceDelta", "VertBargBertLogit", function(object,
   }
   # Common physical weights isolate price changes from changes in volume.
   if (market || party)
-    weights <- calcShares(object, preMerger = index == "laspeyres",
+    weights <- calcShares(object, pre = index == "laspeyres",
                           revenue = FALSE)[keep]
   change <- function(tier) {
     p0 <- tier@pricePre

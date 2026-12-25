@@ -148,7 +148,7 @@ the cumulative costs saved on its `last_result` when none are supplied explicitl
 vertical model. Each tier reports tariff, seller retention, quota, physical
 capacity and quantity, shadow value, slack, complementarity residual, FOC
 residual and solver status. `calcDiagnostics()` also dispatches to these results.
-Pass `preMerger=TRUE` to inspect the promoted pre-state. Simulation accepts
+Pass `pre=TRUE` to inspect the promoted pre-state. Simulation accepts
 `policy_control=list(tol=1e-8, maxit=500, max_active_sets=100)`.
 
 ## Source behavior retained

@@ -1,4 +1,4 @@
-.vertical_policy_solve <- function(object, preMerger = TRUE,
+.vertical_policy_solve <- function(object, pre = TRUE,
                                    policy_control = list(), priceStart, ...) {
   if (length(list(...))) stop("unsupported vertical policy solver argument")
   controls <- utils::modifyList(list(tol = 1e-8, maxit = 500L,
@@ -12,7 +12,7 @@
       !is.finite(controls$max_active_sets) || controls$max_active_sets < 1) {
     stop("invalid policy_control: tol, maxit and max_active_sets must be positive finite scalars")
   }
-  market <- .vertical_market(object, preMerger)
+  market <- .vertical_market(object, pre)
   active <- market$active
   n <- sum(active)
   values <- market$policy

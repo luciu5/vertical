@@ -49,19 +49,19 @@
 #' @rdname vertical-methods
 #' @export
 setMethod("calcMargins", "VertBargBertLogit",
-  function(object, preMerger = TRUE, level = FALSE) {
+  function(object, pre = TRUE, level = FALSE) {
     if (!is.null(.vertical_policy_state(object)))
-      return(.vertical_policy_margins(object, preMerger, level))
-    active <- .vertical_active_subset(object, preMerger)
-    w <- (if (preMerger) object@up@pricePre else object@up@pricePost)[active]
-    p <- (if (preMerger) object@down@pricePre else object@down@pricePost)[active]
-    if (preMerger && any(!active)) {
+      return(.vertical_policy_margins(object, pre, level))
+    active <- .vertical_active_subset(object, pre)
+    w <- (if (pre) object@up@pricePre else object@up@pricePost)[active]
+    p <- (if (pre) object@down@pricePre else object@down@pricePost)[active]
+    if (pre && any(!active)) {
       # A promoted baseline after exit already has physical costs and prices.
       m <- list(up = w - object@up@mcPre[active],
         down = p - w - object@down@mcPre[active])
     } else {
-      market <- .vertical_market(object, preMerger)
-      m <- .vertical_bargaining_margins(object, preMerger, market, w, p)
+      market <- .vertical_market(object, pre)
+      m <- .vertical_bargaining_margins(object, pre, market, w, p)
     }
     .vertical_format_margins(m, active, w, p, level)
   })

@@ -183,7 +183,7 @@ result <- vertical.barg(sharesDown = shares, pricesDown = retail,
   ownerPostDown = c("D1", "D1"), pricesUp = wholesale,
   marginsUp = markup / wholesale, ownerPreUp = c("U1", "U2"),
   ownerPostUp = c("U1", "U2"), chain_level = "retailer")
-calcPrices(result, preMerger = FALSE)$down
+calcPrices(result, pre = FALSE)$down
 }
 \references{
 \insertRef{sheuTaragin2021}{vertical}

@@ -34,7 +34,7 @@
       !all(tiers %in% names(current))) {
     stop("Vertical 'ownerPost' must be a named list of 'up' and/or 'down' ownership vectors.")
   }
-  active <- .vertical_active_subset(model, preMerger = FALSE)
+  active <- .vertical_active_subset(model, pre = FALSE)
   for (tier in tiers) {
     owners <- ownerPost[[tier]]
     if (is.null(owners)) next
@@ -142,9 +142,9 @@
   model@up@bargpowerPost <- .vertical_post_weights(
     model, ownerPost$up, ownerPost$down, subset)
   model <- .vertical_refresh_flags(model)
-  model <- ownerToMatrix(model, preMerger = FALSE)
+  model <- ownerToMatrix(model, pre = FALSE)
 
-  costs <- calcMC(model, preMerger = FALSE)
+  costs <- calcMC(model, pre = FALSE)
   model@up@mcPost <- costs$up
   model@down@mcPost <- costs$down
   if (is.null(.vertical_policy_state(model))) {
@@ -156,10 +156,10 @@
       trial@down@priceStart <- start$down
       dots$priceStart <- NULL
     }
-    prices <- do.call(calcPrices, c(list(trial, preMerger = FALSE), dots))
+    prices <- do.call(calcPrices, c(list(trial, pre = FALSE), dots))
   } else {
     prices <- do.call(.vertical_policy_solve,
-      c(list(model, preMerger = FALSE), dots))
+      c(list(model, pre = FALSE), dots))
     policy <- .vertical_policy_state(model)
     policy$shadowPost <- prices$shadow
     policy$solver <- prices$solver
@@ -187,7 +187,7 @@
   model@up@pricePre <- model@up@pricePost
   model@down@mcPre <- model@down@mcPost
   model@up@mcPre <- model@up@mcPost
-  model <- ownerToMatrix(model, preMerger = TRUE)
+  model <- ownerToMatrix(model, pre = TRUE)
   .vertical_policy_promote(model)
 }
 
@@ -365,7 +365,7 @@ setMethod("simulate_steps", "VerticalFit",
 #'   )
 #' )
 #' vertical::merger_type(result)
-#' vertical::calcPrices(result, preMerger = FALSE)
+#' vertical::calcPrices(result, pre = FALSE)
 #' @export
 setMethod("simulate", "VerticalFit",
   function(object, ownerPost = NULL, mcDelta = NULL, subset = NULL,

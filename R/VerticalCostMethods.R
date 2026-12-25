@@ -5,11 +5,11 @@
 setMethod(
   f = "calcMC",
   signature = "VertBargBertLogit",
-  definition = function(object, preMerger = TRUE) {
+  definition = function(object, pre = TRUE) {
     # Both ordinary and policy paths promote physical costs between steps.
     # The inner antitrust primitive remains anchored at its originating fit;
     # reading that primitive for a promoted pre-state would lose prior shocks.
-    if (preMerger && (!is.null(attr(object, "vertical_pre_subset", exact = TRUE)) ||
+    if (pre && (!is.null(attr(object, "vertical_pre_subset", exact = TRUE)) ||
                       !is.null(.vertical_policy_state(object)))) {
       return(list(up = object@up@mcPre, down = object@down@mcPre))
     }
@@ -17,8 +17,8 @@ setMethod(
     # is authoritative.  Delegating to the public generic keeps persistence
     # and cost-mode semantics in antitrust rather than copying them here.
     if (isTRUE(attr(object, "vertical_cost_state_initialized"))) {
-      mcUp <- as.vector(calcMC(object@up, preMerger = preMerger))
-      mcDown <- as.vector(calcMC(object@down, preMerger = preMerger))
+      mcUp <- as.vector(calcMC(object@up, pre = pre))
+      mcDown <- as.vector(calcMC(object@down, pre = pre))
       names(mcUp) <- object@up@labels
       names(mcDown) <- object@down@labels
       return(list(up = mcUp, down = mcDown))
@@ -46,11 +46,11 @@ setMethod(
       priceDownPre <- down@pricePre
     }
 
-    marginsPre <- calcMargins(object, preMerger = TRUE, level = TRUE)
+    marginsPre <- calcMargins(object, pre = TRUE, level = TRUE)
     mcDown <- -(marginsPre$down - priceDownPre + priceUpPre)
     mcUp <- -(marginsPre$up - priceUpPre)
 
-    if (!preMerger) {
+    if (!pre) {
       mcUp <- mcUp * (1 + up@mcDelta)
       mcDown <- mcDown * (1 + down@mcDelta)
     }
@@ -62,13 +62,13 @@ setMethod(
 
     isNegUpMC <- mcUp < 0
     isNegDownMC <- mcDown < 0
-    if (preMerger && any(isNegUpMC, na.rm = TRUE)) {
+    if (pre && any(isNegUpMC, na.rm = TRUE)) {
       warning(paste(
         "Negative upstream marginal costs were calibrated for the following firms:",
         paste(up@labels[isNegUpMC & !is.na(isNegUpMC)], collapse = ",")
       ))
     }
-    if (preMerger && any(isNegDownMC, na.rm = TRUE)) {
+    if (pre && any(isNegDownMC, na.rm = TRUE)) {
       warning(paste(
         "Negative downstream marginal costs were calibrated for the following firms:",
         paste(down@labels[isNegDownMC & !is.na(isNegDownMC)], collapse = ",")

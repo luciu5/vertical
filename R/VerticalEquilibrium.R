@@ -74,7 +74,7 @@
       i <- seq_along(w)
       return(rbind(equation(gaps[-i], "up"), equation(gaps[i], "down")))
     }
-    m <- calcMargins(x, preMerger = pre, level = TRUE)
+    m <- calcMargins(x, pre = pre, level = TRUE)
     cu <- (if (pre) x@up@mcPre else x@up@mcPost)[active]
     cd <- (if (pre) x@down@mcPre else x@down@mcPost)[active]
     rbind(if (x@chain_level != "retailer") equation(w - cu - m$up[active], "up"),
