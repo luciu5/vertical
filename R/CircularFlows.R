@@ -29,7 +29,9 @@
   n <- length(b$products)
   H <- Matrix::sparseMatrix(i = b$i, j = b$j, x = h[b$inside], dims = c(n, n))
   M <- Matrix::Diagonal(n) - H
-  sol <- tryCatch(as.matrix(Matrix::solve(M, cbind(rhs, rep(1, n)))),
+  aggregate <- tryCatch(.sc_market_system(H, b$market), error = function(e) NULL)
+  system <- list(M = M, aggregate = aggregate)
+  sol <- tryCatch(.sc_solve_block(system, cbind(rhs, rep(1, n))),
                   error = function(e) NULL)
   if (is.null(sol) || any(!is.finite(sol)) || any(sol[, 2] <= 0))
     stop("Nonproductive or singular production block [", b$label, "] at current prices")
@@ -47,7 +49,7 @@
     margin = if (is.na(b$uniform)) margin else b$uniform,
     amplification = amplification,
     rcond = 1 / (Matrix::norm(M, "I") * amplification), clearing_error = err)
-  list(M = M, q = q, diagnostics = diagnosis)
+  list(M = M, aggregate = aggregate, q = q, diagnostics = diagnosis)
 }
 
 # Contract only for ordering. Retain separate edge identities for flows,
@@ -82,6 +84,7 @@
     b <- list(products = ids, outside = k[!internal], inside = k[internal])
     if (!length(b$inside)) return(b)
     k <- b$inside
+    b$market <- chain$products$market[ids]
     b$label <- paste(p[ids], collapse = ", ")
     b$i <- match(input[k], ids)
     b$j <- match(output[k], ids)
@@ -109,7 +112,8 @@
        cyclic = any(vapply(parts, function(b) length(b$inside) > 0L, logical(1))))
 }
 
-.sc_clear <- function(blocks, h, y, dh = NULL, dy = NULL) {
+.sc_clear <- function(blocks, h, y, dh = NULL, dy = NULL, keep_systems = FALSE) {
+  systems <- list()
   q <- stats::setNames(as.numeric(y), blocks$products)
   x <- stats::setNames(numeric(length(h)), blocks$edges)
   dq <- dx <- NULL
@@ -126,13 +130,14 @@
     ids <- b$products
     if (length(b$inside)) {
       system <- .sc_block_system(b, h, q[ids])
+      if (keep_systems) systems[[length(systems) + 1L]] <- system
       q[ids] <- system$q
       diagnostics[[length(diagnostics) + 1L]] <- system$diagnostics
       if (derivatives) {
         # (I-H) dq = dy + dH q, with external orders already included.
         for (k in b$inside)
           dq[input[k], ] <- dq[input[k], ] + dh[k, ] * q[output[k]]
-        dq[ids, ] <- as.matrix(Matrix::solve(system$M, dq[ids, , drop = FALSE]))
+        dq[ids, ] <- .sc_solve_block(system, dq[ids, , drop = FALSE])
       }
     }
     k <- c(b$inside, b$outside)
@@ -148,6 +153,8 @@
       if (derivatives) dq[j, ] <- dq[j, ] + dx[r, ]
     }
   }
-  list(q = q, x = x, dq = dq, dx = dx,
+  result <- list(q = q, x = x, dq = dq, dx = dx,
        diagnostics = if (length(diagnostics)) do.call(rbind, diagnostics) else data.frame())
+  if (keep_systems) result$systems <- systems
+  result
 }

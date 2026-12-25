@@ -43,8 +43,6 @@
     buyers = buyers, upstream = upstream, rows = rows))
   # Store derivatives by row, restricted to controls which can affect that
   # row. A shared quote occupies one column even if several edges use it.
-  # Full quantity and flow matrices are needed for inversion and reporting,
-  # but not for iterations, disagreement payoffs or deviation checks.
   empty <- function(n) rep(list(integer()), n)
   ycols <- empty(nrow(p))
   auction_edges <- split(posted, p$market[output[posted]])
@@ -56,12 +54,12 @@
   hcols <- empty(nrow(e))
   for (k in rows) hcols[k] <- list(unique(index[k[!is.na(index[k])]]))
   qcols <- ycols
-  xcols <- empty(nrow(e))
+  xcols <- if (!isTRUE(chain$circular)) empty(nrow(e))
   if (isTRUE(chain$circular)) {
     # Cyclic paths can carry any control back to its origin. The block
     # solve propagates derivatives rather than a single reverse pass.
     qcols[which(live)] <- list(seq_along(ids))
-    xcols[used] <- list(seq_along(ids))
+    # Edge derivatives are represented by local sourcing slopes and dq.
   } else for (k in upstream) {
     i <- input[k]
     xcols[[k]] <- unique(c(qcols[[output[k]]], hcols[[k]]))
@@ -70,7 +68,7 @@
   # Unit costs also depend directly on consumed inputs, including any
   # contracts that leave a buyer's output quantity unchanged.
   profit_cols <- qcols
-  for (k in variable) {
+  if (!isTRUE(chain$circular)) for (k in variable) {
     j <- output[k]
     profit_cols[[j]] <- unique(c(profit_cols[[j]], index[k]))
   }
@@ -82,7 +80,7 @@
          seller = which(owner[cols] == p$owner[i]),
          buyer = which(beneficiary[cols] == p$owner[i]))
   })
-  edge_map <- lapply(seq_len(nrow(e)), function(k) {
+  edge_map <- if (!isTRUE(chain$circular)) lapply(seq_len(nrow(e)), function(k) {
     i <- input[k]
     j <- output[k]
     cols <- xcols[[k]]
@@ -187,6 +185,8 @@
     }
     list(cat = a[g, , drop = FALSE], edges = e[k, , drop = FALSE], k = k, j = j)
   })
+  source_plan <- .sc_source_plan(groups, index)
+  pool <- anyDuplicated(source_plan) > 0L
   auction_edges <- layout$auction_edges
   ycols <- layout$ycols
   qcols <- layout$qcols
@@ -222,10 +222,12 @@
     h <- x <- stats::setNames(numeric(nrow(e)), e$id)
     dh <- vector("list", nrow(e))
     unit <- p$cost
-    for (group in groups) {
+    if (pool) sources <- .sc_source_batch(groups, source_plan, d)
+    for (g in seq_along(groups)) {
+      group <- groups[[g]]
       k <- group$k
       j <- group$j
-      src <- .sc_source(group$cat, group$edges, d[k])
+      src <- if (pool) sources[[g]] else .sc_source(group$cat, group$edges, d[k])
       h[k] <- src$h
       if (!profits_only) {
         local <- src$jacobian %*% group$dd
@@ -285,15 +287,9 @@
       surplus[common] <- surplus[common] + offset[common]
     }
     if (!is.null(blocks)) {
-      cleared <- if (profits_only) .sc_clear(blocks, h, y) else
-        .sc_clear(blocks, h, y, expand_rows(dh, layout$hcols, e$id),
-                  expand_rows(dy, ycols, p$id))
+      cleared <- .sc_clear(blocks, h, y, keep_systems = !profits_only)
       q <- cleared$q
       x <- cleared$x
-      if (!profits_only) {
-        dq <- lapply(seq_len(nrow(p)), function(i) cleared$dq[i, ])
-        dx <- lapply(seq_len(nrow(e)), function(k) cleared$dx[k, ])
-      }
     } else {
       q <- y
       if (!profits_only) {
@@ -336,37 +332,47 @@
     }
     if (profits_only) return(profits)
 
-    derivative <- lapply(lengths(profit_cols), numeric)
-    for (i in which(lengths(qcols) > 0)) {
-      map <- product_map[[i]]
-      v <- -unit[i] * dq[[i]]
-      r <- map$yq
-      v[r] <- price[i] * dy[[i]] + v[r] + y[i] * dp[[i]]
-      derivative[[i]][map$qp] <- v
-    }
-    volume <- numeric(length(ids))
-    volume[seq_along(retail)] <- y[retail]
-    for (k in used) {
-      i <- input[k]
-      j <- output[k]
-      map <- edge_map[[k]]
-      r <- map$xp
-      derivative[[i]][r] <- derivative[[i]][r] + w[k] * dx[[k]]
-      s <- index[k]
-      if (!is.na(s)) {
-        volume[s] <- volume[s] + x[k]
-        r <- map$cost
-        derivative[[j]][r] <- derivative[[j]][r] - x[k] * gross[k]
+    if (!is.null(blocks)) {
+      slopes <- .sc_circular_slopes(blocks, cleared, layout, h, dh,
+                                    expand_rows(dy, ycols, p$id),
+                                    expand_rows(dp, ycols, p$id),
+                                    price, unit, w, gross, y, full)
+      seller <- slopes$seller
+      buyer <- slopes$buyer
+      volume <- slopes$volume
+    } else {
+      derivative <- lapply(lengths(profit_cols), numeric)
+      for (i in which(lengths(qcols) > 0)) {
+        map <- product_map[[i]]
+        v <- -unit[i] * dq[[i]]
+        r <- map$yq
+        v[r] <- price[i] * dy[[i]] + v[r] + y[i] * dp[[i]]
+        derivative[[i]][map$qp] <- v
       }
-    }
-    seller <- buyer <- numeric(length(ids))
-    for (i in which(lengths(profit_cols) > 0)) {
-      map <- product_map[[i]]
-      r <- profit_cols[[i]][map$seller]
-      seller[r] <- seller[r] + derivative[[i]][map$seller]
-      if (length(map$buyer)) {
-        r <- profit_cols[[i]][map$buyer]
-        buyer[r] <- buyer[r] + derivative[[i]][map$buyer]
+      volume <- numeric(length(ids))
+      volume[seq_along(retail)] <- y[retail]
+      for (k in used) {
+        i <- input[k]
+        j <- output[k]
+        map <- edge_map[[k]]
+        r <- map$xp
+        derivative[[i]][r] <- derivative[[i]][r] + w[k] * dx[[k]]
+        s <- index[k]
+        if (!is.na(s)) {
+          volume[s] <- volume[s] + x[k]
+          r <- map$cost
+          derivative[[j]][r] <- derivative[[j]][r] - x[k] * gross[k]
+        }
+      }
+      seller <- buyer <- numeric(length(ids))
+      for (i in which(lengths(profit_cols) > 0)) {
+        map <- product_map[[i]]
+        r <- profit_cols[[i]][map$seller]
+        seller[r] <- seller[r] + derivative[[i]][map$seller]
+        if (length(map$buyer)) {
+          r <- profit_cols[[i]][map$buyer]
+          buyer[r] <- buyer[r] + derivative[[i]][map$buyer]
+        }
       }
     }
     gradient <- stats::setNames(volume + seller, ids)
@@ -382,8 +388,8 @@
         state$requirements <- h
       }
       if (full) {
-        state$dq <- cleared$dq
-        state$dx <- cleared$dx
+        state$dq <- slopes$dq
+        state$dx <- slopes$dx
       }
     } else if (full) {
       state$dq <- expand_rows(dq, qcols, p$id)
@@ -485,7 +491,7 @@
   # Only use the reduction on uniformly certified games. Auction outcomes
   # can change with quotes, so retain their full accounting path.
   reduced <- if (!is.null(blocks) && certify && !length(auction))
-    function(fit) .sc_reduced_trials(chain, layout, groups, fit)
+    function(fit) .sc_reduced_trials(chain, layout, groups, fit, source_plan)
   list(layout = layout, evaluate = evaluate, account = account, local_trials = local_trials,
        reduced_trials = reduced,
        start = z0, owner = owner, groups = groups,

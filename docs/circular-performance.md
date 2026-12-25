@@ -4,7 +4,7 @@
 
 ## Checked strategic solves in 0.3.1.9023
 
-[Ring results](../artifacts/circular-solves.csv) · [Industry script](../ci/benchmark-industry-solves.R) · [Derivation](production-networks.md#reducing-the-unilateral-deviation-problem)
+[Ring results](../artifacts/circular-solves.csv) · [Derivation](production-networks.md#reducing-the-unilateral-deviation-problem)
 
 BBsolve still solves all prices simultaneously. After each solve the
 package tests individual and joint price changes by each owner. It now
@@ -32,29 +32,11 @@ consumer surplus and equilibrium residuals in both states. Including
 curvatures and gains, the largest absolute gap across 798 numbers was
 below 2.1e-12.
 
-The BEA-based experiments raise the first product's physical cost by 10%.
-Each industry has one product per firm, synthetic final demand and up to
-three supplier industries. The summary and detailed economies have
-different firm counts and sourcing patterns. Their timings measure
-separate scenarios and cannot isolate the effect of industry count.
-
-| Industries | Firms per industry | Contracts | Baseline (s) | Shock (s) | BB calls (pre/post) | Max residual |
-|---:|---:|---:|---:|---:|---:|---:|
-| 71 | 3 | 1,917 | 19.70 | 19.16 | 12 / 18 | 7.03e-8 |
-| 402 | 2 | 4,800 | 71.84 | 85.81 | 18 / 29 | 3.52e-8 |
-
-The detailed case had 804 products and a peak R vector heap of 467.1 MB.
-It retained a median of 35.6% of eligible input spending. These are
-synthetic partial equilibria. The full 115,353 industry links and the
-4,020-product conditional exercise below were not solved strategically.
-
 Run with the installed package and a fresh output file.
 
 ```sh
 export OPENBLAS_NUM_THREADS=1
 VERTICAL_LARGE_SOLVE=true Rscript --vanilla ci/benchmark-circular.R solves.csv 4 15 71 402
-Rscript --vanilla ci/benchmark-industry-solves.R summary
-Rscript --vanilla ci/benchmark-industry-solves.R detail
 ```
 
 ## Original timings in 0.3.1.9021 and 0.3.1.9022
@@ -130,47 +112,3 @@ VERTICAL_FLOWS_ONLY=true R_LIBS=/path/to/9022 Rscript --vanilla ci/benchmark-cir
 The script warms up Matrix before timing. Peak vector heap is the maximum
 Vcells usage reported by R's garbage collector in each phase, including
 resident objects. Measure process memory separately for deployment.
-
-## BEA-based synthetic economies
-
-[Script](../ci/benchmark-economy.R) · [Results](../artifacts/economy-benchmarks.csv) · [BEA data and assumptions](../data-raw/bea.md)
-
-These runs use the installed 0.3.1.9022 package and seed 11. Each synthetic
-firm supplies one product. The number of supplier industries retained for
-each buyer controls network density. Own-industry purchases are eligible.
-Times are seconds from individual runs on a shared Linux machine.
-
-| Industries | Products | Inputs per buyer | Contracts | Median coverage | Build | Conditional |
-|---:|---:|---:|---:|---:|---:|---:|
-| 71 | 213 | 3 | 1,917 | 45.6% | 0.43 | 0.58 |
-| 71 | 213 | All | 39,465 | 100% | 7.82 | 15.41 |
-| 402 | 1,206 | 3 | 10,800 | 35.6% | 2.46 | 3.47 |
-| 402 | 1,206 | 10 | 36,000 | 62.7% | 7.86 | 13.36 |
-| 402 | 4,020 | 3 | 120,000 | 35.6% | 8.43 | 16.59 |
-
-Coverage is the unweighted median of each industry's retained purchases
-divided by its full positive input bill in the packaged tables. Buyers
-with zero bills are omitted. Coverage measures the importance of links
-kept by the generator. Omitted spending is never redistributed across
-the retained suppliers. Use a larger input count to study transmission
-through smaller links. For example, the 71-industry network includes 28
-cyclic components with three inputs and a single connected feedback
-system with all inputs.
-
-The largest absolute difference between each product's observed input
-spending per unit and the retained bill at reference quotes was below
-5e-16. These large exercises clear flows at supplied prices. Strategic
-equilibrium requires additional computation and economic checks.
-
-The separate two-industry example uses farms and food manufacturing, two
-firms each and 16 contracts. The BB baseline plus a 10 percent increase
-in one farm's physical marginal cost took 2.35 seconds. The maximum
-normalized residual across both solves was below 1.4e-8. Prices, consumer
-demand and firm-level behavior are synthetic throughout.
-
-Reproduce all rows using a fresh output path. Omitting the environment
-variable runs the two-industry example and the default networks only.
-
-```sh
-VERTICAL_WIDE_ECONOMY=true Rscript --vanilla ci/benchmark-economy.R economy.csv
-```

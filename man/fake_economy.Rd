@@ -1,24 +1,23 @@
 \name{fake_economy}
 \alias{fake_economy}
-\alias{bea_industries}
-\title{Generate synthetic production networks using US industry purchases}
+\title{Generate a production network from direct input requirements}
 \description{
-Select industries and generate firms, products and circular input links.
-The source is the 2017 US Bureau of Economic Analysis (BEA) make and use
-tables after redefinitions in producers' prices. The package includes
-the derived data. No API key or download is required.
+Generate synthetic firms, products and circular input links from a
+matrix of industry-level requirements.
 }
 \usage{
-bea_industries(aggregation = c("summary", "detail"))
-
-fake_economy(aggregation = c("summary", "detail"), industries = NULL,
-             n_firms = 3L, n_products = 1L, max_inputs = 3L,
+fake_economy(requirements, industries = NULL,
+             n_firms = 3L, n_products = 1L, max_inputs = Inf,
              own_industry = TRUE, ownerPre = NULL, seed = NULL)
 }
 \arguments{
-\item{aggregation}{Use 71 summary industries or 402 detailed industries.}
-\item{industries}{Character vector of unique codes from \code{bea_industries()}
-in the desired order. The default uses the entire classification.}
+\item{requirements}{Square, finite, nonnegative numeric matrix, optionally
+a sparse \code{Matrix}. Rows identify suppliers and columns identify buyers.
+Use the same set of unique industry IDs for both dimensions. Entry
+\eqn{(i,j)} gives units of input from industry \eqn{i} per unit of output
+in industry \eqn{j}. Zeros omit a link.}
+\item{industries}{Unique industry IDs in the desired order. By default
+use all industries in row order.}
 \item{n_firms}{Positive number of firms per industry. Supply one count or
 one per selected industry, optionally named by industry code.}
 \item{n_products}{Positive product counts per firm. Supply a scalar, one
@@ -35,12 +34,6 @@ Repeat IDs across industries for common ownership. See \code{\link{fake_network}
 \item{seed}{Optional positive integer for reproducible market draws.}
 }
 \details{
-Each retained coefficient is an estimated purchase per dollar of buyer
-industry output. For each commodity, positive intermediate use is allocated
-across industries according to their shares of commodity production.
-The allocation includes comparable imports. It excludes used goods, scrap,
-noncomparable imports and rest-of-world adjustments. Links are neither
-observed bilateral contracts nor official BEA industry requirements.
 Filtering never redistributes omitted purchases.
 
 The model treats each retained supplier industry as a required category
@@ -67,27 +60,22 @@ Existence and convergence are not guaranteed. The model does not estimate
 firm behavior, industry output levels or macroeconomic equilibrium.
 }
 \value{
-\code{bea_industries} returns a data frame of character \code{id} and
-\code{label}. \code{fake_economy} returns a circular-enabled
+\code{fake_economy} returns a circular-enabled
 \code{\link{supply_chain}} specification with \code{seed} and
-\code{economy}. The latter stores the initial year, aggregation, filters,
+\code{economy}. The latter stores the initial filters,
 market table and supplier-to-buyer links. In the table, \code{full_bill}
 includes all positive source coefficients, \code{bill} includes only
 retained inputs and \code{unit_cost} is the synthetic reference cost.
 These fields describe the initial draw throughout subsequent shocks.
 }
-\source{
-\href{https://www.bea.gov/industry/input-output-accounts-data}{BEA input-output accounts},
-via \href{https://github.com/USEPA/useeior/tree/083e41eb53073574b3fde2fe98a3f729dc8fafc8/data}{EPA's useeior data}.
-See the \href{https://github.com/oligopod/vertical/blob/research/production-networks/data-raw/bea.md}{construction notes}.
-}
 \examples{
-head(bea_industries())
-x <- fake_economy(industries = c("111CA", "311FT"), n_firms = 2, seed = 11)
-x$economy$links
-chain_flows(x)$quantities
-fit <- specify_model(x)
-post <- simulate(fit, counterfactual(costs = c("111CA_P1" = .10)))
+ids <- c("grain", "food")
+A <- matrix(c(.10, .06, .20, .08), 2, dimnames = list(ids, ids))
+net <- fake_economy(A, n_firms = 2, seed = 11)
+net$economy$links
+chain_flows(net)$quantities
+fit <- specify_model(net)
+post <- simulate(fit, counterfactual(costs = c("grain_P1" = .10)))
 chain_state(post)$flows
 }
 \seealso{\code{\link{fake_network}}, \code{\link{supply_chain}}}
