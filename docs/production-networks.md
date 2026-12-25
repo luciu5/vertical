@@ -187,6 +187,38 @@ $b=1/2$. At $w=3$ the derivative of $(w-1.25)a/(1-ab)$ is $-1/9$.
 Holding B's output fixed instead gives $+1/12$. This reverses the
 direction of a profitable deviation despite uniform productivity.
 
+### Reducing the unilateral deviation problem
+
+In a uniformly certified game without auctions, let $R$ contain the owner's
+live products, all retail alternatives in markets where it changes a retail
+price and every supplier in the sourcing groups touched by its quotes.
+Include substitutes even when their own prices stay fixed. In the
+complement $E$, final demand and the rows of $H$ are fixed. Solve once per
+owner for the intercept and slope in
+
+$$
+q_E=(I-H_{EE})^{-1}y_E+(I-H_{EE})^{-1}H_{ER}q_R.
+$$
+
+Uniform productivity also guarantees productivity of this principal
+submatrix. In the code, a sparse solve with multiple right-hand sides
+gives the needed coefficients. Only the rows for $R$ and its customers
+are retained. Denote their output by $q_T=b+Fq_R$, inserting zero
+intercepts and identity rows for $R$. For every trial, update the affected
+choices, set $B=H_{RT}$ and solve
+
+$$
+(I-BF)q_R=y_R+B b, \qquad
+(I-BF)\dot q_R=\dot y_R+\dot B q_T.
+$$
+
+Recover $\dot q_T=F\dot q_R$. Differentiate every sale of the firm,
+including fixed-price deliveries whose volumes changed. Its own input
+prices are fixed because intrafirm transfers carry exogenous valuations.
+The resulting profit and gradient feed the original portfolio checks.
+This preserves return paths and simultaneous timing. Use full accounting
+for auctions, uncertified states or numerically sensitive reductions.
+
 ## 5. Equilibrium and disagreement
 
 Set each owner's unilateral price derivatives to zero at an interior

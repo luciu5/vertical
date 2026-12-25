@@ -18,6 +18,9 @@ test_that("a return flow reverses the local incentive at fixed retail prices", {
   game <- .sc_game(.loop_spec(), screen = TRUE)
   s <- game$evaluate()
   expect_null(game$local_trials(s)(2))
+  reduced <- game$reduced_trials(s)(2)
+  expect_equal(unname(reduced(game$start[2])[[2]]), -1/9)
+  expect_equal(unname(reduced(2.4)[[1]]), game$account(c(4, 2.4))$profits[["A"]])
   expect_equal(unname(s$gradient[2]), -1/9)
   expect_equal(unname(s$quantities["B"] * (.5 - 1.75 * .25)), 1/12)
   for (i in seq_along(game$start)) {
@@ -73,6 +76,7 @@ test_that("a shared quote can depress a captive intermediate buyer's volume", {
     k <- if (feedback) 1:4 else 1:3
     x <- supply_chain(m, p, g[k,], e[k,], circular = feedback)
     game <- .sc_game(x, screen = TRUE)
+    expect_null(game$reduced_trials)
     expect_lt(game$evaluate(30)$profits["A"], game$evaluate(2)$profits["A"])
     expect_lt(specify_model(x)@diagnostics$max_residual, 1e-7)
   }

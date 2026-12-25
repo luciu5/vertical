@@ -245,6 +245,12 @@ Amplification is the maximum row sum of the inverse clearing matrix,
 \code{rcond} the reciprocal infinity-norm condition number, and
 \code{clearing_error} the scaled residual. Near the productivity boundary
 a well-conditioned block can still require enormous gross output.
+When checking a firm's deviations, the solver can eliminate production
+equations whose coefficients and final demand are fixed. Their outputs
+still respond through the circular system. The same price probes, joint
+deviations and curvature checks apply. Networks with second-score auctions
+and numerically sensitive reductions use full accounting instead.
+
 Circular mode uses sparse block systems but can store dense price
 derivatives. Use the default for large acyclic networks.
 }
