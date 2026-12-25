@@ -97,7 +97,16 @@ Add a \code{nests} column for nested Logit.}
 be inferred from observed retail and posted prices. Provide starting
 costs for these products, holding all other primitives fixed.}
 \item{...}{Named solver controls \code{tol} and \code{gain_tol}
-(default \code{1e-7}) and \code{maxit} (default 100).}
+(default \code{1e-7}) and \code{maxit} (default 100). For networks specified from primitives, choose
+\code{solver = "newton"} (default), \code{"broyden"}, \code{"BB"}
+or \code{"fixed_point"}. The first two use \pkg{nleqslv}. The third uses
+\code{BB::BBsolve} with spectral method 2 and no simplex initialization.
+The last adds one quarter of the hyperbolic tangent of each normalized residual to
+the corresponding log price simultaneously. Convergence of this iteration
+is not guaranteed. The chosen solver applies to the baseline and subsequent
+steps, with the same tolerance and economic checks. Diagnostics record the
+solver and the number of residual evaluations across starting points,
+excluding the final equilibrium and deviation checks.}
 \item{connect}{New edge rows. A \code{share} can replace a weight or
 mean utility. It is a CES spending share or Logit unit share at reference
 prices, before simultaneous shocks. Use \code{reference_price} to

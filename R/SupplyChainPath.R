@@ -108,7 +108,7 @@ setMethod("validate_counterfactual", "SupplyChainFit", function(object, counterf
   .sc_validate_changes(counterfactual, object@model$policy)
 })
 
-.sc_apply <- function(chain, changes, preview = FALSE) {
+.sc_apply <- function(chain, changes, preview = FALSE, layout = NULL) {
   original <- chain
   p <- chain$products
   e <- chain$edges
@@ -125,6 +125,27 @@ setMethod("validate_counterfactual", "SupplyChainFit", function(object, counterf
         stop("Invalid proportional cost change")
       p$cost[i] <- ifelse(additive, p$cost[i] + value, p$cost[i] * (1 + value))
     } else p$active[i] <- FALSE
+  }
+  # A fitted network already has validated endpoints and contracts. Reuse
+  # their indices only for shocks to numerical primitives. Non-live edges
+  # go through the full validator, as they are absent from the pricing game.
+  if (!preview && !is.null(layout) && length(changes) &&
+      all(names(changes) %in% c("costs", "tariff")) &&
+      all(names(changes$tariff) %in% chain$used)) {
+    if (any(!is.finite(p$cost))) stop("Invalid product cost")
+    if (!is.null(changes$tariff)) {
+      t <- changes$tariff
+      i <- .sc_ids(names(t), e$id, "tariff")
+      if (!is.numeric(t)) stop("Tariffs must be numeric")
+      e$tariff[i] <- t
+      if (any(!is.finite(t) | t < 0 | t >= 1) ||
+          any(!is.finite(.sc_graph_price(e))))
+        stop("Invalid edge price, tariff or duty")
+    }
+    chain$products <- p
+    chain$edges <- e
+    attr(chain, "pricing_layout") <- layout
+    return(chain)
   }
   # Transfers are not inferred from an accounting identity. Moving a link
   # inside the firm needs an explicit valuation. Preserve external controls
@@ -180,7 +201,7 @@ setMethod("simulate_steps", "SupplyChainFit", function(object, last_result, step
       if (!is.null(state$kernel)) {
         .network_step(state, step@changes, list(...), object@parameters$control)
       } else {
-        chain <- .sc_apply(state$chain, step@changes)
+        chain <- .sc_apply(state$chain, step@changes, layout = state$layout)
         do.call(.sc_solve, c(list(chain), object@parameters$control))
       }
     }, error = function(err) {

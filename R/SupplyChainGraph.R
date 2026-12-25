@@ -54,6 +54,14 @@
 
 .sc_graph_price <- function(edges) edges$price / (1 - edges$tariff) + edges$duty
 
+# Encode product IDs as integers before joining. No delimiter restrictions
+# on user-supplied IDs or category names, even with repeated category labels.
+.sc_group_index <- function(categories, edges, ids) {
+  if (!nrow(edges)) return(integer())
+  match(paste(match(edges$output, ids), edges$category),
+        paste(match(categories$product, ids), categories$category))
+}
+
 .sc_graph_group <- function(categories, edges, i) {
   edges$output == categories$product[i] & edges$category == categories$category[i]
 }
@@ -178,8 +186,7 @@ supply_chain <- function(markets, products, categories = data.frame(),
                               (!bargain & e$conduct == "bargain"))
   if (any(conflict)) stop("Contract conduct conflicts with input market supply on ",
                           paste(e$id[conflict], collapse = ", "))
-  group <- rep(NA_integer_, nrow(e))
-  for (i in seq_len(nrow(g))) group[.sc_graph_group(g, e, i)] <- i
+  group <- .sc_group_index(g, e, p$id)
   if (anyNA(group)) stop("Unknown category at edge output")
   if (!all(e$conduct %in% c("posted", "outside", "internal", "cournot", "bargain")))
     stop("Unsupported edge conduct")
@@ -269,8 +276,9 @@ supply_chain <- function(markets, products, categories = data.frame(),
   if (any(ces != !is.na(e$weight) | ces == !is.na(e$meanval)) ||
       any(e$weight[ces] <= 0))
     stop("Supply exactly a positive CES weight or a Logit meanval")
+  rows_by_group <- split(which(eligible), group[eligible])
   for (i in unique(group[eligible])) {
-    choices <- e[eligible & group == i, ]
+    choices <- e[rows_by_group[[as.character(i)]], ]
     if ("cournot" %in% choices$conduct &&
         (sum(choices$conduct == "outside") != 1L ||
          !all(choices$conduct %in% c("cournot", "outside"))))

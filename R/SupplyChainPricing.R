@@ -1,10 +1,9 @@
-# Assemble the active game once. The graph order is for physical accounting,
-# never for sequencing strategic decisions.
-.sc_game <- function(chain, screen = FALSE, agreements = TRUE) {
+# Cache only indices. Re-read prices, costs, sourcing terms and tax wedges
+# at every solve. Only the path code for pure cost/tariff steps reuses this.
+.sc_layout <- function(chain) {
   p <- chain$products
   e <- chain$edges
   m <- chain$markets
-  a <- chain$categories
   live <- p$id %in% chain$live
   used <- which(e$id %in% chain$used)
   if (any(e$conduct[used] == "cournot"))
@@ -21,7 +20,6 @@
   ids <- c(if (length(retail)) paste0("retail:", p$id[retail]),
            if (length(quotes)) paste0("posted:", quotes),
            if (length(negotiated)) paste0("bargain:", e$id[negotiated]))
-  z0 <- stats::setNames(c(p$price[retail], e$price[c(first, negotiated)]), ids)
   input <- match(e$input, p$id)
   output <- match(e$output, p$id)
   owner <- c(p$owner[retail], p$owner[input[c(first, negotiated)]])
@@ -29,8 +27,98 @@
   index[posted] <- length(retail) + match(e$control[posted], quotes)
   bilateral <- length(retail) + length(quotes) + seq_along(negotiated)
   index[negotiated] <- bilateral
-  gross <- 1 / (1 - e$tariff)
   by_market <- split(final, p$market[final])
+  buyers <- match(chain$categories$product, p$id)
+  group <- .sc_group_index(chain$categories, e, p$id)
+  rows <- split(used, group[used])
+  locations <- match(group, which(live[buyers]))
+  affected <- split(locations[variable], index[variable])
+  upstream <- used[order(match(p$market[output[used]], chain$order), decreasing = TRUE)]
+  # Store derivatives by row, restricted to controls which can affect that
+  # row. A shared quote occupies one column even if several edges use it.
+  # Full quantity and flow matrices are needed for inversion and reporting,
+  # but not for iterations, disagreement payoffs or deviation checks.
+  empty <- function(n) rep(list(integer()), n)
+  ycols <- empty(nrow(p))
+  auction_edges <- split(posted, p$market[output[posted]])
+  for (market in names(by_market)) {
+    i <- by_market[[market]]
+    cols <- if (i[1L] %in% auction) unique(index[auction_edges[[market]]]) else match(i, retail)
+    ycols[i] <- list(cols)
+  }
+  hcols <- empty(nrow(e))
+  for (k in rows) hcols[k] <- list(unique(index[k[!is.na(index[k])]]))
+  qcols <- ycols
+  xcols <- empty(nrow(e))
+  for (k in upstream) {
+    i <- input[k]
+    xcols[[k]] <- unique(c(qcols[[output[k]]], hcols[[k]]))
+    qcols[[i]] <- unique(c(qcols[[i]], xcols[[k]]))
+  }
+  # Unit costs also depend directly on consumed inputs, including any
+  # contracts that leave a buyer's output quantity unchanged.
+  profit_cols <- qcols
+  for (k in variable) {
+    j <- output[k]
+    profit_cols[[j]] <- unique(c(profit_cols[[j]], index[k]))
+  }
+  beneficiary <- rep(NA_character_, length(ids))
+  beneficiary[bilateral] <- p$owner[output[negotiated]]
+  product_map <- lapply(seq_len(nrow(p)), function(i) {
+    cols <- profit_cols[[i]]
+    list(yq = match(ycols[[i]], qcols[[i]]), qp = match(qcols[[i]], cols),
+         seller = which(owner[cols] == p$owner[i]),
+         buyer = which(beneficiary[cols] == p$owner[i]))
+  })
+  edge_map <- lapply(seq_len(nrow(e)), function(k) {
+    i <- input[k]
+    j <- output[k]
+    cols <- xcols[[k]]
+    list(qx = match(qcols[[j]], cols), hx = match(hcols[[k]], cols),
+         xq = match(cols, qcols[[i]]), xp = match(cols, profit_cols[[i]]),
+         cost = match(index[k], profit_cols[[j]]))
+  })
+  list(live = live, used = used, final = final, affected = affected,
+       locations = locations,
+       auction = auction, retail = retail,
+       negotiated = negotiated, variable = variable, quotes = quotes,
+       first = first, ids = ids, input = input,
+       output = output, owner = owner, index = index,
+       bilateral = bilateral, by_market = by_market, buyers = buyers,
+       upstream = upstream, rows = rows, auction_edges = auction_edges,
+       ycols = ycols, qcols = qcols, xcols = xcols, profit_cols = profit_cols,
+       product_map = product_map, edge_map = edge_map)
+}
+
+# Assemble the active game once. The graph order is for physical accounting,
+# never for sequencing strategic decisions.
+.sc_game <- function(chain, screen = FALSE, agreements = TRUE) {
+  p <- chain$products
+  e <- chain$edges
+  m <- chain$markets
+  a <- chain$categories
+  layout <- attr(chain, "pricing_layout", exact = TRUE)
+  if (is.null(layout)) layout <- .sc_layout(chain)
+  live <- layout$live
+  used <- layout$used
+  final <- layout$final
+  auction <- layout$auction
+  retail <- layout$retail
+  negotiated <- layout$negotiated
+  variable <- layout$variable
+  quotes <- layout$quotes
+  first <- layout$first
+  ids <- layout$ids
+  input <- layout$input
+  output <- layout$output
+  owner <- layout$owner
+  index <- layout$index
+  bilateral <- layout$bilateral
+  by_market <- layout$by_market
+  buyers <- layout$buyers
+  upstream <- layout$upstream
+  z0 <- stats::setNames(c(p$price[retail], e$price[c(first, negotiated)]), ids)
+  gross <- 1 / (1 - e$tariff)
   # A monopolist can raise every price equally without losing any volume.
   # Disagreement holds surviving prices fixed, so this screen applies only
   # when solving or inverting the pricing equations.
@@ -41,10 +129,9 @@
              " without an outside good")
     }
   }
-  buyers <- match(a$product, p$id)
   groups <- lapply(which(live[buyers]), function(g) {
     j <- buyers[g]
-    k <- used[output[used] == j & e$category[used] == a$category[g]]
+    k <- layout$rows[[as.character(g)]]
     # A cost-based auction bid can lose volume when its input cost rises.
     # A simultaneous Bertrand price stays fixed in the same deviation.
     if (screen && !j %in% auction && all(e$conduct[k] == "posted")) {
@@ -64,15 +151,29 @@
     }
     list(cat = a[g, , drop = FALSE], edges = e[k, , drop = FALSE], k = k, j = j)
   })
-  # Downstream requirements reach a product before we propagate its own inputs.
-  upstream <- used[order(match(p$market[output[used]], chain$order), decreasing = TRUE)]
-  zeros <- function(rows) matrix(0, length(rows), length(ids), dimnames = list(rows, ids))
-  dw <- zeros(e$id)
-  dw[cbind(variable, index[variable])] <- 1
-  dd <- gross * dw
-  own <- outer(p$owner, owner, "==")
+  auction_edges <- layout$auction_edges
+  ycols <- layout$ycols
+  qcols <- layout$qcols
+  xcols <- layout$xcols
+  profit_cols <- layout$profit_cols
+  product_map <- layout$product_map
+  edge_map <- layout$edge_map
+  for (g in seq_along(groups)) {
+    k <- groups[[g]]$k
+    r <- which(!is.na(index[k]))
+    cols <- unique(index[k[r]])
+    dd <- matrix(0, length(k), length(cols))
+    dd[cbind(r, match(index[k[r]], cols))] <- gross[k[r]]
+    groups[[g]]$dd <- dd
+  }
+  expand_rows <- function(values, cols, labels) {
+    out <- matrix(0, length(labels), length(ids), dimnames = list(labels, ids))
+    for (i in which(lengths(cols) > 0)) out[i, cols[[i]]] <- values[[i]]
+    out
+  }
 
-  account <- function(z = z0, payments = NULL, awards = NULL) {
+  account <- function(z = z0, payments = NULL, awards = NULL, full = TRUE,
+                      profits_only = FALSE) {
     names(z) <- ids
     w <- e$price
     w[variable] <- z[index[variable]]
@@ -80,28 +181,21 @@
     price <- y <- stats::setNames(numeric(nrow(p)), p$id)
     price[retail] <- z[seq_along(retail)]
     surplus <- stats::setNames(numeric(sum(!is.na(m$alpha))), m$id[!is.na(m$alpha)])
-    dy <- zeros(p$id)
-    du <- zeros(p$id)
-    dp <- zeros(p$id)
+    dy <- dp <- lapply(lengths(ycols), numeric)
     h <- x <- stats::setNames(numeric(nrow(e)), e$id)
-    dh <- dx <- zeros(e$id)
+    dh <- vector("list", nrow(e))
     unit <- p$cost
     for (group in groups) {
       k <- group$k
       j <- group$j
       src <- .sc_source(group$cat, group$edges, d[k])
       h[k] <- src$h
-      dh[k, ] <- src$jacobian %*% dd[k, , drop = FALSE]
+      if (!profits_only) {
+        local <- src$jacobian %*% group$dd
+        for (r in seq_along(k)) dh[[k[r]]] <- local[r, ]
+      }
       # Inclusive expenditure includes the real Logit adjustment exactly once.
       unit[j] <- unit[j] + group$cat$requirement * src$P
-    }
-    # The sourcing envelope maps net contract prices to marginal costs.
-    # Auction payments are outcomes, never additional price controls.
-    if (length(auction)) {
-      for (k in used) {
-        j <- output[k]
-        du[j, ] <- du[j, ] + h[k] * dd[k, ]
-      }
     }
     for (market in names(by_market)) {
       i <- by_market[[market]]
@@ -114,9 +208,21 @@
           # A bilateral negotiation takes bids and payments as given,
           # as in the linked auction equations. Posted offers instead
           # enter the cost-based auction allocation and payment rule.
-          du[i, bilateral] <- 0
-          dy[i, ] <- result$dq %*% du[i, , drop = FALSE]
-          dp[i, ] <- result$dp %*% du[i, , drop = FALSE]
+          if (!profits_only) {
+            cols <- ycols[[i[1L]]]
+            du <- matrix(0, length(i), length(cols))
+            for (k in auction_edges[[market]]) {
+              r <- match(output[k], i)
+              cidx <- match(index[k], cols)
+              du[r, cidx] <- du[r, cidx] + h[k] * gross[k]
+            }
+            wins <- result$dq %*% du
+            paid <- result$dp %*% du
+            for (r in seq_along(i)) {
+              dy[[i[r]]] <- wins[r, ]
+              dp[[i[r]]] <- paid[r, ]
+            }
+          }
         } else {
           # Under disagreement the available set changes. Keep surviving
           # payments fixed and redistribute wins. Within an agreement
@@ -131,7 +237,7 @@
         result <- .market_bertrand(price[i], p$delta[i], m$alpha[b], m$size[b],
                                     m$outside[b], if (nested) p$nest[i],
                                     if (nested) p$sigma[i])
-        dy[i, match(i, retail)] <- result$dq
+        if (!profits_only) for (r in seq_along(i)) dy[[i[r]]] <- result$dq[r, ]
       }
       y[i] <- result$q
       surplus[market] <- result$surplus
@@ -142,41 +248,83 @@
       surplus[common] <- surplus[common] + offset[common]
     }
     q <- y
-    dq <- dy
+    if (!profits_only) {
+      dq <- lapply(lengths(qcols), numeric)
+      dx <- vector("list", nrow(e))
+      for (i in final) dq[[i]][product_map[[i]]$yq] <- dy[[i]]
+    }
     for (k in upstream) {
       i <- input[k]
       j <- output[k]
       x[k] <- h[k] * q[j]
-      dx[k, ] <- h[k] * dq[j, ] + dh[k, ] * q[j]
+      if (!profits_only) {
+        map <- edge_map[[k]]
+        flow <- numeric(length(xcols[[k]]))
+        flow[map$qx] <- h[k] * dq[[j]]
+        flow[map$hx] <- flow[map$hx] + dh[[k]] * q[j]
+        dx[[k]] <- flow
+        dq[[i]][map$xq] <- dq[[i]][map$xq] + flow
+      }
       q[i] <- q[i] + x[k]
-      dq[i, ] <- dq[i, ] + dx[k, ]
     }
 
     # Direct price receipts equal volume. The sourcing envelope gives
     # q_j * d(unit_j) = sum_e x_e * d(delivered_e) for buyer j.
     profit <- price * y - unit * q
-    derivative <- price * dy - unit * dq + y * dp
+    for (k in used) {
+      i <- input[k]
+      profit[i] <- profit[i] + w[k] * x[k]
+    }
+    profits <- tapply(profit, p$owner, sum)
+    profits <- stats::setNames(as.numeric(profits), names(profits))
+    if (profits_only) return(profits)
+
+    derivative <- lapply(lengths(profit_cols), numeric)
+    for (i in which(lengths(qcols) > 0)) {
+      map <- product_map[[i]]
+      v <- -unit[i] * dq[[i]]
+      r <- map$yq
+      v[r] <- price[i] * dy[[i]] + v[r] + y[i] * dp[[i]]
+      derivative[[i]][map$qp] <- v
+    }
+    volume <- numeric(length(ids))
+    volume[seq_along(retail)] <- y[retail]
     for (k in used) {
       i <- input[k]
       j <- output[k]
-      profit[i] <- profit[i] + w[k] * x[k]
-      derivative[i, ] <- derivative[i, ] + w[k] * dx[k, ]
-      derivative[j, ] <- derivative[j, ] - x[k] * dd[k, ]
+      map <- edge_map[[k]]
+      r <- map$xp
+      derivative[[i]][r] <- derivative[[i]][r] + w[k] * dx[[k]]
+      s <- index[k]
+      if (!is.na(s)) {
+        volume[s] <- volume[s] + x[k]
+        r <- map$cost
+        derivative[[j]][r] <- derivative[[j]][r] - x[k] * gross[k]
+      }
     }
-    volume <- as.vector(crossprod(dw, x))
-    volume[seq_along(retail)] <- y[retail]
-    gradient <- stats::setNames(volume + colSums(own * derivative), ids)
-    profits <- tapply(profit, p$owner, sum)
+    seller <- buyer <- numeric(length(ids))
+    for (i in which(lengths(profit_cols) > 0)) {
+      map <- product_map[[i]]
+      r <- profit_cols[[i]][map$seller]
+      seller[r] <- seller[r] + derivative[[i]][map$seller]
+      if (length(map$buyer)) {
+        r <- profit_cols[[i]][map$buyer]
+        buyer[r] <- buyer[r] + derivative[[i]][map$buyer]
+      }
+    }
+    gradient <- stats::setNames(volume + seller, ids)
     state <- list(quantities = q, flows = x, final = y, product_profits = profit,
-         profits = stats::setNames(as.numeric(profits), names(profits)),
+         profits = profits,
          surplus = surplus, delivered = stats::setNames(d[used], e$id[used]),
          duties = (d - w) * x, prices = z, gradient = gradient,
-         residual = gradient / volume, dq = dq, dx = dx)
+         residual = gradient / volume)
+    if (full) {
+      state$dq <- expand_rows(dq, qcols, p$id)
+      state$dx <- expand_rows(dx, xcols, e$id)
+    }
     if (length(auction)) state$payments <- price[auction]
     if (length(negotiated) && agreements) {
-      buyers <- p$owner[output[negotiated]]
-      state$buyer_derivative <- colSums(outer(p$owner, buyers, "==") *
-                                         derivative[, bilateral, drop = FALSE])
+      state$buyer_derivative <- stats::setNames(buyer[bilateral], ids[bilateral])
     }
     state
   }
@@ -190,15 +338,16 @@
         stop("Disagreement on ", id, ": ", conditionMessage(err), call. = FALSE))
       .sc_game(failed, agreements = FALSE)
     })
-    evaluate <- function(z = z0) {
-      state <- account(z)
+    evaluate <- function(z = z0, full = TRUE) {
+      state <- account(z, full = full)
       parties <- data.frame(id = e$id[negotiated], power = e$power[negotiated],
                             supplier = owner[bilateral], buyer = p$owner[output[negotiated]],
                             supplier_fallback = 0, buyer_fallback = 0)
       for (i in seq_along(fallback)) {
         other <- fallback[[i]]
         # All surviving prices stay fixed, including other negotiated prices.
-        pi0 <- other$account(state$prices[names(other$start)], state$payments)$profits
+        pi0 <- other$account(state$prices[names(other$start)], state$payments,
+                             profits_only = TRUE)
         parties$supplier_fallback[i] <- pi0[[parties$supplier[i]]]
         parties$buyer_fallback[i] <- pi0[[parties$buyer[i]]]
       }
@@ -207,7 +356,62 @@
       state
     }
   }
-  list(evaluate = evaluate, account = account, start = z0, owner = owner, groups = groups,
+  # A one-product owner selling its entire output at a single price has
+  # fixed unit cost under a unilateral deviation. With simultaneous posted
+  # prices, buyers' output stays fixed too, except for cost-based auctions.
+  # Recompute only their affected input choices. All other portfolios use
+  # the full game, including dual-use products and negotiated sales.
+  local_trials <- function(fit) {
+    unit <- p$cost
+    for (group in groups) {
+      j <- group$j
+      s <- .sc_source(group$cat, group$edges, fit$delivered[group$edges$id])
+      unit[j] <- unit[j] + group$cat$requirement * s$P
+    }
+    unique_owner <- !(duplicated(p$owner) | duplicated(p$owner, fromLast = TRUE))
+    sales <- split(used, input[used])
+    locations <- layout$locations
+    sellers <- c(retail, input[first])
+    function(i) {
+      if (length(i) != 1L || i > length(sellers)) return(NULL)
+      j <- sellers[i]
+      if (!unique_owner[j]) return(NULL)
+      k <- sales[[as.character(j)]]
+      if (i <= length(retail)) {
+        if (length(k)) return(NULL)
+        market <- p$market[j]
+        a <- by_market[[market]]
+        b <- match(market, m$id)
+        r <- match(j, a)
+        price <- fit$prices[match(a, retail)]
+        nested <- m$demand[b] == "logit_nests"
+        return(function(w) {
+          price[r] <- w
+          y <- .market_bertrand(price, p$delta[a], m$alpha[b], m$size[b],
+                                 m$outside[b], if (nested) p$nest[a], if (nested) p$sigma[a])
+          c((w - unit[j]) * y$q[r], y$q[r] + (w - unit[j]) * y$dq[r, r])
+        })
+      }
+      if (j %in% final || any(output[k] %in% auction) ||
+          anyNA(index[k]) || any(index[k] != i)) return(NULL)
+      function(w) {
+        quantity <- slope <- 0
+        for (edge in k) {
+          group <- groups[[locations[edge]]]
+          r <- match(edge, group$k)
+          d <- fit$delivered[group$edges$id]
+          d[r] <- w * gross[edge] + e$duty[edge]
+          s <- .sc_source(group$cat, group$edges, d)
+          q <- fit$quantities[group$j]
+          quantity <- quantity + s$h[r] * q
+          slope <- slope + s$jacobian[r, r] * gross[edge] * q
+        }
+        c((w - unit[j]) * quantity, quantity + (w - unit[j]) * slope)
+      }
+    }
+  }
+  list(layout = layout, evaluate = evaluate, account = account, local_trials = local_trials,
+       start = z0, owner = owner, groups = groups,
        index = index, retail = retail, auction = auction, quotes = quotes, negotiated = negotiated,
        bilateral = bilateral)
 }
@@ -238,7 +442,8 @@
 .sc_trials <- function(game, fit, i) {
   w <- fit$prices[i]
   trials <- w * c(1e-5, .25, .5, .9, 1.1, 2, 4, 20)
-  for (group in game$groups) {
+  for (g in game$layout$affected[[as.character(i)]]) {
+    group <- game$groups[[g]]
     r <- which(game$index[group$k] == i)
     if (!length(r)) next
     e <- group$edges
@@ -261,20 +466,29 @@
   z <- fit$prices
   unilateral <- setdiff(seq_along(z), game$bilateral)
   portfolios <- split(unilateral, game$owner[unilateral])
+  probes <- game$local_trials(fit)
   deviations <- lapply(names(portfolios), function(firm) {
     idx <- portfolios[[firm]]
+    probe <- probes(idx)
     base <- fit$profits[[firm]]
     best <- list(gain = 0, controls = z[idx], tolerance = gain_tol * max(1, abs(base)))
     trial <- function(values) {
-      new <- z
-      new[idx] <- values
-      state <- game$account(new)
-      gain <- state$profits[[firm]] - base
+      if (is.null(probe)) {
+        new <- z
+        new[idx] <- values
+        state <- game$account(new, full = FALSE)
+        gain <- state$profits[[firm]] - base
+        gradient <- state$gradient[idx]
+      } else {
+        point <- probe(values)
+        gain <- point[[1L]] - base
+        gradient <- point[[2L]]
+      }
       if (gain > best$gain) {
         best$gain <<- gain
-        best$controls <<- new[idx]
+        best$controls <<- stats::setNames(values, names(z)[idx])
       }
-      state$gradient[idx]
+      gradient
     }
     hessian <- matrix(0, length(idx), length(idx))
     for (j in seq_along(idx)) {
@@ -318,20 +532,27 @@
   deviations
 }
 
-.sc_solve <- function(chain, tol = 1e-7, gain_tol = 1e-7, maxit = 100L) {
+.sc_solve <- function(chain, tol = 1e-7, gain_tol = 1e-7, maxit = 100L,
+                      solver = "newton") {
+  if (!is.character(solver) || length(solver) != 1L ||
+      !solver %in% c("newton", "broyden", "BB", "fixed_point"))
+    stop("Choose solver from newton, broyden, BB or fixed_point")
   positive <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x) && x > 0
   if (!positive(tol) || !positive(gain_tol) || !positive(maxit) || maxit != floor(maxit))
     stop("Supply positive finite tol, gain_tol and a positive integer maxit")
   game <- .sc_game(chain, screen = TRUE)
   evaluate <- game$evaluate
   z <- game$start
-  residual <- function(log_prices) evaluate(exp(log_prices))$residual
+  evaluations <- 0L
+  residual <- function(log_prices) {
+    evaluations <<- evaluations + 1L
+    evaluate(exp(log_prices), full = FALSE)$residual
+  }
   errors <- character()
   if (length(z)) {
     scales <- c(1, 1.5, .6)
     for (scale in scales) {
-      root <- tryCatch(nleqslv::nleqslv(log(z * scale), residual, method = "Newton",
-                        control = list(ftol = tol / 10, maxit = maxit, stepmax = 2)),
+      root <- tryCatch(.sc_root(log(z * scale), residual, solver, tol, maxit),
                        error = identity)
       if (inherits(root, "error")) {
         errors <- c(errors, conditionMessage(root))
@@ -346,6 +567,8 @@
       stop("Simultaneous pricing solver failed: ", paste(unique(errors), collapse = " / "))
   }
   fit <- evaluate(z)
+  if (any(!is.finite(fit$residual)) || any(abs(fit$residual) > tol))
+    stop("Rejected root: final simultaneous residual exceeded tolerance")
   bargaining <- .sc_check_agreements(game, fit, gain_tol, tol)
   deviations <- .sc_checks(game, fit, gain_tol)
   curvature <- vapply(deviations, function(d) d$curvature, numeric(1))
@@ -367,10 +590,13 @@
     chain$products$price[game$auction] <- fit$payments
     fit$prices <- c(z, stats::setNames(fit$payments, paste0("retail:", names(fit$payments))))
   }
+  attr(chain, "pricing_layout") <- NULL
+  fit$layout <- game$layout
   fit$chain <- chain
   fit$diagnostics <- list(status = "candidate", max_residual = max(0, abs(fit$residual)),
                           curvature = curvature, deviations = deviations, bargaining = bargaining,
-                          tol = tol, gain_tol = gain_tol, retries = errors)
+                          tol = tol, gain_tol = gain_tol, retries = errors,
+                          solver = solver, evaluations = evaluations)
   fit
 }
 
@@ -387,7 +613,8 @@
     # The fallback for j is unchanged throughout this one-contract search.
     probe <- function(value) {
       z[i] <- value
-      row <- .sc_gains(b[j, , drop = FALSE], game$account(z, fit$payments, fit$final), i)
+      row <- .sc_gains(b[j, , drop = FALSE], game$account(z, fit$payments, fit$final,
+                                                             full = FALSE), i)
       slope <- (1 - row$power) * row$supplier_derivative / row$supplier_gain +
         row$power * row$buyer_derivative / row$buyer_gain
       c(row$log_nash, slope)

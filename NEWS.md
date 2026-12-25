@@ -1,3 +1,11 @@
+# vertical 0.3.1.9020
+
+- General network solves propagate derivatives over affected controls and
+  reuse graph indices after cost and tariff shocks. Single-product firms
+  with one posted price can often check deviations locally.
+- Use `solver` in `specify_model()` to compare Newton (default), Broyden,
+  BBsolve and damped fixed-point iteration for simultaneous pricing.
+
 # vertical 0.3.1.9019
 
 - Build multi-market supply networks with `supply_chain()` or `fake_network()`.
