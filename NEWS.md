@@ -1,3 +1,9 @@
+# vertical 0.3.1.9017
+
+- Read joint equilibrium outcomes by market or contract after sourcing changes.
+  Track prices across steps, check equilibrium conditions and examine market
+  concentration, substitution and ownership changes.
+
 # vertical 0.3.1.9016
 
 - Generate supply networks from igraph DAGs with `fake_network()`.

@@ -5,7 +5,9 @@
 #' Reads baseline and solved prices without solving the equilibrium again.
 #' Use [result_at()] to inspect one step at both tiers.
 #' @param path A `CounterfactualPath` from a `VerticalFit` or
-#'   `VerticalTradeFit`.
+#'   `VerticalTradeFit` or `SupplyChainFit`.
+#' @param market Seller market IDs. Includes final and contract sales.
+#' @param edge Contract IDs. Selectors override tier and only filter stored prices.
 #' @param tier Select downstream purchaser prices (`"down"`, the default)
 #'   or upstream prices (`"up"`).
 #' @return A product-by-step numeric matrix. Column `"0"` holds baseline
@@ -28,21 +30,30 @@
 #' path <- simulate(fit, add_step(merger, exit))
 #' vertical_path_prices(path, tier = "up")
 #' @export
-vertical_path_prices <- function(path, tier = c("down", "up")) {
+vertical_path_prices <- function(path, tier = c("down", "up"), market = NULL, edge = NULL) {
   tier <- match.arg(tier)
   if (!methods::is(path, "CounterfactualPath")) {
     stop("'path' must be a vertical CounterfactualPath")
   }
-  models <- lapply(c(list(path@initial), path@results), .network_model)
-  if (!all(vapply(models, methods::is, logical(1), "VertBargBertLogit"))) {
-    stop("'path' must be a vertical CounterfactualPath")
-  }
-  labels <- methods::slot(models[[1L]], tier)@labels
   steps <- seq_along(path@steps)
   step_names <- vapply(steps, function(i) {
     label <- attr(path@steps[[i]], "label", exact = TRUE)
     if (is.null(label)) as.character(i) else label
   }, character(1))
+  selected <- !is.null(market) || !is.null(edge)
+  if (is(path@results[[1L]], "SupplyChainResult")) {
+    states <- c(list(path@results[[1L]]@pre), lapply(path@results, methods::slot, "post"))
+    if (selected || any(vapply(states, function(s) is.null(s$kernel), logical(1)))) {
+      prices <- .network_panel(states, market, edge, if (!selected) tier)$price
+      colnames(prices) <- make.unique(c("0", step_names))
+      return(prices)
+    }
+  } else if (selected) stop("Market and edge selection requires a network path")
+  models <- lapply(c(list(path@initial), path@results), .network_model)
+  if (!all(vapply(models, methods::is, logical(1), "VertBargBertLogit"))) {
+    stop("'path' must be a vertical CounterfactualPath")
+  }
+  labels <- methods::slot(models[[1L]], tier)@labels
   prices <- matrix(NA_real_, nrow = length(labels), ncol = length(models),
                     dimnames = list(labels, make.unique(c("0", step_names))))
   for (i in seq_along(models)) {

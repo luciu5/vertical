@@ -53,6 +53,7 @@ reference:
   - fake_network
   - supply_chain
   - network_bargaining
+  - network_reports
   - ownership_graph
   - compare
   - vertical-package

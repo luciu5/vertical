@@ -4,11 +4,14 @@
 \alias{vertical_path_prices}
 \title{Read a tier's prices along a vertical counterfactual path}
 \usage{
-vertical_path_prices(path, tier = c("down", "up"))
+vertical_path_prices(path, tier = c("down", "up"), market = NULL, edge = NULL)
 }
 \arguments{
 \item{path}{A \code{CounterfactualPath} from a \code{VerticalFit} or
-\code{VerticalTradeFit}.}
+\code{VerticalTradeFit} or \code{SupplyChainFit}.}
+
+\item{market}{Seller market IDs. Includes final and contract sales.}
+\item{edge}{Contract IDs. Selectors override tier and only filter stored prices.}
 
 \item{tier}{Select downstream purchaser prices (\code{"down"}, the default)
 or upstream prices (\code{"up"}).}

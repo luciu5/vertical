@@ -157,7 +157,10 @@
 
 #' Classify the ownership change represented by a vertical model
 #'
-#' @param object A `VerticalFit`, a `VertBargBertLogit` subclass, or a
+#' For networks, new common control within a market is horizontal. Across
+#' markets a directed supply path in either state makes it vertical, even
+#' across intermediate markets. Changing links alone is not a merger.
+#' @param object A network fit or result, a `VerticalFit`, a `VertBargBertLogit` subclass, or a
 #'   `CounterfactualPath`.
 #' @return One of `"none"`, `"horizontal"`, `"vertical"`, `"hybrid"`, or
 #'   `"restructuring"`. The type follows changes in common control within or
@@ -178,12 +181,15 @@
 #' merger_type(result)
 #' @export
 merger_type <- function(object) {
+  if (is(object, "SupplyChainResult") && is.null(object@post$kernel))
+    return(.network_merger(object)$type)
+  if (is(object, "SupplyChainFit") && is.null(object@model$kernel)) return("none")
   object <- .network_model(object)
   if (methods::is(object, "CounterfactualPath")) {
     n <- length(object@results)
     if (!n) return(stats::setNames(character(), character()))
     types <- vapply(object@results, function(result) {
-      result <- .network_model(result)
+      if (is(result, "SupplyChainResult")) return(merger_type(result))
       if (!methods::is(result, "VertBargBertLogit")) {
         stop("'object' is a CounterfactualPath with a non-vertical result")
       }

@@ -1,5 +1,6 @@
 # A specification contains starting prices. A fit retains the solved state.
 # Each step has its own before/after pair, including the active graph.
+setClass("SupplyChainPath", contains = "CounterfactualPath")
 setClass("SupplyChainFit", contains = "StructuralFit")
 setClass("SupplyChainResult", slots = c(pre = "list", post = "list",
                                                 fit = "SupplyChainFit", step = "CounterfactualStep"))
@@ -199,12 +200,12 @@ setMethod("simulate", "SupplyChainFit", function(object, ownerPost, ...) {
   validate_counterfactual(object, ownerPost)
   solved <- simulate_steps(object, object, ownerPost@steps, ...)
   if (length(solved$results) == 1L) return(solved$results[[1L]])
-  new("CounterfactualPath", initial = object, steps = ownerPost@steps,
+  new("SupplyChainPath", initial = object, steps = ownerPost@steps,
       results = solved$results, diagnostics = list(fit = object))
 })
 
 setMethod("simulate", "SupplyChainResult", function(object, ownerPost, ...) {
-  path <- new("CounterfactualPath", initial = object@fit, steps = list(object@step),
+  path <- new("SupplyChainPath", initial = object@fit, steps = list(object@step),
               results = list(object), diagnostics = list(fit = object@fit))
   simulate(path, ownerPost, ...)
 })

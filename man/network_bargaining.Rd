@@ -80,7 +80,7 @@ product IDs downstream. For a policy-enabled network, inspect both
 Use \code{update} to replace the observations table or an entire margin
 column in edge order. The two-tier reporting methods use the original
 edge IDs as labels. Full-chain fits without tier policy can change sourcing links for
-all three final market models. After an edit, use \code{chain_state}
+all three final market models. See \code{\link{network_reports}}
 for network output. Negative inferred costs carry over from estimation.
 Partial pricing and tier policy require fixed links apart from linked exits.
 }
