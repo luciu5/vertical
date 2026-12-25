@@ -19,14 +19,14 @@
   force(what)
   force(baseline)
   reader <- getGeneric(what)
-  function(object, preMerger = TRUE, ...) {
-    if (!is.logical(preMerger) || length(preMerger) != 1L || is.na(preMerger))
-      stop("preMerger must be TRUE or FALSE")
-    if (baseline && !preMerger) stop("Simulate a scenario before reading post prices")
+  function(object, pre = TRUE, ...) {
+    if (!is.logical(pre) || length(pre) != 1L || is.na(pre))
+      stop("pre must be TRUE or FALSE")
+    if (baseline && !pre) stop("Simulate a scenario before reading post prices")
     dots <- list(...)
     if (!.network_view(object, dots))
-      return(reader(.network_model(object), preMerger = preMerger, ...))
-    state <- chain_state(object, pre = preMerger)
+      return(reader(.network_model(object), pre = pre, ...))
+    state <- chain_state(object, pre = pre)
     if (what %in% c("elast", "diversion", "hhi")) {
       if (what == "elast" && is.logical(dots[["market"]])) {
         dots$aggregate <- dots$market

@@ -110,7 +110,7 @@ fit <- calibrate("logit", prices = retail, shares = shares,
   ownerPreUp = c("U1", "U2"), insideSize = 35)
 policy_fit <- as_vertical_trade_fit(fit)
 result <- simulate(policy_fit, counterfactual(tariff = list(up = .02)))
-calcPrices(result, preMerger = FALSE)
+calcPrices(result, pre = FALSE)
 }
 \seealso{
 The runnable policy task in

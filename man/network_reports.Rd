@@ -18,7 +18,7 @@ For a general network, \code{calcPrices}, \code{calcMargins}, \code{calcMC},
 \code{calcProducerSurplus} return lists by seller market. Final sales use
 product IDs and input sales use contract IDs. A single market ID or a vector
 of edge IDs returns a named vector. Inactive sales have zero quantity and
-missing prices. The default \code{preMerger = TRUE} selects the state just
+missing prices. The default \code{pre = TRUE} selects the state just
 before a step. Use \code{FALSE} for its outcome. Unedited dedicated pairs
 retain their original tier reports unless a network view is requested.
 
@@ -57,7 +57,7 @@ and flags captive upstream demand without a finite optimum.
 net <- fake_network(igraph::graph_from_literal(cans -+ drinks), seed = 42)
 fit <- specify_model(net)
 result <- simulate(fit, chain_change(disconnect = net$edges$id[1]))
-margins <- calcMargins(result, preMerger = FALSE)
+margins <- calcMargins(result, pre = FALSE)
 margins[["cans"]]
-calcPrices(result, preMerger = FALSE)[["drinks"]]
+calcPrices(result, pre = FALSE)[["drinks"]]
 }

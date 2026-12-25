@@ -114,9 +114,9 @@ and government receipts.
 
 ```{r tariff-accounting}
 tariff_prices <- vertical::calcPrices(tariff_result, FALSE)
-quantity <- vertical::calcQuantities(tariff_result, preMerger = FALSE)
+quantity <- vertical::calcQuantities(tariff_result, pre = FALSE)
 costs <- vertical::calcMC(fit)
-ps <- vertical::calcProducerSurplus(tariff_result, preMerger = FALSE)
+ps <- vertical::calcProducerSurplus(tariff_result, pre = FALSE)
 duties <- .02 * tariff_prices$up * quantity
 knitr::kable(data.frame(
   product = c("one", "two", "three", "four"), quantity = quantity,
@@ -203,7 +203,7 @@ path <- vertical::simulate(
     costs = list(up = rep(-.01, 4), down = rep(0, 4))
   )
 )
-vertical::calcPrices(vertical::final_result(path), preMerger = FALSE)
+vertical::calcPrices(vertical::final_result(path), pre = FALSE)
 with(vertical::checkEquilibrium(path), table(stage, status))
 ```
 

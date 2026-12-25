@@ -59,7 +59,7 @@ tier along a path. The registered vertical models have no
 \code{calcShares()}, \code{calcQuantities()}, \code{calcRevenues()}, \code{elast()} and
 \code{diversion()} describe the downstream market. These readers accept
 \code{VerticalFit} and \code{VerticalTradeFit} for baseline results. On a solved
-vertical model, use \code{preMerger} to select the state. \code{calcPriceDelta()}
+vertical model, use \code{pre} to select the state. \code{calcPriceDelta()}
 compares prices by tier, and \code{CV()} measures the change in downstream
 consumer welfare. Both require a solved scenario.
 }

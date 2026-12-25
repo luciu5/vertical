@@ -77,7 +77,7 @@ setClass("VerticalTradeFit", contains = "VerticalFit",
 #'   ownerPreUp = c("U1", "U2"), insideSize = 35)
 #' policy_fit <- as_vertical_trade_fit(fit)
 #' result <- simulate(policy_fit, counterfactual(tariff = list(up = .02)))
-#' calcPrices(result, preMerger = FALSE)
+#' calcPrices(result, pre = FALSE)
 #' @export
 setGeneric("as_vertical_trade_fit", function(object, ...)
   standardGeneric("as_vertical_trade_fit"))
@@ -191,9 +191,9 @@ setMethod("as_vertical_trade_fit", "VerticalFit",
         capacity = capacities$down, baseline_quantity = quantity))
   })
 
-.vertical_policy_values <- function(object, preMerger) {
+.vertical_policy_values <- function(object, pre) {
   state <- .vertical_policy_state(object)
-  suffix <- if (preMerger) "Pre" else "Post"
+  suffix <- if (pre) "Pre" else "Post"
   list(tariff = state[[paste0("tariff", suffix)]],
     quota = state[[paste0("quota", suffix)]],
     capacity = state[[paste0("capacity", suffix)]],
@@ -201,21 +201,21 @@ setMethod("as_vertical_trade_fit", "VerticalFit",
     retention = lapply(state[[paste0("tariff", suffix)]], function(x) 1 - x))
 }
 
-.vertical_policy_margins <- function(object, preMerger = TRUE, level = FALSE) {
-  values <- .vertical_policy_values(object, preMerger)
-  pu <- if (preMerger) object@up@pricePre else object@up@pricePost
-  pd <- if (preMerger) object@down@pricePre else object@down@pricePost
-  cu <- if (preMerger) object@up@mcPre else object@up@mcPost
-  cd <- if (preMerger) object@down@mcPre else object@down@mcPost
+.vertical_policy_margins <- function(object, pre = TRUE, level = FALSE) {
+  values <- .vertical_policy_values(object, pre)
+  pu <- if (pre) object@up@pricePre else object@up@pricePost
+  pd <- if (pre) object@down@pricePre else object@down@pricePost
+  cu <- if (pre) object@up@mcPre else object@up@mcPost
+  cd <- if (pre) object@down@mcPre else object@down@mcPost
   up <- values$retention$up * pu - cu
   down <- values$retention$down * pd - pu - cd
   if (!level) { up <- up / pu; down <- down / pd }
   list(up = as.vector(up), down = as.vector(down))
 }
 
-.vertical_policy_demand <- function(object, preMerger) {
-  active <- .vertical_active_subset(object, preMerger)
-  s <- calcShares(object, preMerger)[active]
+.vertical_policy_demand <- function(object, pre) {
+  active <- .vertical_active_subset(object, pre)
+  s <- calcShares(object, pre)[active]
   alpha <- object@down@slopes$alpha
   nests <- if (methods::is(object@down, "LogitNests"))
     droplevels(object@down@nests[active])
@@ -292,7 +292,7 @@ setMethod("simulate_steps", "VerticalTradeFit",
 #'   a policy-enabled supply-chain fit, result or path. For a path, the
 #'   two states refer to the final step. A supply-chain fit always reports
 #'   its observed baseline.
-#' @param preMerger Whether to inspect the pre-counterfactual state.
+#' @param pre Whether to inspect the pre-counterfactual state.
 #' @return A list with `up` and `down` entries indexed by product and a
 #'   `solver` summary. The tier entries contain tariff and seller retention,
 #'   quota multiplier, capacity and physical quantity, slack, scarcity value
@@ -317,24 +317,24 @@ setMethod("simulate_steps", "VerticalTradeFit",
 #' diagnostics <- vertical_policy_diagnostics(result)
 #' diagnostics$down[c("capacity", "quantity", "shadow_value")]
 #' @export
-vertical_policy_diagnostics <- function(object, preMerger = FALSE) {
+vertical_policy_diagnostics <- function(object, pre = FALSE) {
   if (methods::is(object, "CounterfactualPath")) object <- antitrust::final_result(object)
   # A graph fit represents the observed baseline only. In a second-score
   # auction the unsimulated post slots use a different price normalization.
-  if (methods::is(object, "SupplyChainFit")) preMerger <- TRUE
+  if (methods::is(object, "SupplyChainFit")) pre <- TRUE
   if (methods::is(object, "SupplyChainFit") || methods::is(object, "SupplyChainResult"))
     object <- chain_state(object)$kernel
   if (methods::is(object, "VerticalFit")) object <- object@model
   state <- .vertical_policy_state(object)
   if (is.null(state)) stop("object does not contain vertical trade policy state")
-  values <- .vertical_policy_values(object, preMerger)
-  active <- .vertical_active_subset(object, preMerger)
-  pu <- if (preMerger) object@up@pricePre else object@up@pricePost
-  pd <- if (preMerger) object@down@pricePre else object@down@pricePost
-  foc <- .vertical_foc(.vertical_market(object, preMerger), c(pu[active], pd[active]))
+  values <- .vertical_policy_values(object, pre)
+  active <- .vertical_active_subset(object, pre)
+  pu <- if (pre) object@up@pricePre else object@up@pricePost
+  pd <- if (pre) object@down@pricePre else object@down@pricePost
+  foc <- .vertical_foc(.vertical_market(object, pre), c(pu[active], pd[active]))
   size <- object@down@mktSize
   if (is.na(size)) size <- 1
-  quantity <- calcShares(object, preMerger) * size
+  quantity <- calcShares(object, pre) * size
   result <- list()
   for (tier in c("up", "down")) {
     lambda <- values$shadow[[tier]]

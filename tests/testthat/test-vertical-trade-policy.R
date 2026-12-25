@@ -110,7 +110,7 @@ test_that("A: quota scarcity rents meet independent stationarity, feasibility an
   fit <- vertical_calibrate()
   promoted <- as_vertical_trade_fit(fit)
   original <- policy_quantities(fit@model, retail = fit@model@down@pricePre,
-    wholesale = fit@model@up@pricePre, preMerger = TRUE)
+    wholesale = fit@model@up@pricePre, pre = TRUE)
   models <- list()
   for (tier in c("up", "down")) {
     quota <- list(up = rep(Inf, 4), down = rep(Inf, 4))
@@ -135,7 +135,7 @@ test_that("A: nested and integrated multiproduct quotas retain opposite-tier tar
   for (case in c("flat_vertical", "nested_bertrand")) {
     fit <- if (case == "nested_bertrand") nested_policy_fit() else vertical_calibrate(case)
     promoted <- as_vertical_trade_fit(fit)
-    original <- policy_quantities(fit@model, retail = fit@model@down@pricePre, preMerger = TRUE)
+    original <- policy_quantities(fit@model, retail = fit@model@down@pricePre, pre = TRUE)
     quota <- list(up = rep(Inf, 4), down = c(.8, Inf, .9, Inf))
     tariff <- list(up = .05, down = 0)
     owner <- list(up = fit@model@up@ownerPre, down = c("U1", "U1", "D2", "D2"))
@@ -170,7 +170,7 @@ test_that("A: policy sequences and direct/path resume preserve original capaciti
     unname(fit@model@up@mcPre * .97 * .99), tolerance = 1e-8)
   expect_equal(unname(final_result(path)@down@mcPost),
     unname(fit@model@down@mcPre * .98 * .96), tolerance = 1e-8)
-  original <- policy_quantities(fit@model, retail = fit@model@down@pricePre, preMerger = TRUE)
+  original <- policy_quantities(fit@model, retail = fit@model@down@pricePre, pre = TRUE)
   quota <- list(up = c(.85, Inf, Inf, Inf), down = rep(Inf, 4))
   policy_expect_kkt(final_result(path), quota, original)
   continued <- simulate(path, counterfactual(quota = list(up = Inf),

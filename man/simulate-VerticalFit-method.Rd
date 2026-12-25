@@ -84,7 +84,7 @@ result <- vertical::simulate(
   )
 )
 vertical::merger_type(result)
-vertical::calcPrices(result, preMerger = FALSE)
+vertical::calcPrices(result, pre = FALSE)
 }
 \seealso{
 \code{\link[=vertical_path_prices]{vertical_path_prices()}} for tier-specific price trajectories.

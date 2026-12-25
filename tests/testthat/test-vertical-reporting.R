@@ -19,7 +19,7 @@ test_that("A: price baskets hold physical quantities fixed as inside sales chang
   expect_gt(calcPriceDelta(quota, market = TRUE)$down, 0)
   for (r in list(hybrid, tariff, quota)) {
     for (idx in c("paasche", "laspeyres")) {
-      q <- calcQuantities(r, preMerger = idx == "laspeyres")
+      q <- calcQuantities(r, pre = idx == "laspeyres")
       invisible(capture.output(report <- summary(r, market = TRUE, index = idx)))
       for (tier in c("up", "down")) {
         old <- stored_prices(fit)[[tier]]
@@ -112,7 +112,7 @@ test_that("A: auction reports use wholesale-adjusted win odds and comparable mar
     unname(100 * (1 - a$marginsDown / calcMargins(x)$down)))
   for (pre in c(TRUE, FALSE)) {
     q <- policy_quantities(x, retail = stored_prices(x, pre)$down,
-      wholesale = stored_prices(x, pre)$up, preMerger = pre)
+      wholesale = stored_prices(x, pre)$up, pre = pre)
     expect_equal(unname(calcQuantities(x, pre)), unname(q))
     expect_equal(unname(calcRevenues(x, pre)), unname(q * stored_prices(x, pre)$down))
     for (tier in c("upstream", "downstream"))

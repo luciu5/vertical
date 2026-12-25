@@ -32,9 +32,9 @@
 \alias{show,VertBargBertLogit-method}
 \title{Economic measures for vertical equilibrium models}
 \usage{
-\S4method{ownerToMatrix}{VertBargBertLogit}(object, preMerger = TRUE)
+\S4method{ownerToMatrix}{VertBargBertLogit}(object, pre = TRUE)
 
-\S4method{calcMC}{VertBargBertLogit}(object, preMerger = TRUE)
+\S4method{calcMC}{VertBargBertLogit}(object, pre = TRUE)
 
 \S4method{calcSlopes}{VertBargBertLogit}(object)
 
@@ -44,27 +44,27 @@
 
 \S4method{getNestsParms}{VertBarg2ndLogitNests}(object)
 
-\S4method{calcPrices}{VertBargBertLogit}(object, preMerger = TRUE, ...)
+\S4method{calcPrices}{VertBargBertLogit}(object, pre = TRUE, ...)
 
-\S4method{calcPrices}{VertBarg2ndLogit}(object, preMerger = TRUE, ...)
+\S4method{calcPrices}{VertBarg2ndLogit}(object, pre = TRUE, ...)
 
-\S4method{calcMargins}{VertBargBertLogit}(object, preMerger = TRUE, level = FALSE)
+\S4method{calcMargins}{VertBargBertLogit}(object, pre = TRUE, level = FALSE)
 
-\S4method{calcRevenues}{VertBargBertLogit}(object, preMerger = TRUE, market = FALSE)
+\S4method{calcRevenues}{VertBargBertLogit}(object, pre = TRUE, market = FALSE)
 
-\S4method{calcQuantities}{VertBargBertLogit}(object, preMerger = TRUE, market = FALSE)
+\S4method{calcQuantities}{VertBargBertLogit}(object, pre = TRUE, market = FALSE)
 
-\S4method{calcShares}{VertBargBertLogit}(object, preMerger = TRUE, revenue = FALSE)
+\S4method{calcShares}{VertBargBertLogit}(object, pre = TRUE, revenue = FALSE)
 
-\S4method{calcShares}{VertBarg2ndLogit}(object, preMerger = TRUE, revenue = FALSE)
+\S4method{calcShares}{VertBarg2ndLogit}(object, pre = TRUE, revenue = FALSE)
 
-\S4method{elast}{VertBargBertLogit}(object, preMerger = TRUE, market = FALSE)
+\S4method{elast}{VertBargBertLogit}(object, pre = TRUE, market = FALSE)
 
-\S4method{diversion}{VertBargBertLogit}(object, preMerger = TRUE, revenue = TRUE)
+\S4method{diversion}{VertBargBertLogit}(object, pre = TRUE, revenue = TRUE)
 
 \S4method{hhi}{VertBargBertLogit}(
   object,
-  preMerger = TRUE,
+  pre = TRUE,
   revenue = FALSE,
   insideonly = TRUE,
   tier = c("auto", "upstream", "downstream"),
@@ -77,7 +77,7 @@
 
 \S4method{calcDiagnostics}{VertBargBertLogit}(object, labels = object@down@labels)
 
-\S4method{calcProducerSurplus}{VertBargBertLogit}(object, preMerger = TRUE)
+\S4method{calcProducerSurplus}{VertBargBertLogit}(object, pre = TRUE)
 
 \S4method{HypoMonTest}{VertBargBertLogit}(object, prodIndex, ssnip, hmg = c("2023", "2010"), ...)
 
@@ -108,7 +108,7 @@
 \arguments{
 \item{object}{A vertical equilibrium object or fitted vertical model.}
 
-\item{preMerger}{Whether to evaluate the pre-counterfactual state.}
+\item{pre}{Whether to evaluate the pre-counterfactual state.}
 
 \item{digits}{Number of digits to display.}
 

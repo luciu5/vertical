@@ -54,3 +54,14 @@ absolute tolerance is 1e-6. The second-score benchmark and partial market
 examples also use the independent pre-extraction fixture above. The
 general production network and conditional benchmarks have no linked
 equivalent and retain their own tests.
+
+The Tempur Sealy cases have two independent historical runs. The original
+fixture used Debian reference BLAS. For `tempur-sealy-openblas.R`, rerun
+the same installed 0.3.1.9011 examples with OpenBLAS 0.3.29 (pthread, one
+thread) and the same R and antitrust versions. Verify the observed inputs
+against the original file, then save the five numeric fields for the six
+Tempur Sealy states keyed by fit index and pre flag. The finite-difference
+optimizer follows slightly different paths across BLAS implementations.
+All fields across all six states must agree with one complete historical
+run at the same absolute tolerance of 1e-6. The test cannot switch
+references between prices, costs, weights or scenarios.

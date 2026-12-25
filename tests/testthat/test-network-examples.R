@@ -14,6 +14,10 @@ test_that("two-tier graphs reproduce the original examples at every solved stage
   ref <- readRDS(test_path("fixtures", "vertical-9011-examples.rds"))
   expect_length(ref$tests, 94)
   expect_equal(sum(vapply(ref$tests, function(x) x$pre, logical(1))), 40)
+  # The archived optimizer took different steps under OpenBLAS. Require a
+  # single historical run to explain all six Tempur Sealy states together.
+  openblas <- dget(test_path("fixtures", "tempur-sealy-openblas.R"))
+  matches <- c(reference = TRUE, openblas = TRUE)
   fits <- lapply(ref$fits, example_network_fit)
   for (x in ref$tests) {
     fit <- fits[[x$j]]
@@ -40,11 +44,18 @@ test_that("two-tier graphs reproduce the original examples at every solved stage
       weights = if (x$pre) z$kernel@up@bargpowerPre else z$kernel@up@bargpowerPost,
       q = z$flows, ps = z$product_profits[c(u, d)], shadow = unlist(z$policy$shadowPost))
     if (!x$pre) actual$cv <- CV(object)
+    alternate <- if (x$source == "tempurSealy") openblas[[paste(x$j, x$pre)]]
     for (name in names(x$expected)) {
       a <- as.numeric(actual[[name]])
-      b <- x$expected[[name]]
-      expect_true(identical(is.na(a), is.na(b)) && all(abs(a - b) < 1e-6, na.rm = TRUE),
-                  info = paste(x$source, x$j, name))
+      agrees <- function(b) {
+        identical(is.na(a), is.na(b)) && all(abs(a - b) < 1e-6, na.rm = TRUE)
+      }
+      ok <- agrees(x$expected[[name]])
+      if (!is.null(alternate)) {
+        matches <- matches & c(ok, agrees(alternate[[name]]))
+        ok <- any(matches)
+      }
+      expect_true(ok, info = paste(x$source, x$j, name))
     }
   }
 })

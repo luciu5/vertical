@@ -42,7 +42,7 @@ NULL
 #' `calcShares()`, `calcQuantities()`, `calcRevenues()`, `elast()` and
 #' `diversion()` describe the downstream market. These readers accept
 #' `VerticalFit` and `VerticalTradeFit` for baseline results. On a solved
-#' vertical model, use `preMerger` to select the state. `calcPriceDelta()`
+#' vertical model, use `pre` to select the state. `calcPriceDelta()`
 #' compares prices by tier, and `CV()` measures the change in downstream
 #' consumer welfare. Both require a solved scenario.
 #'

@@ -5,7 +5,8 @@ test_that("readers slice one joint solution and track a lost contract across ste
   x <- result_at(path, 1)
   for (read in list(calcPrices, calcMargins, calcMC, calcShares, calcRevenues,
                     calcProducerSurplus, calcQuantities)) {
-    all <- read(x, preMerger = FALSE)
+    all <- read(x, pre = FALSE)
+    expect_equal(read(final_result(path), pre = TRUE), all)
     expect_identical(read(x, FALSE, market = "drinks"), all$drinks)
     expect_equal(read(x, FALSE, edge = "E2"), all$metal["E2"])
   }

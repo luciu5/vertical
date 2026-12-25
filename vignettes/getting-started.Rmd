@@ -98,19 +98,19 @@ Read the margins for the entire network, then select the can suppliers.
 
 ```{r}
 deal <- final_result(path)
-margins <- calcMargins(deal, preMerger = FALSE)
+margins <- calcMargins(deal, pre = FALSE)
 margins[["cans"]]
-prices <- calcPrices(deal, preMerger = FALSE)
+prices <- calcPrices(deal, pre = FALSE)
 prices[["drinks"]]
 ```
 
-The default `preMerger = TRUE` reads the state just before this deal, after
+The default `pre = TRUE` reads the state just before this deal, after
 the contract loss. The optional `market` and `edge` arguments only filter
 the report. They never freeze other prices or run another simulation.
 
 ```{r}
 stopifnot(identical(margins[["cans"]],
-                    calcMargins(deal, preMerger = FALSE, market = "cans")))
+                    calcMargins(deal, pre = FALSE, market = "cans")))
 vertical_path_prices(path, edge = links$id)
 table(checkEquilibrium(deal)$status)
 ```

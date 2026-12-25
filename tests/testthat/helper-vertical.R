@@ -141,8 +141,8 @@ make_reporting_fit <- function() {
 vertical_price_residual <- function(object) {
   active <- object@down@subset
   prices <- stored_prices(object, FALSE)
-  costs <- calcMC(object, preMerger = FALSE)
-  margins <- calcMargins(object, preMerger = FALSE, level = TRUE)
+  costs <- calcMC(object, pre = FALSE)
+  margins <- calcMargins(object, pre = FALSE, level = TRUE)
   up <- prices$up - costs$up - margins$up
   down <- prices$down - prices$up - costs$down - margins$down
   switch(object@chain_level, wholesaler = up[active], retailer = down[active],
@@ -155,15 +155,15 @@ vertical_second_score_residual <- function(object) {
   active <- down@subset
   price_up <- up@pricePost[active]
   price_down <- down@pricePost[active]
-  costs <- calcMC(object, preMerger = FALSE)
-  down@ownerPost <- ownerToMatrix(down, preMerger = FALSE)
+  costs <- calcMC(object, pre = FALSE)
+  down@ownerPost <- ownerToMatrix(down, pre = FALSE)
   meanval <- down@slopes$meanval
   meanval[active] <- meanval[active] +
     down@slopes$alpha * (price_up - down@priceOutside)
   down@slopes$meanval <- meanval
-  shares <- calcShares(down, preMerger = FALSE, revenue = FALSE)
+  shares <- calcShares(down, pre = FALSE, revenue = FALSE)
   shares <- shares[active]
-  margins_down <- calcMargins(down, preMerger = FALSE, level = TRUE)
+  margins_down <- calcMargins(down, pre = FALSE, level = TRUE)
   margins_down <- margins_down[active]
   diversion <- tcrossprod(1 / (1 - shares), shares) * shares
   diag(diversion) <- -shares
