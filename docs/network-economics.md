@@ -18,7 +18,7 @@ Two outputs can compete in the same market while using disjoint sets of inputs. 
 
 Product $i$ has constant non-input marginal cost $c_i$. Each unit of output requires $a_{jg}>0$ units of every listed category in fixed proportions. Assume unconstrained supply, price-taking cost minimization in procurement, and automatic fulfillment, even off equilibrium. These are substantive assumptions about contracts. Sellers simultaneously choose external factory-gate quotes $w_e$ and retail prices $p_k$ for their goods. A deviation holds every other quote fixed, including all retail prices during a wholesale deviation.
 
-For this note only, t denotes the ad valorem rate and u the specific duty. Buyer cost per physical unit is $d_e=(1+t_e)w_e+u_e>0$ with ad valorem and specific duties. For a nonempty $E_{jg}$, take all sums below over that set alone and use the CES unit expenditure function with positive weights and elasticity $\sigma>1$, suppressing buyer and category indices.
+Here $t$ denotes the ad valorem rate and $u$ the specific duty. Buyer cost per physical unit is $d_e=(1+t_e)w_e+u_e>0$ with ad valorem and specific duties. For a nonempty $E_{jg}$, take all sums below over that set alone and use the CES unit expenditure function with positive weights and elasticity $\sigma>1$, suppressing buyer and category indices.
 
 $$
  P=(\sum_e b_e d_e^{1-\sigma})^{1/(1-\sigma)},\quad
@@ -32,7 +32,79 @@ $$
  \partial_{w_f} h_e=\sigma h_e(s_f-\mathbf1_{e=f})(1+t_f)/d_f .
 $$
 
-The direct edge derivative is zero outside $E_{jg}$. Define the **product-by-product** matrix $H_{ij}=\sum_{e:i\to j} h_e$, with zero for an unlisted pair. For market $m$, let $F_m\subseteq I_m$ contain its products offered to final customers. For $k\in F_m$ use market size $M_m$ and slope $\alpha_m>0$.
+The direct edge derivative is zero outside $E_{jg}$.
+
+## Changes in eligible suppliers
+
+At step $s$, let $E^s$ be the active product edges. Apply disconnections $D$ and additions or restorations $A$ together,
+
+$$
+ E^{s+1}=(E^s\setminus D)\cup A.
+$$
+
+Reject conflicting edits to an ID. Recompute $E_{jg}$ from the new endpoints. The market graph used by igraph has one arc $m(i(e))\to m(j(e))$ per active edge, including parallel arcs. A change can leave the set of market pairs unchanged while changing a buyer's expenditure function. Rebuild the affected product rows and columns even in that case. Recheck acyclicity and required categories before solving. Removing the last source does not erase the physical requirement.
+
+### Logit sourcing
+
+For a category of interchangeable units, let $v_e$ denote link attractiveness, $\gamma>0$ price sensitivity and $K$ a fixed cost normalization in currency per category unit. Assume no outside source unless explicitly modeled. Suppress $j,g$ and sum only over eligible edges. Define
+
+$$
+ Z=\sum_e \exp(v_e-\gamma d_e),\quad
+ P=K-\frac{\log Z}{\gamma},\quad
+ r_e=\frac{\exp(v_e-\gamma d_e)}{Z}.
+$$
+
+Use log-sum-exp for numerical stability. The physical requirement and quote derivative are
+
+$$
+ h_e=a\,\partial_{d_e}P=a r_e,\qquad
+ \partial_{w_f}h_e=\gamma h_e(r_f-\mathbf1_{e=f})(1+t_f).
+$$
+
+The shares are fractions of units and sum to one. A standalone supplier with a separately chosen quote, fixed buyer output and no other interests has $w_f-c_f=1/[\gamma(1+t_f)(1-r_f)]$. This is unrelated to the final consumer Logit slope.
+
+**Cost accounting.** This version interprets Logit as minimizing delivered payments plus real sourcing costs. Unlike CES, its inclusive cost generally differs from the average invoice. Let
+
+$$
+ B_{jg}=a_{jg}\left(P-\sum_e r_e d_e\right)
+ =a_{jg}\left[K+\frac{1}{\gamma}\sum_e r_e(\log r_e-v_e)\right].
+$$
+
+The second equality follows by substituting the shares. Anchor $K$ to a reference cost and fix a utility location. Shares alone cannot identify cost levels. Use $c_j+\sum_g B_{jg}$ in the owner profit and $V_j$ equations below, taking $B=0$ for CES. This adjustment counts sourcing costs once. For any quote $z$, add the direct term $-\sum_j o_j q_j\sum_g\partial_z B_{jg}$ to the corresponding profit derivative with
+
+$$
+ \partial_z B_{jg}=-\sum_{e\in E_{jg}} d_e\,\partial_z h_e.
+$$
+
+For a sale to an independent buyer the seller has no direct adjustment at that buyer. Pure invoice accounting would instead require its own behavioral model and cost derivative.
+
+### Reference shares and cost changes
+
+Hold delivered prices at a common reference vector $d^*$ while specifying a new relationship. Let $I$ contain surviving incumbents, $N$ the new links with requested shares $s_n^*$ and $S=\sum_{n\in N}s_n^*$. Require $I$ nonempty, each requested share positive and $S<1$. Include any directly specified additions in the known set $I$. If no known set exists, supply primitives directly or explicitly anchor the scale. The share targets apply to the revised choice set at reference prices only.
+
+**CES.** Compute $T_I=\sum_{i\in I} b_i(d_i^*)^{1-\sigma}$. Preserve existing weights and set
+
+$$
+ b_n=\frac{s_n^*}{1-S}T_I(d_n^*)^{\sigma-1}.
+$$
+
+For one entrant this is $[s^*/(1-s^*)](P_I^*/d_n^*)^{1-\sigma}$. With no removals the unit cost ratio at reference prices is $(1-S)^{1/(\sigma-1)}$.
+
+**Logit.** Compute $Z_I=\sum_{i\in I}\exp(v_i-\gamma d_i^*)$. Preserve incumbent utilities and set
+
+$$
+ v_n=\gamma d_n^*+\log Z_I+\log s_n^*-\log(1-S).
+$$
+
+Relative to $I$, the inclusive cost change is $\log(1-S)/\gamma$. Both inversions use one denominator for all entrants, so input order is immaterial.
+
+**Optional normalization.** Let $P_0^*$ be the original reference cost and $P_1^*$ the revised cost before normalization. To hold that cost fixed, multiply all revised CES weights by $(P_0^*/P_1^*)^{1-\sigma}$ for positive costs, or add $P_0^*-P_1^*$ to the Logit normalization $K$. Both preserve the revised reference shares. CES physical input coefficients also change with scale. Store the transformation in the step history. Undoing a normalized edit requires restoring the prior primitives as well as the prior edges.
+
+On ordinary disconnection, omit the disabled term from the sum and keep surviving primitives fixed. Restoration reuses stored parameters. Treat a new required category as a separate term $a_{jg}P_{jg}$ in unit cost. For disagreement, apply the temporary exclusion without recalibrating, renormalizing costs or solving new posted prices.
+
+## Product flows and final demand
+
+Define the **product-by-product** matrix $H_{ij}=\sum_{e:i\to j} h_e$, with zero for an unlisted pair. For market $m$, let $F_m\subseteq I_m$ contain its products offered to final customers. For $k\in F_m$ use market size $M_m$ and slope $\alpha_m>0$.
 
 $$
  S_k=\frac{\exp(\delta_k-\alpha_m p_k)}
@@ -50,16 +122,16 @@ Subscripts denote partial derivatives. Compute output from buyers to suppliers. 
 
 ## Ownership and deviations
 
-Write $o_i=1$ if owner $A$ owns product $i$, zero otherwise. Define
+Let $\bar c_i=c_i+\sum_g B_{ig}$, including the Logit sourcing adjustment above. Write $o_i=1$ if owner $A$ owns product $i$, zero otherwise. Define
 
 $$
  L_e=o_i w_e-o_j d_e,\quad
- \Pi_A=\sum_k o_k p_k y_k+\sum_e L_e x_e-\sum_i o_i c_i q_i,
+ \Pi_A=\sum_k o_k p_k y_k+\sum_e L_e x_e-\sum_i o_i \bar c_i q_i,
  \qquad
- V_j=-o_j c_j+\sum_{e:i\to j} h_e(L_e+V_i).
+ V_j=-o_j \bar c_j+\sum_{e:i\to j} h_e(L_e+V_i).
 $$
 
-The upstream-to-downstream recursion gives $A$'s incremental nonretail profit from one more unit at $j$, including all induced upstream activity. Internal payments cancel except actual duties. With internal valuations exogenous to the deviation and all other procurement purely local, differentiate the flow identity or expand paths. For an external quote $f$ sold by $A$ in $G=E_{jg}$, and a retail price $p_k$ controlled by $A$ in market $m=m(k)$, the respective interior conditions are
+The upstream-to-downstream recursion gives $A$'s incremental nonretail profit from one more unit at $j$, including all induced upstream activity. Internal payments cancel except actual duties. With internal valuations exogenous to the deviation and all other procurement purely local, differentiate the flow identity or expand paths. For an external quote $f$ sold by $A$ in $G=E_{jg}$, and a retail price $p_k$ controlled by $A$ in market $m=m(k)$, the respective interior conditions for an independent buyer on the quoted edge and fixed internal valuations are
 
 $$
  0=x_f+q_j\sum_{e\in G}(L_e+V_{i(e)})\partial_{w_f} h_e,
@@ -91,7 +163,7 @@ $$
 
 for positive gains, alongside retail conditions. With fixed quantity, pure transfers and fixed disagreement, the buyer gets fraction $\lambda$ of joint gains. CES substitution and duties can break this split. A seller optimum also satisfies interior bargaining only if buyer gains are stationary there, assuming quote-independent disagreement. A seller-only objective still faces participation constraints.
 
-A DAG extension must specify the failed contract bundle. Removing a CES edge can trigger resourcing without any final diversion. Losing the last essential source can disable downstream goods recursively. Decide whether surviving weights stay fixed, which alternatives are feasible, and whether diversion follows Logit or additional evidence. For affiliates choose explicit procurement rules, such as resource-cost valuation or consolidated sourcing with opportunity costs. An arbitrary internal invoice can distort CES allocations even when payments cancel. Endogenous internal values require additional derivative terms.
+A DAG extension must specify the failed contract bundle. Removing a CES or Logit edge can trigger resourcing without any final diversion. Losing the last essential source can disable downstream goods recursively. Decide whether surviving weights stay fixed, which alternatives are feasible, and whether diversion follows Logit or additional evidence. For affiliates choose explicit procurement rules, such as resource-cost valuation or consolidated sourcing with opportunity costs. An arbitrary internal invoice can distort CES allocations even when payments cancel. Endogenous internal values require additional derivative terms.
 
 Two independent suppliers qualify even with a tiny fringe. But $\sigma(1-s)\le1$ at observed quotes precludes positive implied cost in the standalone benchmark. This local inversion failure does not establish global nonexistence. Shares alone cannot separate elasticity, cost and bargaining weight. Specify independent identifying variation or restrictions, then separately investigate finite best responses, equilibrium existence and multiplicity.
 
