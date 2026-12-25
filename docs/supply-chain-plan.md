@@ -6,6 +6,27 @@ Can the same model support posted input prices and bilateral bargaining in diffe
 
 **Working location.** Use a short-lived `research/supply-chain` branch from [vertical at 08e181f](https://github.com/oligopod/vertical/tree/08e181f0338186fc4a3b632a9b2d6bfd7af9f413) for a design review. Keep notes in `docs/`, outside the package build. Keep the existing solver and historical fixtures intact. Decide on a separate repository after the first working benchmark. A separate release makes sense if the network has its own calibration, equilibrium and simulation lifecycle and uses vertical only as a benchmark. Keep the extension in vertical if it generalizes the existing solver directly.
 
+## Economic requirements before implementation
+
+**All strategic decisions are simultaneous.** Within each step a firm chooses its controls holding other players' decisions fixed. Procurement and market clearing can adjust mechanically. No tier anticipates another tier reoptimizing. Ordering shocks or traversing the graph confers no commitment advantage. Keep successive oligopoly and equilibrium passthrough out of this specification.
+
+| Upstream mechanism | Decision and required economic closure |
+|---|---|
+| Uniform posted price | One supplier-product quote across designated buyers. Test deviations over all those sales together. |
+| Buyer-specific posted price | Supplier sets a separate unilateral quote per buyer. Check joint deviations for all controls of one owner. |
+| Nash bargaining | A bilateral agreement sets the transfer. Specify the disagreement bundle, fallback production and both parties' participation. A fallback payoff of zero is possible. |
+| Differentiated Cournot | Supplier chooses quantities. Require an explicit nonstrategic outside source for conditional Logit and CES inversion. Record its delivered price, utility or weight, availability and tariff treatment. |
+| Homogeneous Cournot | Specify responsive outside supply or a separately justified residual inverse demand. Reject fixed requirements alone or a flat import price without a boundary rule. |
+
+See [simultaneous upstream Cournot](network-economics.md#simultaneous-upstream-cournot). The initial quantity benchmark has one buyer-category and an interior residual. Defer shared supply across buyers and simultaneous downstream deviations until their allocation and feasibility rules are specified. A downstream Cournot node does not waive the input clearing requirement.
+
+### Rewiring and solver acceptance
+
+1. Identify economic alternatives, contracts, price or quantity controls and failed agreement bundles separately. A contract split that leaves rights unchanged must preserve total sourcing weight, control and disagreement behavior. Supply explicit allocation rules if a choice spans contracts. Reject ambiguous mappings.
+2. Rebuild the choice sets after applying the entire step. Check captive buyers, outside sources, eligibility, cost normalizations and ownership of every control. Determine which products can be produced, then trace demand back from surviving final sales. Remove inactive equations while keeping records for restoration. Keep a common price if any covered sale remains active.
+3. Use the same checks after a temporary bargaining breakdown. A missing essential input disables the affected output and propagates downstream under the benchmark shutdown rule. Preserve all unrelated contracts and the original solved path. Recompute mechanical clearing without repricing by other players.
+4. Evaluate residuals and curvature, then search for profitable unilateral deviations, including large increases and cuts, buyer switching ranges, boundaries and joint changes to an owner's controls. Record the best gain, trial controls and tolerance. Recheck bargaining gains and the Nash objective. Distinguish an unsupported game, a proven nonexistence result, solver failure, a rejected root, a candidate passing numerical searches and a proven equilibrium.
+
 ## Network representation
 
 **Each node is a market. Each edge connects a specific input product to a specific output product.** A market may contain several firms, each with several products. A firm can own products in multiple markets. See the [mathematical specification](network-economics.md) for the equations.
@@ -22,7 +43,7 @@ Project the edges onto their endpoint markets and deduplicate market pairs **onl
 
 ## Construction and rewiring with igraph
 
-Use `igraph` in Imports when the prototype is implemented. Keep the market, product, category and relationship tables as the authoritative state. Give each buyer product and category a fixed requirement, sourcing model and parameters. Each edge carries its own CES weight or Logit mean utility, contract ID, tariff terms and active flag. Use stable IDs across edits and saved paths.
+Use `igraph` in Imports when the prototype is implemented. Keep the market, product, category and relationship tables as the authoritative state. Give each buyer product and category a fixed requirement, sourcing model and parameters. Store CES weights or Logit mean utilities by sourcing alternative. Edges reference the alternative, control and contract, with applicable tariff terms and active status. Use stable IDs across edits and saved paths.
 
 Build a directed multigraph with [graph_from_data_frame()](https://r.igraph.org/reference/graph_from_data_frame.html). Supply all markets as vertices, including isolated ones. Derive the two market endpoints from the product IDs and retain both product IDs and the edge ID as attributes. Validate IDs before conversion. Use `igraph::is_dag()` before `igraph::topo_sort()`. Order costs upstream first and quantities in reverse. Build the graph once per topology change, outside the equilibrium iterations. Use the same construction and validation for an initial table import and incremental edits. Specified contract changes require deterministic edits. The randomized methods in `igraph::rewire()` serve a different purpose.
 
@@ -57,7 +78,7 @@ Here `tariff` is a separate proposal affecting an existing import. The switch ex
 
 ### Sourcing rules and validation
 
-- Accept exactly one of `weight` or `share` for CES and `meanval` or `share` for Logit. CES shares measure spending. Logit shares measure units. Require the applicable slope or elasticity and a Logit cost normalization. See the [entry formulas](network-economics.md#changes-in-eligible-suppliers).
+- Accept exactly one of `weight` or `share` for CES and `meanval` or `share` for Logit. CES shares measure spending. Logit shares measure units. Require the applicable slope or elasticity and a Logit cost normalization. Recheck nonnegative resource costs after edits unless the analyst explicitly chose a signed adjustment. See the [entry formulas](network-economics.md#changes-in-eligible-suppliers).
 - By default preserve incumbent primitives. Offer an explicit reference-cost-preserving variant. Report the resulting cost change at fixed prices separately from equilibrium effects.
 - Resolve reference shares once using the preceding solved state's delivered prices, before same-step shocks. Require explicit reference prices for missing quotes. An earlier tariff can therefore change the inferred entrant primitive. To compare timing with identical technology, pass the same primitive or explicit reference schedule to both paths.
 - Apply the complete proposal to a copy. Rebuild active choice sets, graph ordering, input coefficients, derivatives and disagreement sets. Reject cycles, undefined primitives, unsupported conduct or a missing essential input unless an explicit shutdown rule applies. Commit the solved state only on success. Save resolved primitives and reference values with the path.
@@ -90,7 +111,7 @@ bundle <- simulate(fit, add_step(tariff, combine_counterfactuals(merger, saving)
 ## 1. Define the game
 
 - Make all pricing and negotiations simultaneous. For each deviation, list what stays fixed, what buyers can substitute and what disappears after a breakdown. Treat equilibrium responses to a policy change separately from the changes a firm anticipates when choosing a price.
-- Distinguish markets, products, firms and contracts. Start with one posted net price per supplier product across buyers, buyer-specific tariffs, and contract-specific negotiated prices. Make price discrimination a separate variant. Track common ownership globally, including nonadjacent holdings.
+- Distinguish markets, products, firms and contracts. Specify which buyers share a quote and which contracts bargain separately. Begin with one buyer per supplier product, then test common and buyer-specific quotes separately. Track common ownership globally, including nonadjacent holdings.
 - Use constant physical marginal costs, fixed category requirements, CES or Logit sourcing within categories and final Logit demand with an outside good. Allow multiple final markets, shared inputs and products used for both consumption and production. Specify units and market sizes. A node has a sourcing or demand system and a conduct rule. List which combinations have valid objectives.
 - Allow arbitrarily small independent suppliers. Check actual alternatives for each buyer before and after ownership changes. Flag a captive posted-price monopolist with fixed requirements and no other demand response. Do not mechanically reject exclusive negotiated links, impose a share floor or treat two firms as an existence proof.
 
@@ -113,6 +134,7 @@ For each component, list observables, normalizations, parameters supplied by the
 | Technology | Physical bills of materials or category expenditures, delivered prices and output. Explain the normalization of each composite and residual value-added cost. |
 | CES | Conditional expenditure shares identify relative weights given prices and elasticity. Establish when margins identify elasticity under the actual ownership and tariff assumptions. |
 | Logit sourcing | Conditional unit shares recover relative utility at a supplied slope. Anchor the inclusive cost separately. |
+| Upstream Cournot | Verify outside-source availability, delivered price, residual share, tariff exposure and invertibility. For homogeneous inputs identify the residual schedule and boundary rules. |
 | Bargaining | Identify disagreement allocations and portfolio margins. Derive which bargaining weights or costs remain free and what pooling assumes. |
 | Network | Demonstrate rank or constructive recovery on a small fixture. Show observationally equivalent parameter sets when recovery fails. Separate recursive accounting from joint inversion. |
 
@@ -122,6 +144,11 @@ For each component, list observables, normalizations, parameters supplied by the
 |---|---|
 | One final market | Match an independent Logit merger calculation. Later compare supported models with antitrust, trade and coordination. |
 | Two posted-price suppliers | Hold composite output at one. Match analytical CES markups, including dominant-firm cases below. |
+| CES supplier removal | With elasticity 1.8 and three independent symmetric suppliers of cost one, recover price 6. Remove one and prove nonexistence using the [one-buyer CES test](network-economics.md#a-sharp-ces-test-for-rewiring). |
+| Uniform quotes | Reject both [Logit counterexamples](network-economics.md#a-simultaneous-common-price-game-without-a-finite-pure-equilibrium) using a price cut of 6 and a rise from 3 to 12 respectively. Reject an unrestricted common quote with any fixed positive captive demand in the independent benchmark. |
+| Cournot | Recover delivered and net prices from Logit and CES quantities. Check derivatives, duties, tiny residuals, and removal and restoration of the outside source. Reject a singular specification without changing timing. Test a homogeneous residual schedule separately. |
+| Contract split | Preserve quantities, prices, costs, profits and disagreement payoffs when only administrative records change. Contrast with genuine variety entry. |
+| Inactive market | Remove an intermediate product's last outlet. Verify zero input flows and no orphan equations. Restore the outlet and compare a resumed path with an uninterrupted run. |
 | Rewiring | Recover requested shares, compare cost normalizations and check sourcing derivatives for CES and Logit. Verify that an inactive edge has zero flow. |
 | Two-tier linked bargaining | Reproduce [vertical's independent fixture](https://github.com/oligopod/vertical/blob/08e181f0338186fc4a3b632a9b2d6bfd7af9f413/tests/testthat/test-independent-bargaining.R), including its 10% cost shock. Then add integration and a tariff separately. Match disagreement, timing, transfer and ownership conventions. |
 | Three tiers | Compare independent ownership, adjacent integration and skip-tier integration. Include the case where substitution at the middle tier is impossible. |
@@ -134,7 +161,7 @@ Compare analytic derivatives with centered differences at several step sizes, sc
 
 ## 5. Implementation decision
 
-Proceed first with a small R prototype for posted CES and Logit inputs and Logit retail demand, plus a separate linked bargaining benchmark. Require independent review of the equations and counterexamples before merging any solver. Add a mixed example before generalizing to arbitrary graphs. Evaluate a StructuralFit subclass with composed nodes and explicit checks for supported conduct. Reuse the existing counterfactual path interface. Defer new infrastructure, dependency changes and changes to vertical's public API.
+Begin with single-buyer posted CES and Logit inputs, Logit retail demand and a separate linked bargaining benchmark. Verify the outside-source Cournot inversions independently. Gate shared quotes, mixed bargaining and quantity games on explicit controls, feasible deviations and the rejection tests above. Require independent review of the equations and counterexamples before merging any solver. Add a mixed example before generalizing to arbitrary graphs. Evaluate a StructuralFit subclass with composed nodes and explicit checks for supported conduct. Reuse the existing counterfactual path interface. Defer new infrastructure, dependency changes and changes to vertical's public API.
 
 The eventual beverage application should compare intermediate conduct, cross-branch spillovers, adjacent versus skip-tier integration, and the interaction between an aluminum tariff and a domestic can merger. Measure the interaction as the merger effect with the tariff minus the merger effect without it. Resolve whether the three final labels denote competing products in one market or distinct markets before calibration. Clearly label illustrative parameters. Add coordinated conduct, auctions and nested sourcing only after specifying their objectives and data requirements.
 

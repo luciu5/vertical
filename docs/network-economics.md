@@ -1,4 +1,4 @@
-# Phase 0 working note — Simultaneous prices on a production DAG
+# Phase 0 working note — Simultaneous decisions on a production DAG
 
 ## Markets, products and edges
 
@@ -14,9 +14,17 @@ $$
 
 Two outputs can compete in the same market while using disjoint sets of inputs. Conversely, the same input can serve outputs in separate markets. In the [roadmap's labor examples](supply-chain-plan.md), two distinct labor services supply two distinct outputs. Equality of the services' market IDs determines labor overlap. Equality of the outputs' market IDs independently determines product overlap. The two edges remain distinct even when both pairs of IDs coincide.
 
+## What counts as a new alternative?
+
+Parallel product edges are useful for contracts. Two records can also describe the same purchasing opportunity. If an identical offer is recorded twice at unchanged terms, its contribution to the CES sum or Logit denominator doubles. With two equal suppliers this changes the recorded supplier's total share from 1/2 to 2/3. At elasticity 4 the CES cost falls by about 12.64%. At Logit slope one the inclusive cost falls by about 0.4055 per unit. Neither change is justified by a bookkeeping split.
+
+Give each economic alternative a stable identifier independent of contract and quote identifiers. Evaluate one choice term per alternative. Where splitting is genuinely equivalent and all terms are identical, preserve the sum of CES weights or the sum of exponentiated Logit mean utilities. Keep the same controlled quote and remove contracts according to the actual bargaining bundle. An independent new variety can have a new choice term. Test a record split and its reversal against unchanged prices, physical totals, profit and disagreement outcomes when the underlying rights are unchanged.
+
+In the equations below $e$ indexes an economic sourcing alternative after grouping equivalent records. An administrative split allocates its flow across records with shares summing to one. Every alternative maps to a single control or a fixed outside price. Several alternatives may share one posted price. Do not add a separate negotiated price equation for that same control.
+
 ## Conditional quantities
 
-Product $i$ has constant non-input marginal cost $c_i$. Each unit of output requires $a_{jg}>0$ units of every listed category in fixed proportions. Assume unconstrained supply, price-taking cost minimization in procurement, and automatic fulfillment, even off equilibrium. These are substantive assumptions about contracts. Sellers simultaneously choose external factory-gate quotes $w_e$ and retail prices $p_k$ for their goods. A deviation holds every other quote fixed, including all retail prices during a wholesale deviation.
+Product $i$ has constant non-input marginal cost $c_i$. Each unit of output requires $a_{jg}>0$ units of every listed category in fixed proportions. Assume unconstrained supply, price-taking cost minimization in procurement, and automatic fulfillment, even off equilibrium. These are substantive assumptions about contracts. In the posted-price benchmark sellers simultaneously choose external factory-gate quotes $w_e$ and retail prices $p_k$ for their goods. A partial derivative holds other controls fixed. An owner may jointly deviate in all its unilateral controls, holding rival choices fixed. Market clearing can change realized prices and flows. A buyer shutdown following disagreement is distinct from an option to refuse a posted price.
 
 Here $t$ denotes the ad valorem rate and $u$ the specific duty. Buyer cost per physical unit is $d_e=(1+t_e)w_e+u_e>0$ with ad valorem and specific duties. For a nonempty $E_{jg}$, take all sums below over that set alone and use the CES unit expenditure function with positive weights and elasticity $\sigma>1$, suppressing buyer and category indices.
 
@@ -78,6 +86,14 @@ $$
 
 For a sale to an independent buyer the seller has no direct adjustment at that buyer. Pure invoice accounting would instead require its own behavioral model and cost derivative.
 
+The Logit sourcing adjustment can be negative. With $r^0$ proportional to $\exp(v)$, the adjustment satisfies
+
+$$
+ B/a=K-\log(\sum_e\exp v_e)/\gamma + D_{KL}(r\Vert r^0)/\gamma .
+$$
+
+For the default interpretation as nonnegative resource costs for every positive delivered price vector, require $K\ge\log(\sum_e\exp v_e)/\gamma$. Equal delivered prices attain the lower bound. Adding alternatives can violate it. Alternatively, allow a signed productivity adjustment explicitly and check the interpretation of welfare. Preserve the original normalization in disagreement calculations.
+
 ### Reference shares and cost changes
 
 Hold delivered prices at a common reference vector $d^*$ while specifying a new relationship. Let $I$ contain surviving incumbents, $N$ the new links with requested shares $s_n^*$ and $S=\sum_{n\in N}s_n^*$. Require $I$ nonempty, each requested share positive and $S<1$. Include any directly specified additions in the known set $I$. If no known set exists, supply primitives directly or explicitly anchor the scale. The share targets apply to the revised choice set at reference prices only.
@@ -120,7 +136,56 @@ $$
 
 Subscripts denote partial derivatives. Compute output from buyers to suppliers. The inverse is a finite path sum by acyclicity, since ordering products by market makes $H$ strictly block upper triangular. Each supplying product accumulates its own deliveries across all buyers. This proves conditional flow uniqueness only.
 
-## Ownership and deviations
+## Simultaneous upstream Cournot
+
+A supplier chooses a quantity. Rival strategic quantities, posted prices, negotiated terms and downstream strategic choices stay fixed during its deviation. Market-clearing prices and allocations can change. The graph orders physical calculations only. Never substitute a downstream equilibrium response or a downstream marginal revenue schedule into the supplier's objective. This applies even when downstream firms also choose quantities.
+
+### Differentiated inputs
+
+Consider one buyer-category with fixed requirement $Y=a_{jg}q_j>0$ during the supplier deviation. Each strategic supplier delivers $x_i$ to this buyer. With no outside supply, conditional CES demand is invariant to proportional changes in delivered prices and Logit demand to a common additive shift. In both cases quantities fail to identify absolute prices. For CES, invert delivered prices before applying the tariff map. Specific duties need not preserve homogeneity in net quotes.
+
+**Require an explicit outside sourcing option for these two systems.** Use a nonstrategic source 0 available at a supplied finite delivered price $d_0$, with positive weight or finite utility and the ability to fill residual requirements. It participates in cost, input flow and tariff accounting but has no strategic equation. Neither a small strategic rival nor the consumer outside good provides this price anchor. Do not insert a synthetic share. A differently specified inverse demand would require its own identification and clearing argument.
+
+For Logit require $x_i>0$ and $x_0=Y-\sum_i x_i>0$. With mean utilities on the same scale,
+
+$$
+ d_i=d_0+\frac{v_i-v_0-\log(x_i/x_0)}{\gamma},
+ \qquad
+ \frac{\partial d_i}{\partial x_k}
+ =-\frac{1}{\gamma}\left(\frac{\mathbf1_{i=k}}{x_i}+\frac1{x_0}\right).
+$$
+
+For CES take $d_0>0$, $b_0>0$, $x_i>0$ and define $\rho=(\sigma-1)/\sigma$. Substituting $x_i=Y b_i(P/d_i)^\sigma$ in the expenditure function gives
+
+$$
+ A=\sum_{i\ne0} b_i^{1/\sigma}(x_i/Y)^\rho,\qquad
+ s_0=1-A>0,\qquad
+ P=d_0(s_0/b_0)^{1/(\sigma-1)}.
+$$
+
+$$
+ d_i=P(Yb_i/x_i)^{1/\sigma},\qquad
+ x_0=Yb_0(P/d_0)^\sigma,\qquad
+ \frac{\partial d_i}{\partial x_k}
+ =-\frac{d_i}{\sigma}\left(\frac{\mathbf1_{i=k}}{x_i}
+ +\frac{s_k}{s_0 x_k}\right).
+$$
+
+Here $s_k=b_k^{1/\sigma}(x_k/Y)^\rho$ is an expenditure share. CES quantities generally do not sum to $Y$. In either model recover $w_i=(d_i-u_i)/(1+t_i)$ with $1+t_i>0$. With independent single-product suppliers and constant cost the interior condition is
+
+$$
+ 0=w_i-c_i+\frac{x_i}{1+t_i}\frac{\partial d_i}{\partial x_i}.
+$$
+
+For multiple owned varieties differentiate all owned receipts and costs. If a downstream decision changes $Y$, differentiate the clearing prices with respect to that decision as well. The posted-price retail equation below cannot be reused when wholesale prices clear endogenously.
+
+### Homogeneous inputs and feasibility
+
+With a fixed one-for-one requirement $Y$, use an outside supply schedule $S_0(d)$ and solve $S_0(d)=Y-\sum_i x_i$. On a strictly increasing differentiable segment with positive slope, the inverse slope is $-1/S'_0(d)$. A constant-price import source alone gives a flat price while imports are positive and needs a boundary rule when imports vanish. Require a specified residual inverse demand or responsive outside supply and explicit treatment of excess supply, rationing and capacity limits. The differentiated formulas do not apply.
+
+The formulas above describe interior clearing. They do not define a complete game for arbitrary deviations. In the conditional benchmark, restrict deviations to feasible quantities with a positive residual and admissible net prices. Check limiting profits near the boundary. Shared feasibility constraints imply a constrained game. Before solving a joint network, specify payoffs for overdelivery or a joint feasibility rule for every player, including downstream deviations that reduce requirements below committed deliveries. Check rank and conditioning of the clearing system after each edit and in every required disagreement state. Flag unsupported states explicitly. A positive but tiny residual is admissible and can make derivatives very large. A numerical failure is not evidence of nonexistence.
+
+## Ownership and deviations under posted prices
 
 Let $\bar c_i=c_i+\sum_g B_{ig}$, including the Logit sourcing adjustment above. Write $o_i=1$ if owner $A$ owns product $i$, zero otherwise. Define
 
@@ -141,6 +206,27 @@ $$
 $$
 
 Include rival retail goods in the sum because they may use affiliated inputs. For the baseline common quote across external customers, sum these edge derivatives before setting the result to zero. The single-edge condition applies only to a separately controlled price. Joint optimality still requires checking simultaneous deviations in all the owner's controls, boundaries and participation.
+
+### Portfolio derivative and bargaining
+
+For any wholesale control $z$ holding retail prices and primitives fixed, collect the induced output changes through $V_i$ to obtain
+
+$$
+ D_z\Pi_A=\sum_e x_e(o_i w'_e-o_j d'_e)
+ +\sum_e q_j(L_e+V_i)h'_e
+ -\sum_j o_j q_j\sum_g B'_{jg}.
+$$
+
+Primes denote derivatives with respect to $z$. For a buyer bargaining over one input $f$ in category $G$ at output $j$, the sourcing envelope gives
+
+$$
+ D_{w_f}\Pi_B=-(1+t_f)x_f+
+ q_j\sum_{e\in G}(o_{i(e)}w_e+V_{i(e)})\partial_{w_f}h_e.
+$$
+
+This assumes all other quotes stay fixed and the buyer does not own the seller. The sum vanishes without upstream interests. For each party subtract any derivative of disagreement profits if the control survives on other links.
+
+This expression includes the Logit cost derivative exactly once. Use the tariff map for all edges sharing the control. In a mixed game account for any induced changes in clearing prices. For a joint deviation changing retail prices as well, include retail receipts and final demand responses.
 
 ## Four reductions
 
@@ -163,9 +249,13 @@ $$
 
 for positive gains, alongside retail conditions. With fixed quantity, pure transfers and fixed disagreement, the buyer gets fraction $\lambda$ of joint gains. CES substitution and duties can break this split. A seller optimum also satisfies interior bargaining only if buyer gains are stationary there, assuming quote-independent disagreement. A seller-only objective still faces participation constraints.
 
-A DAG extension must specify the failed contract bundle. Removing a CES or Logit edge can trigger resourcing without any final diversion. Losing the last essential source can disable downstream goods recursively. Decide whether surviving weights stay fixed, which alternatives are feasible, and whether diversion follows Logit or additional evidence. For affiliates choose explicit procurement rules, such as resource-cost valuation or consolidated sourcing with opportunity costs. An arbitrary internal invoice can distort CES allocations even when payments cancel. Endogenous internal values require additional derivative terms.
+Remove precisely the contracts in the failed agreement. Preserve available alternatives and their primitives. For a lost essential category, stop the affected product, propagate lost supply forward, then recompute consumer diversion and source requirements at surviving strategic decisions. Trace positive demand backward. A supplier with no remaining use has zero flow. Suppress only equations for controls with no surviving exposure, mark their prices unidentified and omit zero-gain negotiations from the log objective. Retain the original state for restoration.
 
-Two independent suppliers qualify even with a tiny fringe. But $\sigma(1-s)\le1$ at observed quotes precludes positive implied cost in the standalone benchmark. This local inversion failure does not establish global nonexistence. Shares alone cannot separate elasticity, cost and bargaining weight. Specify independent identifying variation or restrictions, then separately investigate finite best responses, equilibrium existence and multiplicity.
+With fixed quantity, no portfolio spillovers, fixed disagreement and a pure ad valorem tariff, the seller's derivative is $x_f$ and the buyer's is $-(1+t_f)x_f$. Hence $\lambda G_S=(1-\lambda)G_B/(1+t_f)$. Substitution or surviving portfolio interests require the full derivatives. Validate positive gains, boundary solutions and global optimality over feasible agreements.
+
+For integrated links remove bilateral bargaining. Specify the sourcing valuation separately from the invoice. For a fixed valuation benchmark use a supplied resource cost independent of accounting transfers. Varying a bookkeeping entry must leave physical choices unchanged. For endogenous opportunity costs derive the additional terms before admitting the model. Keep actual duties explicit. Restore external terms after divestiture.
+
+Allow a tiny independent fringe subject to equilibrium checks. But $\sigma(1-s)\le1$ at observed quotes precludes positive implied cost in the standalone benchmark. This local inversion failure does not establish global nonexistence. Shares alone cannot separate elasticity, cost and bargaining weight. Specify independent identifying variation or restrictions, then separately investigate finite best responses, equilibrium existence and multiplicity.
 
 ## Independent check of skip-tier incentives
 
@@ -176,3 +266,64 @@ y(p)[p-3+0.5h(w)(w-1)].
 $$
 
 At $w=2,p=4$, the wholesale derivative is zero. The retail derivative falls from 25 under separate ownership to 18.75 under common ownership because each extra retail sale earns 0.25 upstream and the retail demand slope is −25. At $w=2.2,p=4.1$, the integrated derivatives are −2.38003 and 13.97123 respectively. Centered differences with step 0.00001 agree with both analytical derivatives within 0.0000001 at both points. These are incentives at given prices, not solved merger effects.
+
+## A sharp CES test for rewiring
+
+Consider one buyer with fixed positive composite demand, $n\ge2$ independent single-product suppliers, positive weights and costs, no duties, no outside supply and no other uses of their quotes. In this conditional posted-price game a unique finite pure equilibrium exists exactly when
+
+$$
+ \sigma > n/(n-1).
+$$
+
+The markup equation requires $s_i<1-1/\sigma$ for every supplier. Adding up gives necessity. For sufficiency, write
+
+$$
+ w_i(s)=\frac{c_i}{1-1/[\sigma(1-s)]},\qquad
+ P_i(s)=w_i(s)(s/b_i)^{1/(\sigma-1)}.
+$$
+
+On the admissible interval, $P_i$ increases continuously from zero to infinity. At a common index $P$, the inverse shares sum to a strictly increasing function from zero to $n(1-1/\sigma)$. It crosses one exactly once under the stated condition. Each price is globally optimal because, holding rivals fixed, $\sigma(1-c_i/w_i)(1-s_i(w_i))$ rises strictly from zero to $\sigma$ above cost, and the profit derivative changes sign when this expression crosses one.
+
+With $\sigma=1.8$, three symmetric firms with cost one each post 6. Remove one supplier. Both survivors would need shares below 4/9, which cannot sum to one. The graph remains valid and connected. Report a proven failure of equilibrium existence in this special case. Do not generalize this screen to multiproduct ownership, multiple buyers sharing a price, or bargaining.
+
+## A simultaneous common-price game without a finite pure equilibrium
+
+The uniform-price model uses one posted price per supplier product across buyers. Consider two independent suppliers with identical constant cost $c>0$, each posting one price to two buyers. Each buyer needs one physical unit at fixed retail prices. Assume full procurement, no tariffs, no price caps and no outside source. The Logit sourcing slope is one. With equal quotes, buyer 1's probabilities for A and B are 0.99 and 0.01. Buyer 2 has the reverse. Equivalently, the utility advantages for A are $\pm\log 99$.
+
+Write $d=w_A-w_B$ and $Q(d)$ for A's total sales. B sells $2-Q(d)$. Let $F(d)=-Q'(d)>0$. At any finite pure equilibrium both suppliers have interior positive markups, since pricing above cost always gives positive profits and every finite price has positive sales. The first-order conditions imply
+
+$$
+ w_A-c=Q(d)/F(d),\qquad w_B-c=(2-Q(d))/F(d).
+$$
+
+Subtract to obtain $d=2[Q(d)-1]/F(d)$. Since $Q$ is strictly decreasing and $Q(0)=1$, the two sides have opposite signs for every nonzero $d$. Thus only equal prices can be candidates. At equality $F(0)=0.0198$ and both markups are $1/0.0198=50.50505$. Each supplier's own second derivative of profit is $-0.0396$ because $Q''(0)=0$. Both prices are strict local best responses.
+
+If A cuts its quote by 6 while B holds fixed, A's shares become 0.999975 and 0.802957. Its profit rises from 50.50505 to 80.23958. This eliminates the sole candidate. No finite pure equilibrium exists in this fixed-output pricing game. The calculation also rejects a full-network candidate at which those quantities obtain. A proof about every possible equilibrium of a larger model with endogenous output would require a separate argument.
+
+### Reproduce the deviation in R
+
+```r
+advantage <- c(log(99), -log(99))
+q <- function(d) sum(plogis(advantage - d))
+markup <- 1 / (2 * .99 * .01)
+profit <- function(d) (markup + d) * q(d)
+c(before = profit(0), after = profit(-6))
+stopifnot(profit(-6) > profit(0), profit(-.01) < profit(0),
+          profit(.01) < profit(0))
+```
+
+This is a regression case for rejecting a spurious equilibrium. Do not impose a share floor. Search for profitable deviations across economically distinct price ranges, including where each buyer changes preferred supplier. Record a found deviation and its profit gain. A search that finds none is a diagnostic unless backed by a sufficient optimality result. Keep buyer-specific posted prices as an explicit alternative game.
+
+### A profitable price increase in a complete network
+
+Now consider two final markets. A supplies both buyers at 3. Each buyer has a distinct competing supplier quoting 5. Logit sourcing has slope one, unit input requirements, no duties, $K=12$, and A's shares are $r=(0.25,0.999999)$. Set the competing suppliers' utilities to zero and A's mean utilities to $-2+\log(r_j/(1-r_j))$. At buyer outputs $q=(8,1)$ use
+
+$$
+ c_A=3-\frac{\sum_j q_j r_j}{\sum_j q_j r_j(1-r_j)},\qquad c_{B_j}=5-1/r_j.
+$$
+
+Give each buyer an independent final market of size twice its output and a final demand slope of one. Set the retail price two above unit cost and mean utility equal to the price. Retail shares are one half. Each supplier and retailer satisfies its own first-order condition with negative own curvature. At a trial quote $w$, A's share at buyer $j$ becomes $r_j/[r_j+(1-r_j)\exp(w-3)]$. This gives A a cost of 1.000002, own profit curvature of −1.500006 at 3, and a profit increase from 5.999992 to 10.915200 at 12. This rejects that candidate without ruling out other equilibria.
+
+### Captive demand
+
+The roadmap's cans example is valid as a network. It fails as an unrestricted independent posted-price game if Y has positive output and must buy from B at every price. That one relationship makes B's profit unbounded as its common price rises, even if X can switch to A. Test all buyers after each edit. A negotiated price, an explicit outside option or a different commitment rule each changes this conclusion through a different economic mechanism.
