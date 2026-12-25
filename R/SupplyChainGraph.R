@@ -62,6 +62,75 @@
         paste(match(categories$product, ids), categories$category))
 }
 
+# Validate eligible groups without constructing a data frame and a dense
+# sourcing Jacobian for each one. Keep the scalar check for small networks
+# and boundary cases so its diagnostics and normalization tolerances apply.
+.sc_validate_sources <- function(g, e, group, eligible) {
+  k <- which(eligible)
+  if (!length(k)) return(invisible(NULL))
+  id <- group[k]
+  ids <- unique(id)
+  if (length(ids) >= 128L && !any(e$conduct[k] == "cournot")) {
+    d <- .sc_graph_price(e)[k]
+    for (model in c("ces", "logit")) {
+      at <- which(g$model[id] == model)
+      if (!length(at)) next
+      rows <- k[at]
+      cats <- unique(id[at])
+      j <- match(id[at], cats)
+      slope <- g$elasticity[cats]
+      a <- g$requirement[cats]
+      price <- d[at]
+      total <- function(x) as.vector(rowsum(x, j, reorder = FALSE))
+      # Find maxima in category order. This works for unsorted contracts
+      # and choice sets of different sizes.
+      peak <- function(x) {
+        ix <- order(j, -x, method = "radix")
+        x[ix[!duplicated(j[ix])]]
+      }
+      if (model == "ces") {
+        z <- log(e$weight[rows]) + (1 - slope[j]) * log(price)
+      } else {
+        mu <- e$meanval[rows]
+        high <- peak(mu)
+        bound <- (high + log(total(exp(mu - high[j])))) / slope
+        if (any(!g$signed[cats] &
+                g$K[cats] < bound - 1e-12 * pmax(1, abs(bound))))
+          stop("Logit K permits negative resource costs. Increase K or specify signed = TRUE.")
+        z <- mu - slope[j] * price
+      }
+      if (any(!is.finite(z))) stop("Non-finite sourcing log weights.")
+      high <- peak(z)
+      w <- exp(z - high[j])
+      den <- total(w)
+      share <- w / den[j]
+      inclusive <- high + log(den)
+      if (model == "ces") {
+        P <- exp(inclusive / (1 - slope))
+        h <- a[j] * share * P[j] / price
+        B <- 0
+      } else {
+        P <- g$K[cats] - inclusive / slope
+        h <- a[j] * share
+        B <- a * (P - total(share * price))
+      }
+      if (any(!is.finite(P)) || any(!is.finite(B)) || any(!is.finite(h)))
+        stop("Non-finite sourcing cost or quantity.")
+    }
+    return(invisible(NULL))
+  }
+  sets <- split(k, match(id, ids))
+  for (r in seq_along(ids)) {
+    choices <- e[sets[[r]], , drop = FALSE]
+    if ("cournot" %in% choices$conduct &&
+        (sum(choices$conduct == "outside") != 1L ||
+         !all(choices$conduct %in% c("cournot", "outside"))))
+      stop("Cournot sourcing requires exactly one available outside source")
+    .sc_source(g[ids[r], ], choices, .sc_graph_price(choices))
+  }
+  invisible(NULL)
+}
+
 .sc_graph_group <- function(categories, edges, i) {
   edges$output == categories$product[i] & edges$category == categories$category[i]
 }
@@ -343,15 +412,7 @@ supply_chain <- function(markets, products, categories = data.frame(),
   if (any(ces != !is.na(e$weight) | ces == !is.na(e$meanval)) ||
       any(e$weight[ces] <= 0))
     stop("Supply exactly a positive CES weight or a Logit meanval")
-  rows_by_group <- split(which(eligible), group[eligible])
-  for (i in unique(group[eligible])) {
-    choices <- e[rows_by_group[[as.character(i)]], ]
-    if ("cournot" %in% choices$conduct &&
-        (sum(choices$conduct == "outside") != 1L ||
-         !all(choices$conduct %in% c("cournot", "outside"))))
-      stop("Cournot sourcing requires exactly one available outside source")
-    .sc_source(g[i, ], choices, .sc_graph_price(choices))
-  }
+  .sc_validate_sources(g, e, group, eligible)
   chain <- structure(list(markets = m, products = p, categories = g, edges = e,
                  order = markets_order, live = p$id[live], used = e$id[used]),
             class = "SupplyChainDAG")

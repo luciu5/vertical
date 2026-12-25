@@ -113,7 +113,20 @@ the corresponding log price simultaneously. Convergence of this iteration
 is not guaranteed. The chosen solver applies to the baseline and subsequent
 steps, with the same tolerance and economic checks. Diagnostics record the
 solver and the number of residual evaluations across starting points,
-excluding the final equilibrium and deviation checks.}
+excluding the final equilibrium and deviation checks.
+
+For general networks, \code{warm_start = TRUE} (default) carries solved
+prices forward between counterfactual steps. An existing control retains
+its specified starting price as a fallback, matched by control type, ID
+and supplier product. New controls start at the supplied prices. After a
+failed warm solve or rejected candidate the solver retries from the
+specified prices and repeats the economic checks. Set
+\code{warm_start = FALSE} in \code{specify_model} for a cold start at
+each step. This affects only numerical initialization. All firms still
+choose prices simultaneously. Inspect \code{chain_state(result)$diagnostics}
+for \code{start} (\code{"specified"}, \code{"previous"} or
+\code{"cold_retry"}), \code{warm_controls} (the number reused on the
+first attempt) and \code{retries} (messages from unsuccessful attempts).}
 \item{connect}{New edge rows. A \code{share} can replace a weight or
 mean utility. It is a CES spending share or Logit unit share at reference
 prices, before simultaneous shocks. Use \code{reference_price} to

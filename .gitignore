@@ -1,1 +1,6 @@
 .scratch/
+
+src/*.o
+src/*.so
+src/*.dll
+src/*.dSYM/

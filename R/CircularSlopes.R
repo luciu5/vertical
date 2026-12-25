@@ -10,7 +10,6 @@
   variable <- layout$variable
   q <- cleared$q
   x <- cleared$x
-  n <- nrow(dy)
   nc <- ncol(dy)
   volume <- numeric(nc)
   volume[seq_along(layout$retail)] <- y[layout$retail]
@@ -19,10 +18,7 @@
   direct <- as.numeric(unlist(dh, use.names = FALSE)) * q[output[edge]]
   dq <- dy
   if (length(edge)) {
-    # Sparse construction sums duplicates (e.g. a posted quote shared by
-    # several customers or by several categories of the same customer).
-    dq <- dq + as.matrix(Matrix::sparseMatrix(i = input[edge], j = col,
-      x = direct, dims = dim(dy)))
+    dq <- .Call(C_add_entries, dy, input[edge], col, direct)
   }
   if (nc) {
     # External contracts already contributed q_j d h_e above. Only
@@ -48,15 +44,17 @@
   if (nc && length(used)) {
     # Value every shipment at its own invoice price before combining
     # parallel edges. The buyer pays the gross price on marginal units.
-    W <- Matrix::sparseMatrix(i = input[used], j = output[used], x = w[used] * h[used],
-                              dims = c(n, n))
-    derivative <- derivative + as.matrix(W %*% dq)
+    # A bargaining counterparty may own products at several tiers.
+    # Include every control entering either side of its objective.
+    controls <- lapply(layout$product_map, function(m) unique(c(m$seller, m$buyer)))
+    derivative <- .Call(C_add_sales, derivative, used, input, output,
+                        w * h, dq, controls)
     if (length(variable)) {
       receipts <- rowsum(x[variable], index[variable])
       volume[as.integer(rownames(receipts))] <- receipts[, 1L]
-      derivative <- derivative + as.matrix(Matrix::sparseMatrix(
-        i = c(input[edge], output[variable]), j = c(col, index[variable]),
-        x = c(w[edge] * direct, -gross[variable] * x[variable]), dims = dim(dy)))
+      derivative <- .Call(C_add_entries, derivative,
+                          c(input[edge], output[variable]), c(col, index[variable]),
+                          c(w[edge] * direct, -gross[variable] * x[variable]))
     }
   }
   seller <- buyer <- numeric(nc)

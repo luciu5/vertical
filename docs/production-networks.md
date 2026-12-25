@@ -219,6 +219,28 @@ tax wedges, model and preference parameters coincide. Multiply by each
 buyer's physical requirement separately. The plan is rebuilt with the game
 and the numerical values are recalculated at each price profile.
 
+For large circular games the mapping from each contract to a unit recipe
+also identifies its local derivative columns. The native revenue routine
+sums invoices in contract order. For the term $w_{ij} h_{ij} \,dq_j$, the
+native derivative routine needs only the columns for controls of the
+seller's owner and the bargaining conditions where that owner buys.
+The full product Jacobian remains available. A shared sourcing recipe
+also gives identical candidate deviation prices for the same control.
+Each grid point is tested once, including **all** corresponding sales.
+
+### Starting prices across counterfactuals
+
+The general solver carries accepted strategic prices forward by control
+type, ID and supplier product. It preserves the specified prices as a
+second starting point. A failed warm solve or failed economic check
+triggers a cold retry. New controls use their supplied prices. A temporarily
+inactive control can resume when its original terms return. Setting
+`warm_start = FALSE` uses specified starting prices at each step.
+Initialization can matter when equilibria are multiple. The same
+simultaneous first-order conditions and acceptance checks apply to both
+strategies. Diagnostics report the starting point and count all residual
+evaluations across attempts.
+
 ### Reducing the unilateral deviation problem
 
 In a uniformly certified game without auctions, let $R$ contain the owner's
