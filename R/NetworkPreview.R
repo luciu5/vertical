@@ -39,62 +39,65 @@
 }
 
 .network_preview_chains <- function(object, scenario = NULL) {
-  if (is(object, "SupplyChainFit") || inherits(object, "SupplyChainDAG")) {
-    if (inherits(object, "SupplyChainDAG")) {
-      if (isTRUE(object$estimate)) stop("Calibrate the supply chain before previewing ownership")
-      chain <- .sc_rebuild(object)
-      chain$external <- object$external
-    } else {
-      chain <- object@model$chain
-    }
-    if (is.null(scenario)) return(list(chain))
-    model <- policy <- NULL
-    if (is(object, "SupplyChainFit")) {
-      model <- object@model$kernel
-      policy <- object@model$policy
-    }
-    .sc_validate_changes(scenario, policy)
-    chains <- vector("list", length(scenario@steps) + 1L)
-    chains[[1L]] <- chain
-    for (i in seq_along(scenario@steps)) {
-      changes <- scenario@steps[[i]]@changes
-      if (.network_general_step(model, chain, policy, changes)) {
-        chain <- .sc_apply(chain, changes, preview = TRUE)
-        model <- NULL
-      } else {
-        # Linked bargaining sets internal transfers under the specified
-        # tier objective. Separation can require an unidentified pool.
-        changes <- .network_changes(chain, changes, policy)
-        post <- .vertical_resolve_owner(model, changes$ownership)
-        active <- .vertical_exit_subset(model, changes$exit)
-        internal <- post$up == post$down
-        e <- chain$edges
-        j <- match(chain$products$id, c(e$input, e$output))
-        chain$products$owner <- as.character(c(post$up, post$down)[j])
-        chain$products$active <- c(active, active)[j]
-        chain$edges$active <- active
-        chain$edges$conduct <- ifelse(internal, "internal", "bargain")
-        chain$live <- chain$products$id[chain$products$active]
-        chain$used <- e$id[active]
-        if (model@chain_level != "retailer") {
-          separating <- model@up@ownerPre == model@down@ownerPre & !internal
-          missing <- !internal & !is.finite(e$power) &
-            (separating | e$id %in% chain$missing_external)
-          chain$missing_external <- e$id[missing]
-        }
-        model@up@ownerPre <- post$up
-        model@down@ownerPre <- post$down
-        model@down@subset <- active
-      }
-      chains[[i + 1L]] <- chain
-    }
-    return(chains)
+  spec <- inherits(object, "SupplyChainDAG")
+  if (is.null(scenario) && !spec && !is(object, "SupplyChainFit")) {
+    results <- if (is(object, "CounterfactualPath")) object@results else list(object)
+    if (!length(results) || !all(vapply(results, is, logical(1), "SupplyChainResult")))
+      stop("Expected a supply-chain result or path")
+    return(c(list(results[[1L]]@pre$chain), lapply(results, function(x) x@post$chain)))
   }
-  if (!is.null(scenario)) stop("Supply a scenario only with a supply-chain fit or specification.")
-  results <- if (is(object, "CounterfactualPath")) object@results else list(object)
-  if (!length(results) || !all(vapply(results, is, logical(1), "SupplyChainResult")))
-    stop("Expected a supply-chain result or path")
-  c(list(results[[1L]]@pre$chain), lapply(results, function(x) x@post$chain))
+
+  # Simulate and preview both resume at the last solved state. A proposal
+  # reports only its own steps, even when the history has several steps.
+  if (spec) {
+    if (isTRUE(object$estimate)) stop("Calibrate the supply chain before previewing ownership")
+    chain <- .sc_rebuild(object)
+    chain$external <- object$external
+    model <- policy <- NULL
+  } else {
+    state <- chain_state(object)
+    chain <- state$chain
+    model <- state$kernel
+    policy <- state$policy
+    if (!is.null(model) && isTRUE(state$advanced)) model <- .vertical_promote(model)
+  }
+  if (is.null(scenario)) return(list(chain))
+  .sc_validate_changes(scenario, policy)
+  chains <- vector("list", length(scenario@steps) + 1L)
+  chains[[1L]] <- chain
+  for (i in seq_along(scenario@steps)) {
+    changes <- scenario@steps[[i]]@changes
+    if (.network_general_step(model, chain, policy, changes)) {
+      chain <- .sc_apply(chain, changes, preview = TRUE)
+      model <- NULL
+    } else {
+      # Linked bargaining sets internal transfers under the specified
+      # tier objective. Separation can require an unidentified pool.
+      changes <- .network_changes(chain, changes, policy)
+      post <- .vertical_resolve_owner(model, changes$ownership)
+      active <- .vertical_exit_subset(model, changes$exit)
+      internal <- post$up == post$down
+      e <- chain$edges
+      j <- match(chain$products$id, c(e$input, e$output))
+      chain$products$owner <- as.character(c(post$up, post$down)[j])
+      chain$products$active <- c(active, active)[j]
+      chain$edges$active <- active
+      chain$edges$conduct <- ifelse(internal, "internal", "bargain")
+      chain$live <- chain$products$id[chain$products$active]
+      chain$used <- e$id[active]
+      if (model@chain_level != "retailer") {
+        separating <- model@up@ownerPre == model@down@ownerPre & !internal
+        missing <- !internal & !is.finite(e$power) &
+          (separating | e$id %in% chain$missing_external)
+        chain$missing_external <- e$id[missing]
+      }
+      model@up@ownerPre <- post$up
+      model@down@ownerPre <- post$down
+      model@down@subset <- active
+    }
+    chains[[i + 1L]] <- chain
+  }
+  chains
 }
 
 .network_preview <- function(object, scenario = NULL) {
@@ -108,7 +111,7 @@
     out <- do.call(rbind, rows)
   }
   # Retain the linked reporting columns and inactive-product convention.
-  if (!inherits(object, "SupplyChainDAG") && !is.null(chain_state(object, TRUE)$kernel)) {
+  if (!inherits(object, "SupplyChainDAG") && !is.null(chain_state(object, pre = is.null(scenario))$kernel)) {
     out$product <- out$edge
     for (stage in c("pre", "post")) {
       fields <- paste0(c("upstream_", "downstream_", "integrated_"), stage)

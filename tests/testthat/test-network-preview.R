@@ -46,7 +46,12 @@ test_that("complete proposals restore prior external terms and match solved path
   expect_identical(ownership_table(fit, deal), ownership_table(solved@results[[1L]]))
   expect_identical(preview$conduct_post[preview$newly_external], "posted")
   expect_false(any(preview$missing_valuation | preview$missing_external_terms))
-  expect_error(ownership_table(solved, steps), "only with")
+  expect_identical(ownership_table(solved, steps), preview)
+  first <- antitrust::result_at(solved, 1)
+  sale <- counterfactual(ownership = c(A = "A"))
+  expect_identical(ownership_table(first, sale), ownership_table(antitrust::result_at(solved, 2)))
+  expect_identical(igraph::as_edgelist(ownership_graph(first, sale)),
+                   igraph::as_edgelist(ownership_graph(solved)))
 })
 
 test_that("dormant links need terms on restoration and retired links retain their IDs", {
@@ -70,4 +75,20 @@ test_that("contract previews reject unsupported integrations", {
   spec$edges$conduct <- c("outside", "cournot", "cournot")
   expect_error(ownership_table(spec, counterfactual(ownership = c(A = "X"))),
                "posted or negotiated")
+})
+
+test_that("resumed previews keep rewired links and number only proposed steps", {
+  fit <- specify_model(.preview_chain())
+  path <- simulate(fit, add_step(counterfactual(tariff = c(a = .1)),
+                                chain_change(disconnect = "c")))
+  buy <- counterfactual(ownership = c(C = "X"))
+  proposal <- add_step(buy, chain_change(restore = "c"))
+  tab <- ownership_table(path, proposal)
+  c_rows <- tab[tab$edge == "c", ]
+  expect_identical(c_rows$step, 1:2)
+  expect_identical(c_rows$active_post, c(FALSE, TRUE))
+  expect_identical(c_rows$missing_valuation, c(FALSE, TRUE))
+  expect_equal(igraph::degree(ownership_graph(path, proposal), "firm:X",
+                              mode = "out")[[1]], 2)
+  expect_false(any(ownership_table(path)$integrated_post))
 })

@@ -6,8 +6,9 @@ ownership_graph(object, scenario = NULL)
 }
 \arguments{
 \item{object}{A supply-chain specification, fit, solved result or path.}
-\item{scenario}{An optional \code{counterfactual} for a fit or specification
-with supplied primitives. Return holdings after the last proposed step
+\item{scenario}{An optional \code{counterfactual} for a fit, a specification
+with supplied primitives, a solved result or a path. For a result or
+path, start from the last solved state. Return holdings after the last proposed step
 without solving prices.}
 }
 \value{

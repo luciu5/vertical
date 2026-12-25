@@ -12,6 +12,31 @@ bottles and tea uses both. All three drinks compete for consumers. How
 much do juice prices change? Does a tariff on imported aluminum change
 the answer?
 
+## Who chooses prices and quantities?
+
+For a general network built with `specify_model()`, firms set final prices
+simultaneously under Bertrand competition. Each firm accounts for profit
+on all products it owns across markets. A unilateral deviation holds other
+strategic prices fixed. Consumers and input buyers can still substitute.
+
+* **Final demand.** Each final market uses Logit demand. Here `drinks`
+  has market size 1,000 and price sensitivity `alpha = 1`. A drink with
+  product intercept `delta` and price $p$ has mean utility
+  $\delta - \alpha p$. The outside good has utility zero by default.
+  The product's `price` is a starting value for the solver.
+* **Input demand.** Each buyer needs fixed amounts of its input
+  categories. Tea needs half a unit each of cans and bottles per unit
+  sold. Within a category, `model = "ces"` or `"logit"` determines
+  how the buyer substitutes across suppliers at delivered prices.
+  Upstream sales follow from these purchases and any direct final sales.
+* **Input prices.** Each contract's `conduct` determines whether its
+  price is posted, negotiated, fixed externally or valued internally.
+  The default is `"posted"`.
+
+The general network has no market-level switch for final demand or
+competition. The calibrated two-tier models in `?network_bargaining`
+also support nested Logit Bertrand and flat Logit second-score auctions.
+
 ## Five markets
 
 These illustrative values describe a hypothetical economy. A mill and
@@ -65,6 +90,20 @@ Four market arcs carry 17 product contracts. Each product starts with
 a separate owner. A common firm ID can span any number of markets, even
 when the products have no direct supply relationship.
 
+## Can a supplier raise its quote without losing sales?
+
+Suppose the importer withdraws. The mill would control every posted
+metal quote. At fixed drink prices, consumers still buy the same drinks
+and the can makers still need metal. The mill could raise its price
+without bound. Consumers having an outside good does not solve this
+problem because their prices stay fixed during the mill's deviation.
+
+Here the importer offers a fixed quote, so can makers can substitute
+away from the mill. The bottle maker instead negotiates with each
+buyer, who can lose the drink if negotiations fail. Choose the mechanism
+that describes the market. After a merger or supplier exit, check who
+controls the remaining alternatives in each required category.
+
 ## Isolate the merger
 
 The tariff is 20% of the gross payment, equivalent to 25% of the
@@ -100,9 +139,38 @@ reference quote of 0.70. It can change when firms set new prices.
 entrant <- link("D", "soda", "can", NA_real_, .7)
 entrant$share <- .15
 entry <- chain_change(connect = entrant, label = "D supplies soda")
+preview <- ownership_table(path, entry)
+preview[preview$edge == "D_soda", c("edge", "active_pre", "active_post")]
 resumed <- simulate(path, entry)
 retail(resumed) - retail(path)
 ```
+
+## Read a sequence of shocks
+
+To run the same three shocks from scratch, append one proposal per
+`add_step()` call. Each step solves a new equilibrium and retains earlier
+changes. Use `combine_counterfactuals()` when changes should take effect
+together in a single step.
+
+```{r}
+plan <- duty |> add_step(merger) |> add_step(entry)
+full <- simulate(fit, plan)
+stopifnot(isTRUE(all.equal(retail(full), retail(resumed))))
+stages <- list(baseline = fit, tariff = antitrust::result_at(full, 1),
+               merger = antitrust::result_at(full, 2), entry = full)
+read_stage <- function(x) {
+  s <- chain_state(x)
+  c(soda = s$prices[["retail:soda"]], can_A = s$prices[["posted:A"]],
+    metal_price = s$delivered[["import_A"]], metal_units = s$flows[["import_A"]],
+    residual = s$diagnostics$max_residual)
+}
+t(vapply(stages, read_stage, numeric(5)))
+```
+
+The can quote uses the shared control ID `A`. The import price and
+quantity use the contract ID `import_A`. Compare adjacent rows for the
+incremental effect of each shock. The residual measures how closely the
+pricing equations hold.
 
 ## Comparing acquisitions
 
@@ -115,6 +183,10 @@ directly, so there is no new internal invoice in that case.
 
 ```{r}
 purchase <- counterfactual(ownership = c(A = "soda"))
+# After the merger, buying A alone leaves B with its current owner.
+after_merger <- ownership_table(path, purchase)
+after_merger[after_merger$edge %in% c("A_soda", "B_soda"),
+             c("edge", "upstream_pre", "upstream_post", "missing_valuation")]
 preview <- ownership_table(fit, purchase)
 preview[preview$newly_internal, c("edge", "input", "output", "missing_valuation")]
 stopifnot(identical(preview$edge[preview$missing_valuation], "A_soda"))

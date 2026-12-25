@@ -16,6 +16,13 @@ test_that("linked previews retain named changes across markets and steps", {
   expect_identical(tab$downstream_post, c("u1", "d2", "u1", "u1"))
   path <- simulate(fit, deal)
   expect_identical(tab, ownership_table(path))
+  first <- antitrust::result_at(path, 1)
+  next_deal <- counterfactual(ownership = c(d2 = "u1"))
+  expect_identical(ownership_table(first, next_deal),
+                   ownership_table(antitrust::result_at(path, 2)))
+  further <- counterfactual(ownership = c(d1 = "d1"))
+  expect_identical(ownership_table(path, further),
+                   ownership_table(antitrust::final_result(simulate(path, further))))
   before <- ownership_graph(fit)
   after <- ownership_graph(fit, deal)
   expect_true(igraph::is_bipartite(after))

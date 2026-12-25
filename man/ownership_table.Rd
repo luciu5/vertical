@@ -10,7 +10,11 @@ ownership_table(object, scenario = NULL)
 \item{object}{A fit, a solved result, a path or a supply-chain
 specification with supplied primitives.}
 
-\item{scenario}{An optional \code{\link[=counterfactual]{counterfactual()}} proposal for a fit.}
+\item{scenario}{An optional \code{\link[=counterfactual]{counterfactual()}} proposal for a fit or
+a supply-chain specification with supplied primitives. For a supply-chain
+result or path, a proposal starts at the last solved state. The table
+reports just the proposed steps, starting at one. Omit the proposal
+to inspect the solved history.}
 }
 \value{
 A data frame in fitted product order with step number, product,

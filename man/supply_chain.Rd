@@ -108,6 +108,19 @@ Separation restores its saved external terms.}
 baseline for a path, instead of the last solved state.}
 }
 \details{
+With \code{specify_model}, final markets use simultaneous Bertrand pricing
+and Logit demand. For product \eqn{j} in market \eqn{m}, mean utility is
+\eqn{\delta_j - \alpha_m p_j}. Multiply its Logit share by market
+\code{size} to obtain final sales. The optional outside good has zero
+mean utility. Firm IDs determine which products' profits enter each
+firm's pricing objective across markets.
+
+The category field \code{model} selects substitution among input suppliers.
+The edge field \code{conduct} governs input pricing. Upstream demand
+combines purchases by downstream products with any final sales.
+See \code{\link{network_bargaining}} for the separate calibrated two-tier
+choices of final demand and competition.
+
 An \code{igraph} arc goes from supplier market to buyer market. Use
 vertex names as market IDs, or vertex attribute \code{id} if unnamed.
 Otherwise the IDs are vertex numbers converted to strings. Set \code{size},
@@ -120,6 +133,17 @@ and omit the edge table. Parallel attributed arcs require distinct IDs.
 If both representations carry economic fields their values must agree.
 A graph never supplies missing prices, production parameters or firm IDs.
 See \code{\link{ownership_graph}} for an example.
+
+Check each required category for each buyer. If one firm controls all
+live posted quotes and no other sourcing alternative is available, it
+can raise every quote together. With final prices held fixed during that
+deviation, the buyer still requires the input. The solver rejects this
+case as unbounded. Two brands owned by one supplier do not provide
+independent competition. Consider an independent substitute, a fixed
+outside quote (\code{conduct = "outside"}) or a negotiated contract
+when the economic setting supports it. An outside good for consumers
+alone does not resolve captive input demand. Recheck after mergers and
+link removals. Passing this screen does not guarantee an equilibrium.
 
 Each source can supply many products. Repeating the same input, output and
 category is rejected to prevent a duplicated contract creating artificial
@@ -164,6 +188,26 @@ or a list of solved quantities, flows, prices, profits, duties, surplus,
 diagnostics and the current chain for \code{chain_state}. Simulation returns
 a \code{SupplyChainResult} or a \code{CounterfactualPath}.
 }
+\section{Reading a solved network}{
+Use \code{chain_state(path)} for the last state, \code{chain_state(path, pre = TRUE)}
+for the original fit and \code{chain_state(antitrust::result_at(path, i))}
+for step \code{i}. The returned list includes these fields.
+\describe{
+  \item{\code{prices}}{Strategic prices named by \code{retail:} plus product ID,
+  \code{posted:} plus control ID or \code{bargain:} plus edge ID.
+  A common posted quote can cover several contracts.}
+  \item{\code{delivered}, \code{flows}, \code{duties}}{Delivered unit price,
+  input quantity and total duty revenue by edge ID. Use \code{delivered}
+  for fixed quotes and internal valuations too.}
+  \item{\code{quantities}, \code{final}, \code{product_profits}}{Total production,
+  final sales and profit by product ID.}
+  \item{\code{profits}, \code{surplus}}{Profit by owner and consumer surplus by market.}
+  \item{\code{chain}}{Network tables and the IDs of live contracts in \code{chain$used}.}
+  \item{\code{diagnostics}}{For general networks inspect \code{max_residual},
+  \code{deviations} and \code{bargaining}. For calibrated two-tier models
+  use \code{\link{checkEquilibrium}}.}
+}
+}
 \examples{
 m <- data.frame(id = c("cans", "drinks"), size = c(NA, 100), alpha = c(NA, 1))
 p <- data.frame(id = c("A", "B", "C", "X"), owner = c("A", "B", "C", "X"),
@@ -177,5 +221,12 @@ tariff <- counterfactual(tariff = c(a = .10), label = "Tariff")
 loss <- chain_change(disconnect = "c", label = "Supplier lost")
 path <- simulate(fit, add_step(tariff, loss))
 chain_state(path)$flows
-chain_state(simulate(path, chain_change(restore = "c")))$prices
+restore <- chain_change(restore = "c")
+ownership_table(path, restore)
+plan <- tariff |> add_step(loss) |> add_step(restore)
+full <- simulate(fit, plan)
+chain_state(antitrust::result_at(full, 2))$flows
+chain_state(full)$prices
+chain_state(full)$delivered["a"]
+chain_state(full)$diagnostics$max_residual
 }

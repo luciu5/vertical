@@ -1,3 +1,10 @@
+# vertical 0.3.1.9014
+
+- Preview ownership changes from the last solved state of a supply-chain
+  result or path with `ownership_table()` and `ownership_graph()`.
+- Show how to choose viable sourcing alternatives, sequence shocks and
+  inspect prices, flows and diagnostics at each step.
+
 # vertical 0.3.1.9013
 
 - Accept directed acyclic igraph market networks and global owner vectors

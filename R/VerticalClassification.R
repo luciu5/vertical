@@ -228,7 +228,11 @@ merger_type <- function(object) {
 #' independent owners, even if the firms sell the same product.
 #'
 #' @param object A fit, a solved result, a path or a supply-chain specification with supplied primitives.
-#' @param scenario An optional [counterfactual()] proposal for a fit.
+#' @param scenario An optional [counterfactual()] proposal for a fit or
+#'   a supply-chain specification with supplied primitives. For a supply-chain
+#'   result or path, a proposal starts at the last solved state. The table
+#'   reports just the proposed steps, starting at one. Omit the proposal
+#'   to inspect the solved history.
 #' @return A data frame in fitted product order with step number, product,
 #'   upstream and downstream owner IDs and logical integration flags before
 #'   and after each step. Inactive products have missing IDs and flags.
