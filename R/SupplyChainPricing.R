@@ -482,7 +482,12 @@
       }
     }
   }
+  # Only use the reduction on uniformly certified games. Auction outcomes
+  # can change with quotes, so retain their full accounting path.
+  reduced <- if (!is.null(blocks) && certify && !length(auction))
+    function(fit) .sc_reduced_trials(chain, layout, groups, fit)
   list(layout = layout, evaluate = evaluate, account = account, local_trials = local_trials,
+       reduced_trials = reduced,
        start = z0, owner = owner, groups = groups,
        index = index, retail = retail, auction = auction, quotes = quotes, negotiated = negotiated,
        bilateral = bilateral)
@@ -548,20 +553,23 @@ chain_flows <- function(spec) {
   unilateral <- setdiff(seq_along(z), game$bilateral)
   portfolios <- split(unilateral, game$owner[unilateral])
   probes <- game$local_trials(fit)
+  if (!is.null(game$reduced_trials) && length(portfolios) &&
+      all(fit$productivity$rcond > 1e-8) && all(fit$productivity$margin > 1e-8))
+    probes <- game$reduced_trials(fit)
   deviations <- lapply(names(portfolios), function(firm) {
     idx <- portfolios[[firm]]
     probe <- probes(idx)
     base <- fit$profits[[firm]]
     best <- list(gain = 0, controls = z[idx], tolerance = gain_tol * max(1, abs(base)))
     trial <- function(values) {
-      if (is.null(probe)) {
+      point <- if (!is.null(probe)) probe(values)
+      if (is.null(point)) {
         new <- z
         new[idx] <- values
         state <- game$account(new, full = FALSE)
         gain <- state$profits[[firm]] - base
         gradient <- state$gradient[idx]
       } else {
-        point <- probe(values)
         gain <- point[[1L]] - base
         gradient <- point[[2L]]
       }

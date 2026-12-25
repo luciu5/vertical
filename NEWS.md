@@ -1,3 +1,10 @@
+# vertical 0.3.1.9023
+
+- Speed up strategic deviation checks in certified circular networks.
+  The solver eliminates unchanged production equations for each owner
+  while allowing all quantities to respond. Prices are still chosen
+  simultaneously. Auction networks retain full deviation checks.
+
 # vertical 0.3.1.9022
 
 - Use `bea_industries()` and `fake_economy()` to construct synthetic markets

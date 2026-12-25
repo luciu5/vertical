@@ -2,7 +2,62 @@
 
 [Script](../ci/benchmark-circular.R) · [Recorded results](../artifacts/circular-benchmarks.csv)
 
-## Elapsed seconds
+## Checked strategic solves in 0.3.1.9023
+
+[Ring results](../artifacts/circular-solves.csv) · [Industry script](../ci/benchmark-industry-solves.R) · [Derivation](production-networks.md#reducing-the-unilateral-deviation-problem)
+
+BBsolve still solves all prices simultaneously. After each solve the
+package tests individual and joint price changes by each owner. It now
+eliminates unchanged equations once per owner while retaining the effects
+of every return path. Auction games and numerically sensitive cases retain
+the full calculation. All timings below include the economic checks and
+exclude network generation. They are single runs on a shared Linux host.
+
+| Ring markets | Products | Controls | Baseline (s) | 5% cost shock (s) | Combined (s) |
+|---:|---:|---:|---:|---:|---:|
+| 4 | 8 | 16 | 0.21 | 0.39 | 0.60 |
+| 15 | 30 | 60 | 0.54 | 0.65 | 1.18 |
+| 71 | 142 | 284 | 2.20 | 2.84 | 5.05 |
+| 402 | 804 | 1,608 | 16.65 | 36.21 | 52.85 |
+
+The 15-market baseline and shock took 23.11 seconds with the original
+checks in 0.3.1.9021, about 19.5 times as long. The 402-market starting
+prices are nearly stationary, with only two residual calls for the baseline
+and 27 after the shock. The earlier study omitted checked solves above 15
+markets, so there is no measured 402-market speedup.
+
+In fresh sessions, comparing 0.3.1.9022 with 0.3.1.9023 on both the 4-
+and 15-market rings gave identical prices, quantities, flows, profits,
+consumer surplus and equilibrium residuals in both states. Including
+curvatures and gains, the largest absolute gap across 798 numbers was
+below 2.1e-12.
+
+The BEA-based experiments raise the first product's physical cost by 10%.
+Each industry has one product per firm, synthetic final demand and up to
+three supplier industries. The summary and detailed economies have
+different firm counts and sourcing patterns. Their timings measure
+separate scenarios and cannot isolate the effect of industry count.
+
+| Industries | Firms per industry | Contracts | Baseline (s) | Shock (s) | BB calls (pre/post) | Max residual |
+|---:|---:|---:|---:|---:|---:|---:|
+| 71 | 3 | 1,917 | 19.70 | 19.16 | 12 / 18 | 7.03e-8 |
+| 402 | 2 | 4,800 | 71.84 | 85.81 | 18 / 29 | 3.52e-8 |
+
+The detailed case had 804 products and a peak R vector heap of 467.1 MB.
+It retained a median of 35.6% of eligible input spending. These are
+synthetic partial equilibria. The full 115,353 industry links and the
+4,020-product conditional exercise below were not solved strategically.
+
+Run with the installed package and a fresh output file.
+
+```sh
+export OPENBLAS_NUM_THREADS=1
+VERTICAL_LARGE_SOLVE=true Rscript --vanilla ci/benchmark-circular.R solves.csv 4 15 71 402
+Rscript --vanilla ci/benchmark-industry-solves.R summary
+Rscript --vanilla ci/benchmark-industry-solves.R detail
+```
+
+## Original timings in 0.3.1.9021 and 0.3.1.9022
 
 | Markets | Products | Build | Conditional 9021 | Conditional 9022 | Residual 9021 | Baseline BB 9021 | Cost shock BB 9021 |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -55,10 +110,8 @@ checks still had to evaluate at least 900 full-network trial profiles.
 With two controls per firm the current checks make four curvature probes,
 at least 18 grid probes and eight joint probes per firm. This grows to at
 least 24,120 trial profiles for the 402-market example before refining
-local maxima. `solver_calls` excludes those checks. Large cases omit full
-solves by design. Speeding up the root search alone leaves this cost intact.
-An optimization worth testing is to compute the deviating firm's necessary
-directional derivatives without materializing derivatives for every control.
+local maxima. `solver_calls` excludes those checks. The original benchmark omitted large strategic solves. The updated checks
+above evaluate the same profiles using smaller systems.
 
 ## Reproduction
 
