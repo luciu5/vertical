@@ -22,7 +22,7 @@ buyer product. Firms choose their prices simultaneously.
 }
 \usage{
 supply_chain(markets, products, categories = data.frame(), edges = data.frame(),
-             estimate = FALSE)
+             estimate = FALSE, variant = NULL)
 
 \method{specify_model}{SupplyChainDAG}(spec, ...)
 
@@ -69,9 +69,12 @@ plus \code{duty}. Both default to zero. \code{active} defaults to TRUE.}
 Supply observed retail and edge prices, ownership, categories and market
 sizes. Omit product costs, final utilities, demand slopes and bargaining
 weights. See \code{\link{network_bargaining}} for examples.}
+\item{variant}{For two-tier estimation, use \code{"standard"} for Bertrand
+or \code{"auction2nd"} for second-score auctions. Defaults to Bertrand.}
 \item{observations}{Data frame with one row per edge. Supply \code{edge}
 (edge ID), retail \code{shares}, retail \code{margins} and supplier
-\code{marginsUp}. Both margins are fractions of the corresponding price.}
+\code{marginsUp}. Both margins are fractions of the corresponding price.
+Add a \code{nests} column for nested Logit.}
 \item{constrain}{Pool bargaining weights by \code{"global"},
 \code{"wholesaler"}, \code{"retailer"} or \code{"pair"}.}
 \item{spec}{The network returned by \code{supply_chain}.}
@@ -111,7 +114,7 @@ prices, \code{calibrate_model} instead solves the linear system in the
 specified unknown costs at observed prices and rejects unidentified or
 inconsistent inversions. Supply demand slopes, mean utilities, category
 requirements and sourcing primitives in both cases.
-For two-tier flat Logit bargaining, use \code{estimate = TRUE} and
+For two-tier bargaining, use \code{estimate = TRUE} and
 \code{calibrate(spec, observations)} or equivalently
 \code{calibrate_model(spec, observations = observations)}. With no outside good,
 compare surplus changes using a common utility normalization.
@@ -122,10 +125,13 @@ product exit or tariff levels named by edge. Combine distinct fields with
 \code{combine_counterfactuals} or append steps with \code{add_step}.
 Apply another proposal to a solved result or path to resume. Each step
 retains the previous primitives unless explicitly changed. Solver
-diagnostics include finite deviation probes. Passing them does not prove
+diagnostics for general networks include finite deviation probes.
+For calibrated two-tier models use \code{\link{checkEquilibrium}} to
+inspect stationarity and applicable participation conditions. Passing them does not prove
 global optimality or uniqueness.
 
-\code{compare} reports the final product basket and those products'
+For calibrated linked pairs, \code{compare} accepts a tier selection.
+For general networks, \code{compare} reports the final product basket and those products'
 operating profits. Scalar consumer welfare is available for a single final
 market. Use \code{chain_state} for market-specific surplus, network profits
 by owner and duties by input edge.

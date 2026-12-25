@@ -178,10 +178,12 @@
 #' merger_type(result)
 #' @export
 merger_type <- function(object) {
+  object <- .network_model(object)
   if (methods::is(object, "CounterfactualPath")) {
     n <- length(object@results)
     if (!n) return(stats::setNames(character(), character()))
     types <- vapply(object@results, function(result) {
+      result <- .network_model(result)
       if (!methods::is(result, "VertBargBertLogit")) {
         stop("'object' is a CounterfactualPath with a non-vertical result")
       }
@@ -245,8 +247,9 @@ merger_type <- function(object) {
 #' ownership_table(fit, deal)
 #' @export
 ownership_table <- function(object, scenario = NULL) {
-  if (methods::is(object, "VerticalFit")) {
-    state <- object@model
+  graph <- methods::is(object, "SupplyChainFit")
+  if (graph || methods::is(object, "VerticalFit")) {
+    state <- if (graph) .network_model(object) else object@model
     if (is.null(scenario)) {
       active <- state@down@subset
       return(.vertical_ownership_rows(state, 0L, .vertical_resolve_owner(state, NULL),
@@ -256,6 +259,7 @@ ownership_table <- function(object, scenario = NULL) {
     rows <- vector("list", length(scenario@steps))
     for (i in seq_along(scenario@steps)) {
       changes <- scenario@steps[[i]]@changes
+      if (graph) changes <- .network_changes(object@model$chain, changes, object@model$policy)
       post <- .vertical_resolve_owner(state, changes$ownership)
       after <- .vertical_exit_subset(state, changes$exit)
       rows[[i]] <- .vertical_ownership_rows(state, i, post, state@down@subset, after)
@@ -267,7 +271,7 @@ ownership_table <- function(object, scenario = NULL) {
     if (!is.null(scenario)) stop("Supply a scenario only with a vertical fit.")
     models <- if (methods::is(object, "CounterfactualPath")) object@results else list(object)
     rows <- lapply(seq_along(models), function(i) {
-      model <- models[[i]]
+      model <- .network_model(models[[i]])
       .vertical_assert_model(model)
       post <- list(up = model@up@ownerPost, down = model@down@ownerPost)
       .vertical_ownership_rows(model, i, post, .vertical_active_subset(model),

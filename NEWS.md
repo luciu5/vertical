@@ -1,3 +1,12 @@
+# vertical 0.3.1.9012
+
+- Calibrate two-tier DAGs with nested Logit or second-score auctions.
+  Add partial pricing, consolidated retail incentives, supplier margin
+  identification, tariffs, quotas and linked exits.
+- Share the two-tier equations between graph and vector inputs. Apply
+  shocks in edge order, report both tiers, update observations and resume
+  a path without refitting. Compare against frozen results from 0.3.1.9011.
+
 # vertical 0.3.1.9011
 
 - Build a bargaining network with `supply_chain(..., estimate = TRUE)`

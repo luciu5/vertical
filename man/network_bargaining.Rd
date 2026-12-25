@@ -1,16 +1,51 @@
 \name{network_bargaining}
 \alias{network_bargaining}
+\alias{update.SupplyChainFit}
+\alias{calcMC,SupplyChainFit-method}
+\alias{calcMargins,SupplyChainFit-method}
+\alias{calcPrices,SupplyChainFit-method}
+\alias{calcQuantities,SupplyChainFit-method}
+\alias{calcRevenues,SupplyChainFit-method}
+\alias{calcShares,SupplyChainFit-method}
+\alias{calcProducerSurplus,SupplyChainFit-method}
+\alias{diversion,SupplyChainFit-method}
+\alias{elast,SupplyChainFit-method}
+\alias{hhi,SupplyChainFit-method}
+\alias{summary,SupplyChainFit-method}
+\alias{checkEquilibrium,SupplyChainFit-method}
+\alias{getParms,SupplyChainFit-method}
+\alias{getNestsParms,SupplyChainFit-method}
+\alias{calcDiagnostics,SupplyChainFit-method}
+\alias{calcMC,SupplyChainResult-method}
+\alias{calcMargins,SupplyChainResult-method}
+\alias{calcPrices,SupplyChainResult-method}
+\alias{calcQuantities,SupplyChainResult-method}
+\alias{calcRevenues,SupplyChainResult-method}
+\alias{calcShares,SupplyChainResult-method}
+\alias{calcProducerSurplus,SupplyChainResult-method}
+\alias{diversion,SupplyChainResult-method}
+\alias{elast,SupplyChainResult-method}
+\alias{hhi,SupplyChainResult-method}
+\alias{summary,SupplyChainResult-method}
+\alias{checkEquilibrium,SupplyChainResult-method}
+\alias{getParms,SupplyChainResult-method}
+\alias{getNestsParms,SupplyChainResult-method}
+\alias{calcDiagnostics,SupplyChainResult-method}
+\alias{calcPriceDelta,SupplyChainResult-method}
+\alias{CV,SupplyChainResult-method}
+\alias{HypoMonTest,SupplyChainResult-method}
 \title{Calibrating bargaining networks from observed contracts}
 \description{
 Build a \code{\link{supply_chain}} with \code{estimate = TRUE}, then
 call \code{\link{calibrate}} with the graph and a table keyed by edge ID.
 Prices and ownership come from the graph. The table supplies retail
 shares and proportional margins at both tiers. At least one retail margin
-must be positive. Observe all negotiated supplier margins. Use NA or zero
+must be positive. Observe negotiated supplier margins or set
+\code{supplier_missing = "identify"} for identified Bertrand systems. Use NA or zero
 for internal supplier margins.
 }
 \details{
-This estimator supports two markets, flat Logit final demand and one
+This estimator supports two markets and one
 dedicated, untaxed unit CES input per retail product. Set the market
 size to total potential purchases, or one for normalized quantities.
 Set \code{outside = FALSE} when retail shares sum to one.
@@ -19,6 +54,33 @@ Pooling can leave margin residuals. The joint pricing equations determine
 costs consistent with observed prices. Inspect the returned
 \code{SupplyChainFit} with \code{\link{chain_state}} and see
 \code{@diagnostics$calibration} for pool diagnostics.
+
+For nested Logit include a \code{nests} column in the observation table.
+Supply \code{sigma} or estimate common or separate scales using
+\code{nest_constraint}. For flat Logit auctions set
+\code{variant = "auction2nd"} in \code{supply_chain} or \code{calibrate}.
+Use winning probabilities for shares. Downstream auction cost changes
+are additive per unit. Other cost changes are proportional.
+
+For Bertrand, \code{chain_level} selects \code{"full"}, \code{"retailer"}
+or \code{"wholesaler"}. For fixed wholesale prices select
+\code{retailer_objective = "divisional"} or \code{"consolidated"}.
+Use \code{trade = TRUE} or \code{\link{as_vertical_trade_fit}} to enable
+tier-specific tariffs and quotas. Auctions require the full chain and
+allow only upstream tariffs. Finite quotas require full Bertrand pricing.
+Consolidated retail pricing excludes policy promotion.
+
+Use tier lists in contract order or named product IDs for ownership
+and cost shocks. Named policy vectors use edge IDs upstream and final
+product IDs downstream. For a policy-enabled network, inspect both
+\code{duties} and \code{retail_duties} in \code{chain_state}.
+Use \code{update} to replace the observations table or an entire margin
+column in edge order. The two-tier reporting methods use the original
+edge IDs as labels. After a structural edit in a full flat Bertrand
+network without policy, use \code{chain_state} for general network output.
+Other two-tier models require fixed links apart from linked exits.
+Negative inferred costs are reported by the two-tier estimator and cannot
+be used to initialize a general network.
 }
 \examples{
 # Both cases have one supplier product per retail product.

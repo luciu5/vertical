@@ -7,7 +7,10 @@
 vertical_policy_diagnostics(object, preMerger = FALSE)
 }
 \arguments{
-\item{object}{A \code{VerticalTradeFit} or a simulated vertical policy model.}
+\item{object}{A \code{VerticalTradeFit}, a simulated vertical policy model, or
+a policy-enabled supply-chain fit, result or path. For a path, the
+two states refer to the final step. A supply-chain fit always reports
+its observed baseline.}
 
 \item{preMerger}{Whether to inspect the pre-counterfactual state.}
 }

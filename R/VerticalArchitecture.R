@@ -219,12 +219,24 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
                       retailer_objective = c("divisional", "consolidated")) {
   if (inherits(demand, "SupplyChainDAG")) {
     if (!missing(prices) || !missing(shares) || !missing(margins) ||
-        !missing(ownerPre) || !missing(quantities) || !missing(variant) ||
-        !missing(sigma) || !missing(nest_constraint) || !missing(supplier_missing) ||
-        !missing(retailer_objective))
+        !missing(ownerPre) || !missing(quantities))
       stop("Supply network prices and ownership on the graph and margins and shares in observations")
-    if (missing(conduct)) return(calibrate_model(demand, ...))
-    return(calibrate_model(demand, observations = conduct, ...))
+    args <- list(...)
+    if (!missing(conduct)) {
+      if ("observations" %in% names(args)) stop("Supply observations once")
+      args$observations <- conduct
+    }
+    if (!missing(variant)) {
+      if (!isTRUE(demand$estimate)) stop("Bargaining variants require estimate = TRUE")
+      if (!is.null(demand$variant) && !identical(variant, demand$variant))
+        stop("Variant conflicts with the network specification")
+      demand$variant <- variant
+    }
+    if (!missing(sigma)) args$sigma <- sigma
+    if (!missing(nest_constraint)) args$nest_constraint <- nest_constraint
+    if (!missing(supplier_missing)) args$supplier_missing <- match.arg(supplier_missing)
+    if (!missing(retailer_objective)) args$retailer_objective <- match.arg(retailer_objective)
+    return(do.call(calibrate_model, c(list(spec = demand), args)))
   }
   dots <- list(...)
   if (!is.null(quantities)) stop("Vertical calibration uses 'shares', not 'quantities'.")
@@ -265,12 +277,12 @@ calibrate <- function(demand, conduct = NULL, prices, shares = NULL,
   }
 
   args <- .vertical_calibration_args(spec, prices, shares, margins, ownerPre, dots)
-  captured <- .vertical_conditions(do.call(vertical.barg, args))
+  captured <- .vertical_conditions(do.call(.network_kernel, args))
   if (inherits(captured$value, "vertical_error")) stop(captured$value$message)
   model <- captured$value
 
-  ## Cost-state initialization belongs to the fit lifecycle, after the legacy
-  ## vertical constructor has completed its calibration and equilibrium solve.
+  ## Cost-state initialization belongs to the fit lifecycle, after the shared
+  ## two-tier solver has completed its calibration and equilibrium solve.
   ## In particular, this preserves the historical second-score calibration.
   model@up <- antitrust::initialize_cost_state(model@up)
   model@down <- antitrust::initialize_cost_state(model@down)

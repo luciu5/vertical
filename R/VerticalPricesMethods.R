@@ -33,11 +33,11 @@ vertical_path_prices <- function(path, tier = c("down", "up")) {
   if (!methods::is(path, "CounterfactualPath")) {
     stop("'path' must be a vertical CounterfactualPath")
   }
-  models <- c(list(path@initial), path@results)
+  models <- lapply(c(list(path@initial), path@results), .network_model)
   if (!all(vapply(models, methods::is, logical(1), "VertBargBertLogit"))) {
     stop("'path' must be a vertical CounterfactualPath")
   }
-  labels <- methods::slot(path@initial, tier)@labels
+  labels <- methods::slot(models[[1L]], tier)@labels
   steps <- seq_along(path@steps)
   step_names <- vapply(steps, function(i) {
     label <- attr(path@steps[[i]], "label", exact = TRUE)

@@ -1,7 +1,7 @@
 Package: vertical
 Type: Package
 Title: Counterfactual Analysis of Supply Chain Mergers, Divestitures, and Trade Policy
-Version: 0.3.1.9011
+Version: 0.3.1.9012
 Authors@R: c(person("Charles", "Taragin", email = "ctaragin+antitrustr@gmail.com",
                   role = c("aut", "cre")))
 Description: Simulate horizontal, vertical, and hybrid mergers when suppliers
@@ -65,5 +65,10 @@ Collate:
     'SupplyChainPricing.R'
     'SupplyChainPath.R'
     'SupplyChainCalibration.R'
+    'NetworkDemand.R'
+    'NetworkPolicy.R'
+    'NetworkTiers.R'
+    'NetworkState.R'
+    'NetworkOutput.R'
 VignetteBuilder: knitr
 RoxygenNote: 7.3.2

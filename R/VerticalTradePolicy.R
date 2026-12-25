@@ -12,13 +12,14 @@ setClass("VerticalTradeFit", contains = "VerticalFit",
 
 #' Enable trade counterfactuals on a fitted vertical market
 #'
-#' Promotion copies the fitted model without calibration or an equilibrium
-#' solve. Tariffs are fractions of gross purchaser prices, with seller
+#' Promotion preserves the fitted two-tier model without recalibration.
+#' Tariffs are fractions of gross purchaser prices, with seller
 #' receipts `(1 - tariff) * price`. Convert a statutory rate `a` using
 #' `tariff_rate(a)`, so `tariff_rate(.25)` gives 0.20. Quotas are multiples of the originating
 #' fitted physical quantity. Missing tiers default to zero tariffs and
 #' infinite quotas. Policy changes use the antitrust Counterfactual API.
-#' @param object A fitted `VerticalFit`.
+#' @param object A fitted `VerticalFit` or a calibrated two-tier
+#'   `SupplyChainFit` with one unit input per product.
 #' @param tariffPre,quotaPre Optional named lists with `up` and `down`
 #'   numeric vectors (scalars expand). Only zero tariffs and unconstrained
 #'   quotas are accepted; apply new policy through `simulate()`.
@@ -38,7 +39,9 @@ setClass("VerticalTradeFit", contains = "VerticalFit",
 #'   (default `1e-8`), `maxit` (`500`) and `max_active_sets` (`100`). Other
 #'   converter or solver arguments are rejected.
 #' @return `as_vertical_trade_fit()` returns a `VerticalTradeFit` with the
-#'   fitted model, policy state and original quantity anchors. Simulation
+#'   fitted model, policy state and original quantity anchors for a vertical
+#'   fit. A supply-chain fit retains its class and graph, with policy vectors
+#'   in edge order. Simulation
 #'   returns the solved vertical equilibrium for one step or a
 #'   `CounterfactualPath` for several steps. `simulate_steps()` returns a list
 #'   with `results` and `cumulative_costs`. Validation returns the supplied
@@ -169,36 +172,12 @@ setMethod("as_vertical_trade_fit", "VerticalFit",
     if (methods::is(object, "VerticalTradeFit")) {
       stop("object is already a VerticalTradeFit; change policy with simulate()")
     }
-    model <- object@model
-    .vertical_assert_model(model)
-    if (.vertical_consolidated(model))
-      stop("Consolidated retail pricing does not support trade-policy promotion.")
-    n <- length(model@down@prices)
-    tariff <- .vertical_policy_list(tariffPre, n, "tariff", "tariffPre")
-    quota <- .vertical_policy_list(quotaPre, n, "quota", "quotaPre")
-    if (any(tariff$up != 0) || any(tariff$down != 0) ||
-        any(is.finite(quota$up)) || any(is.finite(quota$down))) {
-      stop("promotion is policy neutral: tariffPre must be zero and quotaPre must be Inf; apply new policies through simulate()")
-    }
-    # Shares, including the second-score upstream-price adjustment, define
-    # the single physical flow; calcQuantities(down) alone does not do so.
-    size <- model@down@mktSize
-    if (is.na(size)) size <- 1
-    quantity <- calcShares(model, preMerger = TRUE) * size
-    names(quantity) <- model@down@labels
-    if (any(!is.finite(quantity)) || any(quantity < 0)) {
-      stop("policy promotion requires finite non-negative fitted quantities")
-    }
-    .vertical_policy_check(model, tariff, quota, quantity)
-    capacities <- lapply(quota, .vertical_policy_capacity, quantity = quantity)
-    zeros <- lapply(quota, function(x) rep(0, length(x)))
-    state <- list(baseline_quantity = quantity,
-      cumulative_costs = list(up = rep(0, n), down = rep(0, n)),
-      tariffPre = tariff, tariffPost = tariff, quotaPre = quota,
-      quotaPost = quota, capacityPre = capacities, capacityPost = capacities,
-      shadowPre = zeros, shadowPost = zeros,
-      solver = list(status = "source baseline", strategy = "promotion; no solve"))
-    attr(model, "vertical_trade_policy") <- state
+    model <- .network_policy_init(object@model, tariffPre, quotaPre)
+    state <- .vertical_policy_state(model)
+    tariff <- state$tariffPre
+    quota <- state$quotaPre
+    capacities <- state$capacityPre
+    quantity <- state$baseline_quantity
     diagnostics <- object@diagnostics
     diagnostics$policy_promotion <- list(source = "VerticalFit",
       recalibrated = FALSE, demand_price_level = if (model@supplyDown == "2nd")
@@ -309,7 +288,10 @@ setMethod("simulate_steps", "VerticalTradeFit",
   })
 
 #' Inspect vertical policy equilibrium diagnostics
-#' @param object A `VerticalTradeFit` or a simulated vertical policy model.
+#' @param object A `VerticalTradeFit`, a simulated vertical policy model, or
+#'   a policy-enabled supply-chain fit, result or path. For a path, the
+#'   two states refer to the final step. A supply-chain fit always reports
+#'   its observed baseline.
 #' @param preMerger Whether to inspect the pre-counterfactual state.
 #' @return A list with `up` and `down` entries indexed by product and a
 #'   `solver` summary. The tier entries contain tariff and seller retention,
@@ -336,6 +318,12 @@ setMethod("simulate_steps", "VerticalTradeFit",
 #' diagnostics$down[c("capacity", "quantity", "shadow_value")]
 #' @export
 vertical_policy_diagnostics <- function(object, preMerger = FALSE) {
+  if (methods::is(object, "CounterfactualPath")) object <- antitrust::final_result(object)
+  # A graph fit represents the observed baseline only. In a second-score
+  # auction the unsimulated post slots use a different price normalization.
+  if (methods::is(object, "SupplyChainFit")) preMerger <- TRUE
+  if (methods::is(object, "SupplyChainFit") || methods::is(object, "SupplyChainResult"))
+    object <- chain_state(object)$kernel
   if (methods::is(object, "VerticalFit")) object <- object@model
   state <- .vertical_policy_state(object)
   if (is.null(state)) stop("object does not contain vertical trade policy state")

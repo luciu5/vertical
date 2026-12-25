@@ -65,8 +65,13 @@
 }
 
 supply_chain <- function(markets, products, categories = data.frame(),
-                         edges = data.frame(), estimate = FALSE) {
-  .sc_graph_build(markets, products, categories, edges, estimate = estimate)
+                         edges = data.frame(), estimate = FALSE, variant = NULL) {
+  graph <- .sc_graph_build(markets, products, categories, edges, estimate = estimate)
+  if (!is.null(variant)) {
+    if (!estimate) stop("Set estimate = TRUE to select a bargaining variant")
+    graph$variant <- match.arg(variant, c("standard", "auction2nd"))
+  }
+  graph
 }
 
 .sc_graph_build <- function(markets, products, categories, edges,

@@ -4,7 +4,11 @@ setClass("SupplyChainFit", contains = "StructuralFit")
 setClass("SupplyChainResult", slots = c(pre = "list", post = "list",
                                                 fit = "SupplyChainFit", step = "CounterfactualStep"))
 
-.sc_rebuild <- function(x) supply_chain(x$markets, x$products, x$categories, x$edges)
+.sc_rebuild <- function(x) {
+  if (isTRUE(x$linked_only))
+    stop("Use the fitted network to preserve its demand, tier and policy equations")
+  supply_chain(x$markets, x$products, x$categories, x$edges)
+}
 
 specify_model.SupplyChainDAG <- function(spec, ...) {
   if (isTRUE(spec$estimate)) stop("Use calibrate_model() with observations first")
@@ -21,6 +25,8 @@ calibrate_model.SupplyChainDAG <- function(spec, observations = NULL, ...,
     if (!is.null(recover)) stop("Cost selection is only available for posted prices")
     chain <- supply_chain(spec$markets, spec$products, spec$categories, spec$edges,
                           estimate = TRUE)
+    if (!is.null(spec$variant))
+      return(.sc_calibrate_bargaining(chain, observations, constrain, variant = spec$variant, ...))
     return(.sc_calibrate_bargaining(chain, observations, constrain, ...))
   }
   if (!missing(constrain)) stop("Pooling requires bargaining calibration")
@@ -87,6 +93,7 @@ setMethod("validate_counterfactual", "SupplyChainFit", function(object, counterf
   allowed <- c("ownership", "costs", "tariff", "exit", "connect", "disconnect",
                "restore", "add_markets", "add_products", "add_categories",
                "drop_categories", "valuation")
+  if (!is.null(object@model$policy)) allowed <- c(allowed, "quota")
   for (step in counterfactual@steps) {
     bad <- setdiff(names(step@changes), allowed)
     if (length(bad)) stop("Unsupported supply-chain fields: ", paste(bad, collapse = ", "))
@@ -162,8 +169,12 @@ setMethod("simulate_steps", "SupplyChainFit", function(object, last_result, step
   for (i in seq_along(steps)) {
     step <- steps[[i]]
     post <- tryCatch({
-      chain <- .sc_apply(state$chain, step@changes)
-      do.call(.sc_solve, c(list(chain), object@parameters$control))
+      if (!is.null(state$kernel)) {
+        .network_step(state, step@changes, list(...), object@parameters$control)
+      } else {
+        chain <- .sc_apply(state$chain, step@changes)
+        do.call(.sc_solve, c(list(chain), object@parameters$control))
+      }
     }, error = function(err) {
       stop("Supply-chain step ", i, " ", attr(step, "label"), ": ",
            conditionMessage(err), call. = FALSE)
@@ -175,21 +186,29 @@ setMethod("simulate_steps", "SupplyChainFit", function(object, last_result, step
 })
 
 setMethod("simulate", "SupplyChainFit", function(object, ownerPost, ...) {
-  if (length(list(...))) stop("Supply a single counterfactual proposal")
+  if (is.list(ownerPost) && !is.null(object@model$kernel))
+    ownerPost <- counterfactual(ownership = ownerPost)
+  if (length(list(...)) && is.null(object@model$kernel)) stop("Supply a single counterfactual proposal")
   validate_counterfactual(object, ownerPost)
-  solved <- simulate_steps(object, object, ownerPost@steps)
+  solved <- simulate_steps(object, object, ownerPost@steps, ...)
   if (length(solved$results) == 1L) return(solved$results[[1L]])
-  new("CounterfactualPath", initial = object@model, steps = ownerPost@steps,
+  new("CounterfactualPath", initial = object, steps = ownerPost@steps,
       results = solved$results, diagnostics = list(fit = object))
 })
 
 setMethod("simulate", "SupplyChainResult", function(object, ownerPost, ...) {
-  path <- new("CounterfactualPath", initial = object@pre, steps = list(object@step),
+  path <- new("CounterfactualPath", initial = object@fit, steps = list(object@step),
               results = list(object), diagnostics = list(fit = object@fit))
   simulate(path, ownerPost, ...)
 })
 
 setMethod("comparison_data", "SupplyChainResult", function(object, request) {
+  if (!is.null(object@post$kernel)) {
+    result <- comparison_data(object@post$kernel, request)
+    if (!is.null(result$welfare))
+      result$initial_welfare <- sum(object@post$surplus) - sum(object@fit@model$surplus)
+    return(result)
+  }
   # The final basket excludes intermediate transfers. Profits and duties
   # for the whole network are available separately from chain_state().
   state <- function(z) {
@@ -214,6 +233,6 @@ setMethod("show", "SupplyChainFit", function(object) {
       length(object@model$chain$used), "active input links\n")
 })
 setMethod("show", "SupplyChainResult", function(object) {
-  cat("SupplyChainResult: simultaneous prices\n")
+  cat("SupplyChainResult prices\n")
   print(object@post$prices)
 })

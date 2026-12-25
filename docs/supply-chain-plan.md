@@ -8,14 +8,14 @@ Start with the [five-market beverage example](../vignettes/production-network.Rm
 |---|---|
 | Network | Market DAG, one edge per distinct buyer-product, supplier-product and category combination. Consolidate duplicate contract records before construction. |
 | Pricing | Simultaneous retail Logit, CES or Logit sourcing, common or buyer-specific posted prices, one bilateral negotiation per negotiated edge, exogenous outside quotes and explicit internal valuations. The solver screens candidates numerically. |
-| Construction | Supply primitives via `specify_model()`. Use `calibrate_model()` to invert identified physical costs at observed posted prices. Use [calibrate(spec, observations)](../man/network_bargaining.Rd) with `estimate = TRUE` on the graph for two-tier flat Logit bargaining with one dedicated input per product. Estimation for general networks remains open. |
+| Construction | Supply primitives via `specify_model()`. Use `calibrate_model()` to invert identified physical costs at observed posted prices. Use [calibrate(spec, observations)](../man/network_bargaining.Rd) with `estimate = TRUE` on the graph for two-tier flat or nested Logit Bertrand bargaining and flat Logit second-score auctions with one dedicated input per product. Partial pricing, tariffs and quotas inherit the linked model’s restrictions. Estimation for general networks remains open. |
 | Paths | Apply structural edits with `chain_change()` and standard shocks with `counterfactual()`. Compose, solve and resume with the shared antitrust functions. Inspect all tiers with `chain_state()` and compare final baskets with `compare()`. |
 | Quantity competition | Conditional benchmarks in `sc_cournot()` and `sc_cournot_homogeneous()`. Joint quantity deviations that change downstream requirements still require an explicit clearing and boundary rule. |
-| Labor and other conduct | `sc_labor()` tests recapture and lost alternatives at supplied shares. Endogenous wages, empirical replication, coordinated conduct, nested sourcing and auctions remain research extensions. |
+| Labor and other conduct | `sc_labor()` tests recapture and lost alternatives at supplied shares. Endogenous wages, empirical replication, coordinated conduct, nested sourcing and multi-tier auctions remain research extensions. |
 
 The [replication tests](../tests/testthat/test-sc-replication.R) compare 31 counterfactuals from independently calibrated baselines. Republic–Santek allocates all demand to nine pairs and uses one observed collection margin. Tempur Sealy uses the published group shares with the package example’s assumptions about retail mix, outside share, prices and margins. The comparisons target package predictions. They do not reproduce the court’s foreclosure scenarios or the paper’s remedy simulations.
 
-The sections below record the design and acceptance criteria. The examples use hypothetical inputs. All network code is experimental and independent of the existing two-tier constructor.
+The sections below record the design and acceptance criteria. The examples use hypothetical inputs. The experimental network and vector interfaces share a single two-tier calibration and equilibrium implementation. The [frozen replay](../tests/testthat/test-network-examples.R) checks 40 baselines and 54 solved steps from the previous release candidate. Multi-tier estimation and rewiring under the specialized demand and policy equations remain open.
 
 ## Phase 0 research assignment
 
