@@ -1,0 +1,245 @@
+.sc_market_fields <- list(id = "", size = NA_real_, alpha = NA_real_)
+.sc_product_fields <- list(id = "", market = "", owner = "", cost = NA_real_,
+                           price = NA_real_, delta = NA_real_, active = TRUE)
+.sc_category_fields <- list(product = "", category = "", model = "",
+                            requirement = 1, elasticity = NA_real_, K = 0, signed = FALSE)
+
+# One row per economic choice. In particular, a second invoice for an
+# identical choice must not add a term to the sourcing denominator.
+.sc_edge_fields <- list(
+  id = "", input = "", output = "", category = "", control = "",
+  conduct = "posted", power = NA_real_, price = NA_real_, tariff = 0, duty = 0,
+  weight = NA_real_, meanval = NA_real_, active = TRUE
+)
+
+.sc_graph_table <- function(x, fields, name) {
+  if (!is.data.frame(x) || anyDuplicated(names(x)) ||
+      !all(names(x) %in% names(fields)))
+    stop("Invalid ", name, " table or unsupported columns")
+  x <- as.data.frame(x)
+  for (key in names(fields)) {
+    default <- fields[[key]]
+    value <- x[[key]]
+    if (is.null(value)) value <- rep(default, nrow(x))
+    if (!is.null(dim(value))) stop("Invalid ", name, " field ", key)
+    if (is.character(default)) {
+      if (is.factor(value)) value <- as.character(value)
+      if (!is.character(value) || anyNA(value) || any(trimws(value) == ""))
+        stop("Expected nonempty strings for ", name, " field ", key)
+    } else if (is.logical(default)) {
+      if (!is.logical(value) || anyNA(value))
+        stop("Expected logical ", name, " field ", key)
+    } else {
+      if (is.logical(value) && all(is.na(value))) value <- as.numeric(value)
+      if (!is.numeric(value) || any(is.infinite(value) | is.nan(value)))
+        stop("Invalid numeric ", name, " field ", key)
+    }
+    x[[key]] <- value
+  }
+  if ("id" %in% names(fields) && anyDuplicated(x$id))
+    stop("Duplicate ", name, " id")
+  rownames(x) <- NULL
+  x[names(fields)]
+}
+
+.sc_graph_edges <- function(edges, extra = list()) {
+  if (is.data.frame(edges) && !"control" %in% names(edges))
+    edges$control <- edges[["id"]]
+  .sc_graph_table(edges, c(.sc_edge_fields, extra), "edge")
+}
+
+.sc_graph_price <- function(edges) edges$price / (1 - edges$tariff) + edges$duty
+
+.sc_graph_group <- function(categories, edges, i) {
+  edges$output == categories$product[i] & edges$category == categories$category[i]
+}
+
+# Project only active relationships onto markets. Endpoint IDs stay on the
+# multigraph, which is discarded after computing the order.
+.sc_graph_order <- function(markets, edges, from, to, enabled) {
+  arcs <- data.frame(from = from, to = to, edges[c("id", "input", "output")])
+  graph <- igraph::graph_from_data_frame(arcs[enabled, ], directed = TRUE,
+                                         vertices = markets["id"])
+  if (!igraph::is_dag(graph)) stop("Market cycle or self-loop")
+  igraph::as_ids(igraph::topo_sort(graph, mode = "out"))
+}
+
+supply_chain <- function(markets, products, categories = data.frame(),
+                         edges = data.frame()) {
+  .sc_graph_build(markets, products, categories, edges)
+}
+
+.sc_graph_build <- function(markets, products, categories, edges,
+                            entry = NULL, previous = NULL, added = integer()) {
+  m <- .sc_graph_table(markets, .sc_market_fields, "market")
+  p <- .sc_graph_table(products, .sc_product_fields, "product")
+  g <- .sc_graph_table(categories, .sc_category_fields, "category")
+  e <- .sc_graph_edges(edges)
+  if (!nrow(m) || !nrow(p) || !all(p$market %in% m$id))
+    stop("Products require known market IDs")
+  if (anyNA(p$cost) || any(p$cost < 0)) stop("Invalid product cost")
+  retail <- !is.na(p$delta)
+  if (any(retail != !is.na(p$price)) || any(p$price[retail] <= 0))
+    stop("Final products require positive price and finite delta together")
+  final <- !is.na(m$size)
+  if (any(final != !is.na(m$alpha)) || any(m$size[final] <= 0 | m$alpha[final] <= 0) ||
+      !all(p$market[retail] %in% m$id[final]))
+    stop("Final markets require positive size and alpha")
+
+  if (anyDuplicated(g[c("product", "category")]) || !all(g$product %in% p$id))
+    stop("Duplicate category or unknown buyer product")
+  if (!all(g$model %in% c("ces", "logit")) || anyNA(g) ||
+      any(g$requirement <= 0 | g$elasticity <= (g$model == "ces")))
+    stop("Invalid category model, requirement, elasticity or normalization")
+  if (anyDuplicated(e[c("input", "output", "category")]))
+    stop("Duplicate sourcing alternative")
+  seller <- match(e$input, p$id)
+  buyer <- match(e$output, p$id)
+  if (anyNA(seller) || anyNA(buyer)) stop("Unknown product endpoint")
+  group <- rep(NA_integer_, nrow(e))
+  for (i in seq_len(nrow(g))) group[.sc_graph_group(g, e, i)] <- i
+  if (anyNA(group)) stop("Unknown category at edge output")
+  if (!all(e$conduct %in% c("posted", "outside", "internal", "cournot", "bargain")))
+    stop("Unsupported edge conduct")
+  # Integrated links can retain the original terms for a later separation.
+  if (any(e$conduct == "bargain" & is.na(e$power)) ||
+      any(!is.na(e$power) & (!e$conduct %in% c("bargain", "internal") |
+                             e$power <= 0 | e$power >= 1)))
+    stop("Bargaining links require buyer power strictly between zero and one")
+  if (anyNA(e[c("price", "tariff", "duty")]) ||
+      any(e$price <= 0 | e$tariff < 0 | e$tariff >= 1 | e$duty < 0) ||
+      any(!is.finite(.sc_graph_price(e))))
+    stop("Invalid edge price, tariff or duty")
+  for (rows in split(seq_len(nrow(e)), e$control)) {
+    if (length(rows) > 1L && (any(e$conduct[rows] != "posted") ||
+        length(unique(e$input[rows])) != 1L || length(unique(e$price[rows])) != 1L))
+      stop("Shared control requires one posted supplier product and quote")
+  }
+
+  eligible <- e$active & p$active[seller] & p$active[buyer]
+  markets_order <- .sc_graph_order(m, e, p$market[seller], p$market[buyer], eligible)
+  # Forward production feasibility precedes the reverse demand trace.
+  feasible <- p$active
+  for (market in markets_order) {
+    outputs <- p$id[p$market == market]
+    for (i in which(g$product %in% outputs)) {
+      if (!any(eligible & group == i))
+        feasible[p$id == g$product[i]] <- FALSE
+    }
+    eligible <- eligible & feasible[seller]
+  }
+  if (!all(added %in% group[eligible]))
+    stop("Each new category needs an available input")
+  live <- retail & feasible
+  for (market in rev(markets_order)) {
+    needed <- eligible & live[buyer] & p$market[buyer] == market
+    live[seller[needed]] <- TRUE
+  }
+  used <- eligible & live[buyer]
+  if (any(used & ((p$owner[seller] == p$owner[buyer]) != (e$conduct == "internal"))))
+    stop("Common ownership requires explicit internal valuation on live links only")
+
+  # Resolve entrants jointly within each revised choice set. A disconnected
+  # edge retains its primitive, even when a later edit changes the cost scale.
+  if (!is.null(entry) && nrow(entry) > 0L) {
+    new <- match(entry$id, e$id)
+    if (any(!eligible[new])) stop("New edge is unavailable")
+    for (i in unique(group[new])) {
+      rows <- which(eligible & group == i)
+      added <- which(group[new] == i)
+      at <- match(new[added], rows)
+      # Eligibility reflects the entire step. Reference prices on existing
+      # links predate even an ownership-induced change of valuation.
+      prior <- match(e$id[rows], previous$edges$id)
+      d <- .sc_graph_price(previous$edges)[prior]
+      d[at] <- .sc_graph_price(e[rows[at], ])
+      reference <- entry$reference_price[added]
+      d[at] <- ifelse(is.na(reference), d[at], reference)
+      target <- rep(NA_real_, length(rows))
+      target[at] <- entry$share[added]
+      preserve <- unique(entry$preserve_cost[added])
+      if (length(preserve) != 1L) stop("Conflicting preserve_cost for category")
+      original <- NULL
+      if (preserve) {
+        old <- previous$edges
+        old <- old[.sc_graph_group(g, old, i) & old$id %in% previous$used, ]
+        if (!nrow(old)) stop("No previous active cost to preserve")
+        original <- .sc_source(g[i, ], old, .sc_graph_price(old))$P
+      }
+      revised <- .sc_enter(g[i, ], e[rows, ], d, target, original)
+      g[i, ] <- revised$cat
+      e[rows, ] <- revised$edges
+    }
+  }
+  ces <- g$model[group] == "ces"
+  if (any(ces != !is.na(e$weight) | ces == !is.na(e$meanval)) ||
+      any(e$weight[ces] <= 0))
+    stop("Supply exactly a positive CES weight or a Logit meanval")
+  for (i in unique(group[eligible])) {
+    choices <- e[eligible & group == i, ]
+    if ("cournot" %in% choices$conduct &&
+        (sum(choices$conduct == "outside") != 1L ||
+         !all(choices$conduct %in% c("cournot", "outside"))))
+      stop("Cournot sourcing requires exactly one available outside source")
+    .sc_source(g[i, ], choices, .sc_graph_price(choices))
+  }
+  structure(list(markets = m, products = p, categories = g, edges = e,
+                 order = markets_order, live = p$id[live], used = e$id[used]),
+            class = "SupplyChainDAG")
+}
+
+.sc_edit <- function(chain, connect = NULL, disconnect = NULL, restore = NULL,
+                     add_markets = NULL, add_products = NULL,
+                     add_categories = NULL, drop_categories = NULL,
+                     reference_chain = chain) {
+  m <- chain$markets
+  p <- chain$products
+  g <- chain$categories
+  e <- chain$edges
+  if (!is.null(add_markets))
+    m <- rbind(m, .sc_graph_table(add_markets, .sc_market_fields, "market"))
+  if (!is.null(add_products))
+    p <- rbind(p, .sc_graph_table(add_products, .sc_product_fields, "product"))
+
+  # Dropping a physical requirement retires its links, including dormant
+  # ones. Disconnect instead to preserve their terms for restoration.
+  added <- integer()
+  if (!is.null(add_categories)) {
+    new <- .sc_graph_table(add_categories, .sc_category_fields, "category")
+    g <- rbind(g, new)
+    if (anyDuplicated(g[c("product", "category")]))
+      stop("Duplicate or conflicting category edit")
+  }
+  if (!is.null(drop_categories)) {
+    drop <- .sc_graph_table(drop_categories, list(product = "", category = ""),
+                            "drop_categories")
+    for (i in seq_len(nrow(drop))) {
+      selected <- g$product == drop$product[i] & g$category == drop$category[i]
+      if (!any(selected) || !any(chain$categories$product == drop$product[i] &
+                                 chain$categories$category == drop$category[i]))
+        stop("Unknown or conflicting category removal")
+      g <- g[!selected, ]
+      e <- e[!.sc_graph_group(drop, e, i), ]
+    }
+  }
+  if (!is.null(add_categories))
+    added <- nrow(g) - nrow(new) + seq_len(nrow(new))
+
+  ids <- c(disconnect, restore)
+  if ((!is.null(ids) && !is.character(ids)) || anyDuplicated(ids) ||
+      !all(ids %in% e$id)) stop("Unknown or conflicting edge edits")
+  endpoints <- p$id[p$active]
+  if (any(e$id %in% restore & !(e$input %in% endpoints & e$output %in% endpoints)))
+    stop("Cannot restore an edge with an inactive endpoint")
+  e$active[e$id %in% disconnect] <- FALSE
+  e$active[e$id %in% restore] <- TRUE
+  entry <- data.frame()
+  if (!is.null(connect)) {
+    entry <- .sc_graph_edges(connect, list(share = NA_real_,
+                                            reference_price = NA_real_,
+                                            preserve_cost = FALSE))
+    if (any(entry$id %in% chain$edges$id)) stop("Duplicate edge id")
+    e <- rbind(e, entry[names(e)])
+  }
+  .sc_graph_build(m, p, g, e, entry, reference_chain, added)
+}

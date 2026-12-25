@@ -11,6 +11,14 @@ trace the effects of tariffs and quotas through the supply chain.
 
 [Release notes](NEWS.md) · [Report a bug](https://github.com/oligopod/vertical/issues/new?template=bug_report.yml)
 
+## Production networks on the research branch
+
+The [beverage example](vignettes/production-network.Rmd) builds five markets,
+changes access to suppliers and compares merger effects with and without
+a tariff. See `?supply_chain` after installing this branch from source.
+The example uses hypothetical data. The existing two-tier interface remains
+available.
+
 ## Installation
 
 In a fresh R session, install from [R-universe](https://oligopod.r-universe.dev/packages).

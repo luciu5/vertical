@@ -284,6 +284,8 @@ $$
 
 On the admissible interval, $P_i$ increases continuously from zero to infinity. At a common index $P$, the inverse shares sum to a strictly increasing function from zero to $n(1-1/\sigma)$. It crosses one exactly once under the stated condition. Each price is globally optimal because, holding rivals fixed, $\sigma(1-c_i/w_i)(1-s_i(w_i))$ rises strictly from zero to $\sigma$ above cost, and the profit derivative changes sign when this expression crosses one.
 
+With gross-price tariff fraction $r_i<1$ and specific duty $u_i$, substitute the delivered price $d_i$ for $w_i$ and effective cost $c_i/(1-r_i)+u_i$ for $c_i$. Profit is scaled by the positive constant $1-r_i$, so the same threshold applies when all effective costs are positive. In particular, with two suppliers and elasticity two, a tiny observed residual at nearly zero but positive costs cannot establish equilibrium.
+
 With $\sigma=1.8$, three symmetric firms with cost one each post 6. Remove one supplier. Both survivors would need shares below 4/9, which cannot sum to one. The graph remains valid and connected. Report a proven failure of equilibrium existence in this special case. Do not generalize this screen to multiproduct ownership, multiple buyers sharing a price, or bargaining.
 
 ## A simultaneous common-price game without a finite pure equilibrium

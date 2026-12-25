@@ -1,0 +1,128 @@
+---
+title: "Can a merger affect drinks sold in glass bottles?"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Can a merger affect drinks sold in glass bottles?}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Two can manufacturers merge. Soda uses only cans, juice uses only glass
+bottles and tea uses both. All three drinks compete for consumers. How
+much do juice prices change? Does a tariff on imported aluminum change
+the answer?
+
+## Five markets
+
+These illustrative values describe a hypothetical economy. A mill and
+an importer sell aluminum. A glassworks supplies a bottle maker.
+Aluminum and glass sit in separate markets. The can and bottle markets
+each feed the same final market. The fourth can maker, D, starts without
+a customer.
+
+A control ID shared across buyers imposes one net price. The bottle
+maker negotiates separately with juice and tea producers. When a bottle
+agreement fails, the buyer loses an essential input and its drink
+disappears. Consumers can switch to the other drinks or the outside good.
+During each negotiation all other strategic prices stay fixed.
+
+```{r}
+library(vertical)
+m <- data.frame(id = c("aluminum", "glass", "cans", "bottles", "drinks"),
+                size = c(rep(NA, 4), 1000), alpha = c(rep(NA, 4), 1))
+id <- c("mill", "import", "glassworks", "A", "B", "C", "D",
+        "bottle", "soda", "juice", "tea")
+p <- data.frame(id, owner = id, market = rep(m$id, c(2,1,4,1,3)),
+                cost = c(.25,.22,.20,.12,.14,.16,.15,.18,.6,.7,.8),
+                price = c(rep(NA,8), 3,3,3),
+                delta = c(rep(NA,8), 2.5,2.5,2.7))
+g <- data.frame(product = c("A","B","C","D","bottle","soda","juice","tea","tea"),
+                category = c(rep("metal",4), "glass", "can","bottle","can","bottle"),
+                requirement = c(rep(1,7), .5,.5), model = "ces", elasticity = 5)
+link <- function(i, j, category, w, price, control = i, conduct = "posted") {
+  data.frame(id = paste(i,j,sep = "_"), input = i, output = j, category,
+             weight = w, price, control, conduct)
+}
+e <- rbind(
+  link("mill", LETTERS[1:4], "metal", .6, .4),
+  link("import", LETTERS[1:4], "metal", .4, .3, paste0("imp",1:4), "outside"),
+  link("glassworks", "bottle", "glass", 1, .3, conduct = "outside"),
+  link(LETTERS[1:3], "soda", "can", 1/3, .7),
+  link(LETTERS[1:3], "tea", "can", c(.2,.3,.5), .7),
+  link("bottle", "juice", "bottle", 1, .7, "juice_contract", "bargain"),
+  link("bottle", "tea", "bottle", 1, .7, "tea_contract", "bargain")
+)
+e$power <- ifelse(e$conduct == "bargain", .5, NA_real_)
+fit <- specify_model(supply_chain(m, p, g, e))
+```
+
+## Isolate the merger
+
+The tariff is 20% of the gross payment, equivalent to 25% of the
+importer's receipt. The second step measures the merger relative to
+the tariff equilibrium. Compare that increment with the same merger
+starting from the original baseline. All entries below are price
+changes in currency per unit.
+
+```{r}
+duty <- counterfactual(tariff = setNames(rep(.2,4), paste0("import_", LETTERS[1:4])),
+                       label = "Aluminum tariff")
+merger <- counterfactual(ownership = c(B = "A"), label = "Can merger")
+path <- simulate(fit, add_step(duty, merger))
+alone <- simulate(fit, merger)
+retail <- function(x) chain_state(x)$prices[paste0("retail:", c("soda","juice","tea"))]
+with_duty <- retail(path) - retail(antitrust::result_at(path, 1))
+no_duty <- retail(alone) - retail(fit)
+cbind(no_duty, with_duty, interaction = with_duty - no_duty)
+```
+
+Juice has no direct exposure to aluminum. Its price still responds
+because its competitors' prices and the value of its bottle agreement
+can change. The interaction measures how the tariff changes the merger
+effect, holding sourcing technology fixed.
+
+## A new supplier
+
+Resume the same path with D selling to the soda producer. Its 15% target
+is a share of can spending at the previous suppliers' prices and D's
+reference quote of 0.70. It can change when firms set new prices.
+
+```{r}
+entrant <- link("D", "soda", "can", NA_real_, .7)
+entrant$share <- .15
+entry <- chain_change(connect = entrant, label = "D supplies soda")
+resumed <- simulate(path, entry)
+retail(resumed) - retail(path)
+```
+
+## Comparing acquisitions
+
+Start again from the original fit. First let the soda producer acquire
+can maker A. Value its internal supply at A's baseline unit resource
+cost and hold that valuation fixed during deviations. In this example
+A uses CES inputs, so its input expenditure equals its composite cost.
+Then consider buying the mill instead. The soda producer buys no metal
+directly, so there is no new internal invoice in that case.
+
+```{r}
+base <- chain_state(fit)
+unit_cost <- function(i) {
+  links <- base$chain$edges
+  use <- links$id[links$output == i & links$id %in% base$chain$used]
+  p$cost[match(i,p$id)] + sum(base$flows[use] * base$delivered[use]) /
+    base$quantities[[i]]
+}
+adjacent <- combine_counterfactuals(
+  counterfactual(ownership = c(A = "soda")),
+  chain_change(valuation = c(A_soda = unit_cost("A"))))
+skip <- counterfactual(ownership = c(mill = "soda"))
+cbind(adjacent = retail(simulate(fit, adjacent)) - retail(fit),
+      skip = retail(simulate(fit, skip)) - retail(fit))
+```
+
+These are simultaneous pricing candidates. Inspect
+`chain_state(fit)$diagnostics` for residuals, deviations and bargaining
+checks. The finite searches cannot establish global optimality. The
+conditional Cournot examples in `?sc_cournot` and `?sc_cournot_homogeneous`
+hold the buyer's input requirement fixed and are separate from this
+network solver.

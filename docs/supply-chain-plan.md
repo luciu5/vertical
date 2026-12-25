@@ -1,5 +1,20 @@
 # Simultaneous pricing in supply chains
 
+## Research branch implementation
+
+Start with the [five-market beverage example](../vignettes/production-network.Rmd) or [function reference](../man/supply_chain.Rd). This branch implements the following parts of the research design.
+
+| Component | Current scope |
+|---|---|
+| Network | Market DAG, one edge per distinct buyer-product, supplier-product and category combination. Consolidate duplicate contract records before construction. |
+| Pricing | Simultaneous retail Logit, CES or Logit sourcing, common or buyer-specific posted prices, one bilateral negotiation per negotiated edge, exogenous outside quotes and explicit internal valuations. The solver screens candidates numerically. |
+| Construction | Supply primitives via `specify_model()`. Use `calibrate_model()` to invert identified physical costs at observed posted prices. Joint recovery of bargaining parameters and costs remains open. |
+| Paths | Apply structural edits with `chain_change()` and standard shocks with `counterfactual()`. Compose, solve and resume with the shared antitrust functions. Inspect all tiers with `chain_state()` and compare final baskets with `compare()`. |
+| Quantity competition | Conditional benchmarks in `sc_cournot()` and `sc_cournot_homogeneous()`. Joint quantity deviations that change downstream requirements still require an explicit clearing and boundary rule. |
+| Labor and other conduct | `sc_labor()` tests recapture and lost alternatives at supplied shares. Endogenous wages, empirical replication, coordinated conduct, nested sourcing and auctions remain research extensions. |
+
+The sections below record the design and acceptance criteria. The examples use hypothetical inputs. All network code is experimental and independent of the existing two-tier constructor.
+
 ## Phase 0 research assignment
 
 Can the same model support posted input prices and bilateral bargaining in different parts of a production network while retaining the two-tier Sheu–Taragin model as a special case? Establish the economics before designing the R classes. Deliver equations, reproducible examples, calibration requirements and explicit limits on what the model can describe.
@@ -58,23 +73,22 @@ Build a directed multigraph with [graph_from_data_frame()](https://r.igraph.org/
 
 For example, introducing aluminum as an alternative to glass expands the material choice set. Requiring an aluminum cap in addition to glass adds a category. A vertical merger alone changes ownership. Simulating foreclosure requires a separate restriction on access.
 
-### Proposed R interface
+### Network changes in R
+
+For a fit with the corresponding products, input category and contract IDs, express entry as one row of the edge table. Here `tariff` is a proposal affecting an existing import.
 
 ```r
-link <- connect(
-  id = "alcoa_bottle", from = "aluminum", input = "Alcoa",
-  to = "bottles", output = "BottleCo", category = "material",
-  share = .15, reference = "previous"
-)
-access <- counterfactual(connect = link, label = "Alcoa supplies BottleCo")
-switch_source <- counterfactual(
+link <- data.frame(id = "alcoa_bottle", input = "Alcoa", output = "BottleCo",
+                   category = "material", price = 2, share = .15)
+access <- chain_change(connect = link, label = "Alcoa supplies BottleCo")
+switch_source <- chain_change(
   disconnect = "glass_bottle", connect = link, label = "Switch suppliers"
 )
 with_tariff <- simulate(fit, combine_counterfactuals(access, tariff))
 after_tariff <- simulate(fit, add_step(tariff, access))
 ```
 
-Here `tariff` is a separate proposal affecting an existing import. The switch example assumes other suppliers remain. If the new source is the only one left, specify its primitive directly. Derive market endpoints from products and check any supplied market names against them.
+The switch assumes at least one alternative with known primitives survives. A sole-source switch requires direct primitives and an economically valid pricing mechanism.
 
 ### Sourcing rules and validation
 

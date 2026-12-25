@@ -1,3 +1,10 @@
+# vertical 0.3.1.9009
+
+- Add an experimental production network with market nodes, product-level
+  sourcing and simultaneous posted prices and bilateral agreements.
+- Support edits to suppliers, technology and ownership along resumable
+  counterfactual paths. Add conditional Cournot and labor benchmarks.
+
 # vertical 0.3.1.9008
 
 - Retain estimated contract pools across changes in integration. Identify

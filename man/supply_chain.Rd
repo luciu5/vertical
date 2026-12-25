@@ -1,0 +1,136 @@
+\name{supply_chain}
+\alias{supply_chain}
+\alias{chain_change}
+\alias{chain_state}
+\alias{SupplyChainFit-class}
+\alias{SupplyChainResult-class}
+\alias{specify_model.SupplyChainDAG}
+\alias{calibrate_model.SupplyChainDAG}
+\alias{simulate,SupplyChainFit-method}
+\alias{simulate,SupplyChainResult-method}
+\alias{simulate_steps,SupplyChainFit-method}
+\alias{validate_counterfactual,SupplyChainFit-method}
+\alias{comparison_data,SupplyChainResult-method}
+\alias{show,SupplyChainFit-method}
+\alias{show,SupplyChainResult-method}
+\title{Simultaneous pricing and sourcing across a network of markets}
+\description{
+Build a directed acyclic graph of markets, solve a baseline from
+supplied primitives and simulate changes to ownership, input access,
+costs and tariffs. An edge is an economic sourcing alternative for one
+buyer product. Firms choose their prices simultaneously.
+}
+\usage{
+supply_chain(markets, products, categories = data.frame(), edges = data.frame())
+
+\method{specify_model}{SupplyChainDAG}(spec, ...)
+
+\method{calibrate_model}{SupplyChainDAG}(spec, recover, ...)
+
+chain_change(connect = NULL, disconnect = NULL, restore = NULL,
+             add_markets = NULL, add_products = NULL, add_categories = NULL,
+             drop_categories = NULL, valuation = NULL, label = NULL)
+
+chain_state(object, pre = FALSE)
+}
+\arguments{
+\item{markets}{Data frame with unique character \code{id}. Final markets
+also need positive \code{size} and positive Logit price sensitivity
+\code{alpha}. Use NA for both in input-only markets.}
+\item{products}{Data frame with character \code{id}, \code{market} and
+\code{owner}, and nonnegative physical unit \code{cost}. Give products
+with final sales a positive starting \code{price} and mean utility
+\code{delta}. Use NA for both otherwise. \code{active} defaults to TRUE.}
+\item{categories}{Data frame with \code{product} (buyer product ID),
+\code{category}, \code{model} (ces or logit), positive \code{requirement}
+per unit of output (default 1) and \code{elasticity} (CES substitution
+elasticity above one or positive Logit price sensitivity). Logit uses a
+cost shift \code{K} (default zero) at least log-sum-exp of mean utilities
+divided by the slope, unless \code{signed = TRUE} permits a signed
+sourcing adjustment. Categories are required in fixed proportions.}
+\item{edges}{Data frame with character \code{id}, \code{input} and
+\code{output} (product IDs), \code{category}, positive net starting
+\code{price} and either a positive CES \code{weight} or Logit
+\code{meanval}. Give the other parameter NA. \code{conduct} defaults to
+\code{"posted"}. Use the same \code{control} ID for one common quote
+across buyers of the same product (defaults to the edge ID). Use
+\code{"outside"} for fixed quotes, \code{"internal"} for fixed resource
+valuations under common ownership, or \code{"bargain"} with buyer
+\code{power} strictly between zero and one for a bilateral agreement.
+For \code{"cournot"} use \code{\link{sc_cournot}} separately.
+Delivered price equals net price divided by one minus \code{tariff},
+plus \code{duty}. Both default to zero. \code{active} defaults to TRUE.}
+\item{spec}{The network returned by \code{supply_chain}.}
+\item{recover}{Character IDs of products whose physical costs are to
+be inferred from observed retail and posted prices. Provide starting
+costs for these products, holding all other primitives fixed.}
+\item{...}{Named solver controls \code{tol} and \code{gain_tol}
+(default \code{1e-7}) and \code{maxit} (default 100).}
+\item{connect}{New edge rows. A \code{share} can replace a weight or
+mean utility. It is a CES spending share or Logit unit share at reference
+prices, before simultaneous shocks. Use \code{reference_price} to
+supply the new link's delivered reference price or omit it to use the
+starting quote with its duties. Set \code{preserve_cost = TRUE} for
+all additions to a category to preserve its previous reference cost.}
+\item{disconnect,restore}{Character edge IDs to disable or reactivate.}
+\item{add_markets,add_products,add_categories}{New rows with the same
+schema as the corresponding constructor arguments.}
+\item{drop_categories}{Data frame with \code{product} and \code{category}.
+Removes the physical requirement and all associated edges.}
+\item{valuation}{Positive net resource valuations named by internal edge
+ID. Supply these when ownership makes a posted or negotiated link internal.
+Separation restores its saved external terms.}
+\item{label}{Optional step label.}
+\item{object}{A supply-chain fit, result or counterfactual path.}
+\item{pre}{Return the preceding state for a result, or the original
+baseline for a path, instead of the last solved state.}
+}
+\details{
+Each source can supply many products. Repeating the same input, output and
+category is rejected to prevent a duplicated contract creating artificial
+variety. Losing an essential input shuts down that product and propagates
+lost supply. Stored prices on inactive links are starting values for
+restoration. Only live controls enter the solved price vector.
+
+Use \code{specify_model} to solve from supplied primitives. With posted
+prices, \code{calibrate_model} instead solves the linear system in the
+specified unknown costs at observed prices and rejects unidentified or
+inconsistent inversions. Supply demand slopes, mean utilities, category
+requirements and sourcing primitives in both cases.
+
+Use \code{simulate(fit, proposal)} with \code{chain_change} for network edits
+and \code{counterfactual} for named product ownership, proportional costs,
+product exit or tariff levels named by edge. Combine distinct fields with
+\code{combine_counterfactuals} or append steps with \code{add_step}.
+Apply another proposal to a solved result or path to resume. Each step
+retains the previous primitives unless explicitly changed. Solver
+diagnostics include finite deviation probes. Passing them does not prove
+global optimality or uniqueness.
+
+\code{compare} reports the final product basket and those products'
+operating profits. Scalar consumer welfare is available for a single final
+market. Use \code{chain_state} for market-specific surplus, network profits
+by owner and duties by input edge.
+}
+\value{
+A \code{SupplyChainDAG} specification, a \code{SupplyChainFit} for
+the construction methods, a \code{Counterfactual} for \code{chain_change},
+or a list of solved quantities, flows, prices, profits, duties, surplus,
+diagnostics and the current chain for \code{chain_state}. Simulation returns
+a \code{SupplyChainResult} or a \code{CounterfactualPath}.
+}
+\examples{
+m <- data.frame(id = c("cans", "drinks"), size = c(NA, 100), alpha = c(NA, 1))
+p <- data.frame(id = c("A", "B", "C", "X"), owner = c("A", "B", "C", "X"),
+  market = c("cans", "cans", "cans", "drinks"), cost = 1,
+  price = c(NA, NA, NA, 4), delta = c(NA, NA, NA, 4))
+g <- data.frame(product = "X", category = "can", model = "ces", elasticity = 4)
+e <- data.frame(id = letters[1:3], input = LETTERS[1:3], output = "X",
+  category = "can", price = 1.6, weight = 1/3)
+fit <- specify_model(supply_chain(m, p, g, e))
+tariff <- counterfactual(tariff = c(a = .10), label = "Tariff")
+loss <- chain_change(disconnect = "c", label = "Supplier lost")
+path <- simulate(fit, add_step(tariff, loss))
+chain_state(path)$flows
+chain_state(simulate(path, chain_change(restore = "c")))$prices
+}
