@@ -1,3 +1,10 @@
+# vertical 0.3.1.9010
+
+- Calibrate two-tier Logit bargaining networks with `calibrate_chain()`.
+  Allow final markets with no outside good via `outside = FALSE`.
+- Reproduce Republic–Santek and the three Tempur Sealy scenarios directly
+  from the example inputs. Check 31 counterfactuals against the linked model.
+
 # vertical 0.3.1.9009
 
 - Add an experimental production network with market nodes, product-level

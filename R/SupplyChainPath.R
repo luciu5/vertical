@@ -19,7 +19,7 @@ calibrate_model.SupplyChainDAG <- function(spec, recover, ...) {
   p <- chain$products
   idx <- .sc_ids(recover, p$id, "recover")
   if (any(chain$edges$conduct == "bargain" & chain$edges$id %in% chain$used))
-    stop("Calibration with bargaining is unsupported. Supply primitives via specify_model().")
+    stop("Posted-price inversion excludes bargaining. Use calibrate_chain() for two-tier Logit bargaining or supply primitives via specify_model().")
   game <- .sc_game(chain, screen = TRUE)
   trial <- game$evaluate()
   exposure <- t(trial$dq[idx, , drop = FALSE]) *

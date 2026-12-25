@@ -29,6 +29,16 @@
   index[negotiated] <- bilateral
   gross <- 1 / (1 - e$tariff)
   by_market <- split(retail, p$market[retail])
+  # A monopolist can raise every price equally without losing any volume.
+  # Disagreement holds surviving prices fixed, so this screen applies only
+  # when solving or inverting the pricing equations.
+  if (screen) {
+    for (market in m$id[!is.na(m$size) & !m$outside]) {
+      if (length(unique(p$owner[by_market[[market]]])) == 1L)
+        stop("No finite retail equilibrium: single owner in market ", market,
+             " without an outside good")
+    }
+  }
   buyers <- match(a$product, p$id)
   groups <- lapply(which(live[buyers]), function(g) {
     j <- buyers[g]
@@ -70,11 +80,13 @@
     for (market in names(by_market)) {
       i <- by_market[[market]]
       b <- match(market, m$id)
-      u <- c(0, p$delta[i] - m$alpha[b] * price[i])
+      u <- p$delta[i] - m$alpha[b] * price[i]
+      if (m$outside[b]) u <- c(0, u)
       s <- exp(u - max(u))
       inclusive <- max(u) + log1p(sum(s[-which.max(u)]))
       surplus[market] <- m$size[b] * inclusive / m$alpha[b]
-      s <- s[-1L] / sum(s)
+      s <- s / sum(s)
+      if (m$outside[b]) s <- s[-1L]
       y[i] <- m$size[b] * s
       dy[i, match(i, retail)] <- m$alpha[b] * y[i] *
         (matrix(s, length(i), length(i), byrow = TRUE) - diag(length(i)))
@@ -135,7 +147,8 @@
     # One contract per bargaining edge. Removing it cannot introduce any
     # controls. Compile each disagreement graph once, without nested bargaining.
     fallback <- lapply(e$id[negotiated], function(id) {
-      failed <- .sc_edit(chain, disconnect = id)
+      failed <- tryCatch(.sc_edit(chain, disconnect = id), error = function(err)
+        stop("Disagreement on ", id, ": ", conditionMessage(err), call. = FALSE))
       .sc_game(failed, agreements = FALSE)
     })
     evaluate <- function(z = z0) {

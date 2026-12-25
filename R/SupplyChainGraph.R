@@ -1,4 +1,4 @@
-.sc_market_fields <- list(id = "", size = NA_real_, alpha = NA_real_)
+.sc_market_fields <- list(id = "", size = NA_real_, alpha = NA_real_, outside = TRUE)
 .sc_product_fields <- list(id = "", market = "", owner = "", cost = NA_real_,
                            price = NA_real_, delta = NA_real_, active = TRUE)
 .sc_category_fields <- list(product = "", category = "", model = "",
@@ -131,6 +131,10 @@ supply_chain <- function(markets, products, categories = data.frame(),
   if (!all(added %in% group[eligible]))
     stop("Each new category needs an available input")
   live <- retail & feasible
+  empty <- setdiff(m$id[final & !m$outside], p$market[live])
+  if (length(empty))
+    stop("No available final product in market without an outside good: ",
+         paste(empty, collapse = ", "))
   for (market in rev(markets_order)) {
     needed <- eligible & live[buyer] & p$market[buyer] == market
     live[seller[needed]] <- TRUE

@@ -124,8 +124,10 @@ Define the **product-by-product** matrix $H_{ij}=\sum_{e:i\to j} h_e$, with zero
 
 $$
  S_k=\frac{\exp(\delta_k-\alpha_m p_k)}
- {1+\sum_{l\in F_m}\exp(\delta_l-\alpha_m p_l)},\qquad y_k=M_m S_k.
+ {o_m+\sum_{l\in F_m}\exp(\delta_l-\alpha_m p_l)},\qquad y_k=M_m S_k.
 $$
+
+Set $o_m=1$ for a normalized outside good and $o_m=0$ for fixed total inside demand. In the latter case shares identify utility differences only. Hold the normalization fixed across counterfactuals to compare surplus changes. An empty choice set is undefined, including in disagreement. A single owner controlling all final prices can raise them together without losing sales, so exclude that equilibrium. A single remaining owner at frozen disagreement prices is admissible. This final-demand flag leaves upstream Cournot clearing requirements unchanged.
 
 Set $y_k=0$ for intermediate-only products. A dual-use product has final sales and outgoing input deliveries. Then
 

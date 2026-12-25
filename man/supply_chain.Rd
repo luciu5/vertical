@@ -36,7 +36,10 @@ chain_state(object, pre = FALSE)
 \arguments{
 \item{markets}{Data frame with unique character \code{id}. Final markets
 also need positive \code{size} and positive Logit price sensitivity
-\code{alpha}. Use NA for both in input-only markets.}
+\code{alpha}. Use NA for both in input-only markets. Logical
+\code{outside} defaults to TRUE. With FALSE, final customers choose among
+available products only. At least one must survive disagreement and the
+pricing equilibrium requires at least two owners in that market.}
 \item{products}{Data frame with character \code{id}, \code{market} and
 \code{owner}, and nonnegative physical unit \code{cost}. Give products
 with final sales a positive starting \code{price} and mean utility
@@ -97,6 +100,9 @@ prices, \code{calibrate_model} instead solves the linear system in the
 specified unknown costs at observed prices and rejects unidentified or
 inconsistent inversions. Supply demand slopes, mean utilities, category
 requirements and sourcing primitives in both cases.
+Use \code{\link{calibrate_chain}} to estimate two-tier Logit bargaining
+networks from shares, prices, ownership and margins. With no outside good,
+compare surplus changes using a common utility normalization.
 
 Use \code{simulate(fit, proposal)} with \code{chain_change} for network edits
 and \code{counterfactual} for named product ownership, proportional costs,
