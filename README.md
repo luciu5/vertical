@@ -16,7 +16,11 @@ trace the effects of tariffs and quotas through the supply chain.
 The [beverage example](vignettes/production-network.Rmd) builds five markets,
 changes access to suppliers and compares merger effects with and without
 a tariff. See `?supply_chain` after installing this branch from source.
-The example uses hypothetical data. The existing two-tier interface remains
+The example uses hypothetical data. Supply a directed `igraph` of markets
+or a market table, and identify each contract by its input and output
+products. Use `ownerPre` for firm IDs across markets. Preview a proposal
+with `ownership_table(fit, proposal)` and inspect the final holdings with
+`ownership_graph(fit, proposal)`. The existing two-tier interface remains
 available.
 
 ## Installation

@@ -65,7 +65,14 @@
 }
 
 supply_chain <- function(markets, products, categories = data.frame(),
-                         edges = data.frame(), estimate = FALSE, variant = NULL) {
+                         edges = data.frame(), estimate = FALSE, variant = NULL,
+                         ownerPre = NULL) {
+  products <- .network_owners(products, ownerPre)
+  if (inherits(markets, "igraph")) {
+    tables <- .network_graph_inputs(markets, products, edges)
+    markets <- tables$markets
+    edges <- tables$edges
+  }
   graph <- .sc_graph_build(markets, products, categories, edges, estimate = estimate)
   if (!is.null(variant)) {
     if (!estimate) stop("Set estimate = TRUE to select a bargaining variant")
@@ -76,7 +83,7 @@ supply_chain <- function(markets, products, categories = data.frame(),
 
 .sc_graph_build <- function(markets, products, categories, edges,
                             entry = NULL, previous = NULL, added = integer(),
-                            estimate = FALSE) {
+                            estimate = FALSE, check_contracts = TRUE) {
   m <- .sc_graph_table(markets, .sc_market_fields, "market")
   p <- .sc_graph_table(products, .sc_product_fields, "product")
   g <- .sc_graph_table(categories, .sc_category_fields, "category")
@@ -155,7 +162,15 @@ supply_chain <- function(markets, products, categories = data.frame(),
     live[seller[needed]] <- TRUE
   }
   used <- eligible & live[buyer]
-  if (any(used & ((p$owner[seller] == p$owner[buyer]) != (e$conduct == "internal"))))
+  # Preview keeps incomplete terms visible. A simulation requires every
+  # live contract to agree with the owners of its two endpoints.
+  common <- p$owner[seller] == p$owner[buyer]
+  if (any(used & common & e$conduct %in% c("outside", "cournot")))
+    stop("Only posted or negotiated links can be integrated")
+  separated <- used & !common & e$conduct == "internal"
+  if (check_contracts && any(separated))
+    stop("Separation requires prior external terms for ", paste(e$id[separated], collapse = ", "))
+  if (check_contracts && any(used & common & e$conduct != "internal"))
     stop("Common ownership requires explicit internal valuation on live links only")
 
   # Resolve entrants jointly within each revised choice set. A disconnected
@@ -212,7 +227,7 @@ supply_chain <- function(markets, products, categories = data.frame(),
 .sc_edit <- function(chain, connect = NULL, disconnect = NULL, restore = NULL,
                      add_markets = NULL, add_products = NULL,
                      add_categories = NULL, drop_categories = NULL,
-                     reference_chain = chain) {
+                     reference_chain = chain, check_contracts = TRUE) {
   m <- chain$markets
   p <- chain$products
   g <- chain$categories
@@ -262,5 +277,6 @@ supply_chain <- function(markets, products, categories = data.frame(),
     if (any(entry$id %in% chain$edges$id)) stop("Duplicate edge id")
     e <- rbind(e, entry[names(e)])
   }
-  .sc_graph_build(m, p, g, e, entry, reference_chain, added)
+  .sc_graph_build(m, p, g, e, entry, reference_chain, added,
+                  check_contracts = check_contracts)
 }

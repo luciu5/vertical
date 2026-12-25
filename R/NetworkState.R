@@ -115,16 +115,15 @@
       v <- c(current$up, current$down)
       v[idx] <- x
       changes[[key]] <- list(up = v[seq_len(n)], down = v[n + seq_len(n)])
+    } else if (key == "ownership") {
+      p <- .network_owner_change(chain$products, x)
+      changes$ownership <- list(up = p$owner[match(e$input, p$id)],
+                                down = p$owner[match(e$output, p$id)])
     } else {
       idx <- .sc_ids(names(x), ids, key)
       if (any(!e$active[(idx - 1L) %% n + 1L])) stop("Inactive product in ", key)
-      if (key == "ownership") {
-        if (!is.character(x)) stop("Supply owner IDs as strings")
-        v <- chain$products$owner[match(ids, chain$products$id)]
-      } else {
-        if (!is.numeric(x) || any(!is.finite(x))) stop("Invalid cost change")
-        v <- numeric(2L * n)
-      }
+      if (!is.numeric(x) || any(!is.finite(x))) stop("Invalid cost change")
+      v <- numeric(2L * n)
       v[idx] <- x
       changes[[key]] <- list(up = v[seq_len(n)], down = v[n + seq_len(n)])
     }
@@ -146,16 +145,22 @@
   list(model = .vertical_attach_merger_metadata(model), cumulative = cumulative)
 }
 
+.network_general_step <- function(model, chain, policy, changes) {
+  if (is.null(model)) return(TRUE)
+  edits <- setdiff(names(changes), c("ownership", "costs", "exit", "tariff", "quota"))
+  if (!length(edits) && (!is.null(policy) || is.null(changes$tariff))) return(FALSE)
+  if (class(model)[1L] != "VertBargBertLogit" || model@chain_level != "full" ||
+      !is.null(policy) || any(!chain$edges$active))
+    stop("This model requires fixed sourcing links")
+  if (is.list(changes$tariff) && !is.null(changes$tariff))
+    stop("Enable policy with trade = TRUE for tier lists")
+  TRUE
+}
+
 .network_step <- function(state, changes, dots, control) {
   model <- state$kernel
-  edits <- setdiff(names(changes), c("ownership", "costs", "exit", "tariff", "quota"))
-  if (length(edits) || (is.null(state$policy) && !is.null(changes$tariff))) {
-    if (class(model)[1L] != "VertBargBertLogit" || model@chain_level != "full" ||
-        !is.null(state$policy) || any(!state$chain$edges$active))
-      stop("This model requires fixed sourcing links")
+  if (.network_general_step(model, state$chain, state$policy, changes)) {
     if (length(dots)) stop("Set network solver controls when calibrating")
-    if (is.list(changes$tariff) && !is.null(changes$tariff))
-      stop("Enable policy with trade = TRUE for tier lists")
     chain <- .sc_apply(state$chain, changes)
     return(do.call(.sc_solve, c(list(chain), control)))
   }

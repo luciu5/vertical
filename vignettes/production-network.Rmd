@@ -28,11 +28,16 @@ During each negotiation all other strategic prices stay fixed.
 
 ```{r}
 library(vertical)
-m <- data.frame(id = c("aluminum", "glass", "cans", "bottles", "drinks"),
-                size = c(rep(NA, 4), 1000), alpha = c(rep(NA, 4), 1))
+m <- igraph::graph_from_literal(aluminum -+ cans -+ drinks,
+                                glass -+ bottles -+ drinks)
+final <- igraph::V(m)$name == "drinks"
+m <- igraph::set_vertex_attr(m, "size", value = ifelse(final, 1000, NA))
+m <- igraph::set_vertex_attr(m, "alpha", value = ifelse(final, 1, NA))
 id <- c("mill", "import", "glassworks", "A", "B", "C", "D",
         "bottle", "soda", "juice", "tea")
-p <- data.frame(id, owner = id, market = rep(m$id, c(2,1,4,1,3)),
+owners <- setNames(id, id)
+markets <- c("aluminum", "glass", "cans", "bottles", "drinks")
+p <- data.frame(id, market = rep(markets, c(2,1,4,1,3)),
                 cost = c(.25,.22,.20,.12,.14,.16,.15,.18,.6,.7,.8),
                 price = c(rep(NA,8), 3,3,3),
                 delta = c(rep(NA,8), 2.5,2.5,2.7))
@@ -53,8 +58,12 @@ e <- rbind(
   link("bottle", "tea", "bottle", 1, .7, "tea_contract", "bargain")
 )
 e$power <- ifelse(e$conduct == "bargain", .5, NA_real_)
-fit <- specify_model(supply_chain(m, p, g, e))
+fit <- specify_model(supply_chain(m, p, g, e, ownerPre = owners))
 ```
+
+Four market arcs carry 17 product contracts. Each product starts with
+a separate owner. A common firm ID can span any number of markets, even
+when the products have no direct supply relationship.
 
 ## Isolate the merger
 
@@ -105,6 +114,10 @@ Then consider buying the mill instead. The soda producer buys no metal
 directly, so there is no new internal invoice in that case.
 
 ```{r}
+purchase <- counterfactual(ownership = c(A = "soda"))
+preview <- ownership_table(fit, purchase)
+preview[preview$newly_internal, c("edge", "input", "output", "missing_valuation")]
+stopifnot(identical(preview$edge[preview$missing_valuation], "A_soda"))
 base <- chain_state(fit)
 unit_cost <- function(i) {
   links <- base$chain$edges
@@ -113,11 +126,22 @@ unit_cost <- function(i) {
     base$quantities[[i]]
 }
 adjacent <- combine_counterfactuals(
-  counterfactual(ownership = c(A = "soda")),
+  purchase,
   chain_change(valuation = c(A_soda = unit_cost("A"))))
 skip <- counterfactual(ownership = c(mill = "soda"))
 cbind(adjacent = retail(simulate(fit, adjacent)) - retail(fit),
       skip = retail(simulate(fit, skip)) - retail(fit))
+```
+
+Only the sale from A to soda needs an internal valuation. A still sells
+to tea on external terms. The mill acquisition creates common control
+without making any contract internal. Inspect both assets directly in the
+ownership graph, where arrows run from firms to products.
+
+```{r}
+stopifnot(!any(ownership_table(fit, skip)$newly_internal))
+holdings <- ownership_graph(fit, skip)
+subset(igraph::as_data_frame(holdings), from == "firm:soda")
 ```
 
 These are simultaneous pricing candidates. Inspect

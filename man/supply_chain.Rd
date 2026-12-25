@@ -22,7 +22,7 @@ buyer product. Firms choose their prices simultaneously.
 }
 \usage{
 supply_chain(markets, products, categories = data.frame(), edges = data.frame(),
-             estimate = FALSE, variant = NULL)
+             estimate = FALSE, variant = NULL, ownerPre = NULL)
 
 \method{specify_model}{SupplyChainDAG}(spec, ...)
 
@@ -36,14 +36,19 @@ chain_change(connect = NULL, disconnect = NULL, restore = NULL,
 chain_state(object, pre = FALSE)
 }
 \arguments{
-\item{markets}{Data frame with unique character \code{id}. Final markets
+\item{markets}{A data frame with unique character \code{id} or a
+directed acyclic \code{igraph} with one vertex per market. Final markets
 also need positive \code{size} and positive Logit price sensitivity
 \code{alpha}. Use NA for both in input-only markets. Logical
 \code{outside} defaults to TRUE. With FALSE, final customers choose among
 available products only. At least one must survive disagreement and the
 pricing equilibrium requires at least two owners in that market.}
+\item{ownerPre}{Optional vector of firm IDs, one per product across all
+markets. Name it by unique product ID or supply it in product row order.
+Use the same firm ID for common control. If the product table also has
+an owner column both sources must agree.}
 \item{products}{Data frame with character \code{id}, \code{market} and
-\code{owner}, and nonnegative physical unit \code{cost}. Give products
+\code{owner} (optional with \code{ownerPre}), and nonnegative physical unit \code{cost}. Give products
 with final sales a positive starting \code{price} and mean utility
 \code{delta}. Use NA for both otherwise. \code{active} defaults to TRUE.}
 \item{categories}{Data frame with \code{product} (buyer product ID),
@@ -103,6 +108,19 @@ Separation restores its saved external terms.}
 baseline for a path, instead of the last solved state.}
 }
 \details{
+An \code{igraph} arc goes from supplier market to buyer market. Use
+vertex names as market IDs, or vertex attribute \code{id} if unnamed.
+Otherwise the IDs are vertex numbers converted to strings. Set \code{size},
+\code{alpha} and \code{outside} as vertex attributes using the same units
+as in a market table. Use \code{NA} for size and slope at input-only vertices.
+A simple arc can carry several product-specific contracts. Product edges
+must cover exactly the supplied market arcs. To embed all contracts, use
+one arc per contract with the fields of \code{edges} as edge attributes
+and omit the edge table. Parallel attributed arcs require distinct IDs.
+If both representations carry economic fields their values must agree.
+A graph never supplies missing prices, production parameters or firm IDs.
+See \code{\link{ownership_graph}} for an example.
+
 Each source can supply many products. Repeating the same input, output and
 category is rejected to prevent a duplicated contract creating artificial
 variety. Losing an essential input shuts down that product and propagates
@@ -120,8 +138,11 @@ For two-tier bargaining, use \code{estimate = TRUE} and
 compare surplus changes using a common utility normalization.
 
 Use \code{simulate(fit, proposal)} with \code{chain_change} for network edits
-and \code{counterfactual} for named product ownership, proportional costs,
-product exit or tariff levels named by edge. Combine distinct fields with
+and \code{counterfactual} for ownership, proportional costs,
+product exit or tariff levels named by edge. Use a named vector for
+incremental ownership changes or an unnamed vector for the full product
+table in current row order. Use named updates after exits. Preview changes
+with \code{\link{ownership_table}} before solving. Combine distinct fields with
 \code{combine_counterfactuals} or append steps with \code{add_step}.
 Apply another proposal to a solved result or path to resume. Each step
 retains the previous primitives unless explicitly changed. Solver

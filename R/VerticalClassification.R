@@ -227,13 +227,20 @@ merger_type <- function(object) {
 #' The same ID in both tiers means common control. Distinct IDs mean
 #' independent owners, even if the firms sell the same product.
 #'
-#' @param object A vertical fit, a solved vertical model, or a vertical path.
+#' @param object A fit, a solved result, a path or a supply-chain specification with supplied primitives.
 #' @param scenario An optional [counterfactual()] proposal for a fit.
 #' @return A data frame in fitted product order with step number, product,
 #'   upstream and downstream owner IDs and logical integration flags before
 #'   and after each step. Inactive products have missing IDs and flags.
 #'   A fit alone shows baseline ownership in both columns at step zero.
 #'   Each step in a path starts from the preceding step's ownership.
+#'
+#'   For general networks the table has one row per contract and step.
+#'   `edge`, `input` and `output` identify the contract and its endpoints.
+#'   `newly_internal` and `newly_external` flag changes in common ownership.
+#'   `active_pre` and `active_post` distinguish live contracts from dormant links.
+#'   Check `missing_valuation` and `missing_external_terms` for terms needed
+#'   before simulation. Use [ownership_graph()] for products without a contract.
 #' @seealso [merger_type()], [checkEquilibrium()]
 #' @examples
 #' s <- c(.15, .20)
@@ -247,9 +254,12 @@ merger_type <- function(object) {
 #' ownership_table(fit, deal)
 #' @export
 ownership_table <- function(object, scenario = NULL) {
-  graph <- methods::is(object, "SupplyChainFit")
-  if (graph || methods::is(object, "VerticalFit")) {
-    state <- if (graph) .network_model(object) else object@model
+  if (inherits(object, "SupplyChainDAG") || is(object, "SupplyChainFit") ||
+      is(object, "SupplyChainResult") ||
+      (is(object, "CounterfactualPath") && is(object@diagnostics$fit, "SupplyChainFit")))
+    return(.network_preview(object, scenario))
+  if (methods::is(object, "VerticalFit")) {
+    state <- object@model
     if (is.null(scenario)) {
       active <- state@down@subset
       return(.vertical_ownership_rows(state, 0L, .vertical_resolve_owner(state, NULL),
@@ -259,7 +269,6 @@ ownership_table <- function(object, scenario = NULL) {
     rows <- vector("list", length(scenario@steps))
     for (i in seq_along(scenario@steps)) {
       changes <- scenario@steps[[i]]@changes
-      if (graph) changes <- .network_changes(object@model$chain, changes, object@model$policy)
       post <- .vertical_resolve_owner(state, changes$ownership)
       after <- .vertical_exit_subset(state, changes$exit)
       rows[[i]] <- .vertical_ownership_rows(state, i, post, state@down@subset, after)

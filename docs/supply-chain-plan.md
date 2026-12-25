@@ -6,7 +6,8 @@ Start with the [five-market beverage example](../vignettes/production-network.Rm
 
 | Component | Current scope |
 |---|---|
-| Network | Market DAG, one edge per distinct buyer-product, supplier-product and category combination. Consolidate duplicate contract records before construction. |
+| Network | Supply a market table or a directed acyclic igraph. A single market arc can carry many contracts. Specify one contract per distinct buyer-product, supplier-product and category combination. Consolidate duplicate contract records before construction. |
+| Ownership | Assign one firm ID per product across markets using `ownerPre` or the product table. Preview named changes with [ownership_table()](../man/ownership_table.Rd) for contracts and [ownership_graph()](../man/ownership_graph.Rd) for all active products, including holdings with no direct supply link. |
 | Pricing | Simultaneous retail Logit, CES or Logit sourcing, common or buyer-specific posted prices, one bilateral negotiation per negotiated edge, exogenous outside quotes and explicit internal valuations. The solver screens candidates numerically. |
 | Construction | Supply primitives via `specify_model()`. Use `calibrate_model()` to invert identified physical costs at observed posted prices. Use [calibrate(spec, observations)](../man/network_bargaining.Rd) with `estimate = TRUE` on the graph for two-tier flat or nested Logit Bertrand bargaining and flat Logit second-score auctions with one dedicated input per product. Partial pricing, tariffs and quotas inherit the linked model’s restrictions. Estimation for general networks remains open. |
 | Paths | Apply structural edits with `chain_change()` and standard shocks with `counterfactual()`. Compose, solve and resume with the shared antitrust functions. Inspect all tiers with `chain_state()` and compare final baskets with `compare()`. |

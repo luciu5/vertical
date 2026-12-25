@@ -86,34 +86,36 @@ chain_change <- function(connect = NULL, disconnect = NULL, restore = NULL,
   cf
 }
 
-setMethod("validate_counterfactual", "SupplyChainFit", function(object, counterfactual) {
+.sc_validate_changes <- function(counterfactual, policy = NULL) {
   if (!is(counterfactual, "Counterfactual")) stop("Expected a Counterfactual")
   # A resumed proposal may address a product added after the originating fit.
   # Resolve IDs against the actual previous state at application time.
   allowed <- c("ownership", "costs", "tariff", "exit", "connect", "disconnect",
                "restore", "add_markets", "add_products", "add_categories",
                "drop_categories", "valuation")
-  if (!is.null(object@model$policy)) allowed <- c(allowed, "quota")
+  if (!is.null(policy)) allowed <- c(allowed, "quota")
   for (step in counterfactual@steps) {
     bad <- setdiff(names(step@changes), allowed)
     if (length(bad)) stop("Unsupported supply-chain fields: ", paste(bad, collapse = ", "))
   }
   invisible(counterfactual)
+}
+
+setMethod("validate_counterfactual", "SupplyChainFit", function(object, counterfactual) {
+  .sc_validate_changes(counterfactual, object@model$policy)
 })
 
-.sc_apply <- function(chain, changes) {
+.sc_apply <- function(chain, changes, preview = FALSE) {
   original <- chain
   p <- chain$products
   e <- chain$edges
-  for (field in intersect(c("ownership", "costs", "exit"), names(changes))) {
+  if (!is.null(changes$ownership)) p <- .network_owner_change(p, changes$ownership)
+  for (field in intersect(c("costs", "exit"), names(changes))) {
     value <- changes[[field]]
     ids <- if (field == "exit") value else names(value)
     i <- .sc_ids(ids, p$id, field)
     if (!all(chain$products$active[i])) stop("Inactive product in ", field)
-    if (field == "ownership") {
-      if (!is.character(value)) stop("Supply owner IDs as strings")
-      p$owner[i] <- value
-    } else if (field == "costs") {
+    if (field == "costs") {
       if (!is.numeric(value) || any(!is.finite(value) | value < -1))
         stop("Invalid proportional cost change")
       p$cost[i] <- p$cost[i] * (1 + value)
@@ -140,7 +142,7 @@ setMethod("validate_counterfactual", "SupplyChainFit", function(object, counterf
   }
   for (k in which(!internal & e$conduct == "internal")) {
     old <- history[[e$id[k]]]
-    if (is.null(old)) stop("Separation requires prior external terms for ", e$id[k])
+    if (is.null(old)) next  # Validated against live links after network edits.
     j <- match(old$control, e$control)
     e$price[k] <- if (is.na(j)) old$price else e$price[j]
     e$control[k] <- old$control
@@ -150,13 +152,14 @@ setMethod("validate_counterfactual", "SupplyChainFit", function(object, counterf
   chain$products <- p
   chain$edges <- e
   edit <- changes[intersect(names(changes), names(formals(.sc_edit))[-1L])]
-  next_chain <- do.call(.sc_edit, c(list(chain, reference_chain = original), edit))
+  next_chain <- do.call(.sc_edit, c(list(chain, reference_chain = original,
+                                         check_contracts = !preview), edit))
   if (!is.null(changes$tariff)) {
     t <- changes$tariff
     i <- .sc_ids(names(t), next_chain$edges$id, "tariff")
     if (!is.numeric(t)) stop("Tariffs must be numeric")
     next_chain$edges$tariff[i] <- t
-    next_chain <- .sc_rebuild(next_chain)
+    next_chain <- .sc_edit(next_chain, check_contracts = !preview)
   }
   next_chain$external <- history[intersect(names(history), next_chain$edges$id)]
   next_chain

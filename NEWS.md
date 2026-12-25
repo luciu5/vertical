@@ -1,3 +1,10 @@
+# vertical 0.3.1.9013
+
+- Accept directed acyclic igraph market networks and global owner vectors
+  in `supply_chain()`. Keep contracts keyed by product and edge ID.
+- Preview integration and separation with `ownership_table()` and inspect
+  firm holdings across markets with `ownership_graph()`.
+
 # vertical 0.3.1.9012
 
 - Calibrate two-tier DAGs with nested Logit or second-score auctions.
