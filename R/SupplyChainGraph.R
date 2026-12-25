@@ -356,6 +356,7 @@ supply_chain <- function(markets, products, categories = data.frame(),
                  order = markets_order, live = p$id[live], used = e$id[used]),
             class = "SupplyChainDAG")
   chain$seed <- previous$seed
+  chain$economy <- previous$economy
   chain$surplus_offset <- previous$surplus_offset
   chain$signed_cost_ids <- previous$signed_cost_ids
   if (estimate) chain$estimate <- TRUE

@@ -51,6 +51,7 @@ reference:
 - title: Fit and inspect a supply chain
   contents:
   - fake_network
+  - fake_economy
   - supply_chain
   - network_bargaining
   - network_reports

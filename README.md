@@ -50,6 +50,27 @@ with `ownership_table(fit, proposal)` and inspect the final holdings with
 serving nested Logit retailers and a second-score procurement auction.
 Both markets retain their models when an input contract disappears.
 
+## Synthetic US industries
+
+Use the 2017 BEA make and use tables to choose input links. The generator
+supplies synthetic firms, prices and demand. For example, raise costs at
+one farm and inspect sales to food manufacturers.
+
+```r
+bea_industries()
+net <- fake_economy(industries = c("111CA", "311FT"), n_firms = 2, seed = 11)
+net$economy$links
+fit <- specify_model(net)
+post <- simulate(fit, counterfactual(costs = c("111CA_P1" = .10)))
+chain_state(post)$flows
+```
+
+For a larger exercise use `chain_flows(fake_economy("detail", seed = 11))`
+to clear all 402 industries at supplied prices. The default retains up to
+three supplier industries per buyer. See [input construction](data-raw/bea.md)
+and [circular benchmarks](docs/circular-performance.md) before running
+large strategic solves.
+
 ## Installation
 
 In a fresh R session, install from [R-universe](https://oligopod.r-universe.dev/packages).

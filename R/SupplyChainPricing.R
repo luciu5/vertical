@@ -1,6 +1,6 @@
 # Cache only indices. Re-read prices, costs, sourcing terms and tax wedges
 # at every solve. Only the path code for pure cost/tariff steps reuses this.
-.sc_layout <- function(chain) {
+.sc_layout <- function(chain, conditional = FALSE) {
   p <- chain$products
   e <- chain$edges
   m <- chain$markets
@@ -34,6 +34,13 @@
   locations <- match(group, which(live[buyers]))
   affected <- split(locations[variable], index[variable])
   upstream <- used[order(match(p$market[output[used]], chain$order), decreasing = TRUE)]
+  # Conditional flow accounting never varies a strategic control.
+  # Stop before allocating product/edge-by-control maps.
+  if (conditional) return(list(live = live, used = used, final = final,
+    auction = auction, retail = retail, negotiated = negotiated, variable = variable,
+    quotes = quotes, first = first, ids = ids, input = input, output = output,
+    owner = owner, index = index, bilateral = bilateral, by_market = by_market,
+    buyers = buyers, upstream = upstream, rows = rows))
   # Store derivatives by row, restricted to controls which can affect that
   # row. A shared quote occupies one column even if several edges use it.
   # Full quantity and flow matrices are needed for inversion and reporting,
@@ -119,14 +126,15 @@
   }
 }
 
-.sc_game <- function(chain, screen = FALSE, agreements = TRUE, certify = screen) {
+.sc_game <- function(chain, screen = FALSE, agreements = TRUE, certify = screen,
+                     conditional = FALSE) {
   p <- chain$products
   e <- chain$edges
   m <- chain$markets
   a <- chain$categories
   blocks <- if (isTRUE(chain$circular)) .sc_blocks(chain, certify = certify)
   layout <- attr(chain, "pricing_layout", exact = TRUE)
-  if (is.null(layout)) layout <- .sc_layout(chain)
+  if (is.null(layout)) layout <- .sc_layout(chain, conditional)
   live <- layout$live
   used <- layout$used
   final <- layout$final
@@ -186,7 +194,7 @@
   profit_cols <- layout$profit_cols
   product_map <- layout$product_map
   edge_map <- layout$edge_map
-  for (g in seq_along(groups)) {
+  if (!conditional) for (g in seq_along(groups)) {
     k <- groups[[g]]$k
     r <- which(!is.na(index[k]))
     cols <- unique(index[k[r]])
@@ -202,6 +210,7 @@
 
   account <- function(z = z0, payments = NULL, awards = NULL, full = TRUE,
                       profits_only = FALSE, responses = FALSE) {
+    if (conditional) profits_only <- TRUE
     names(z) <- ids
     w <- e$price
     w[variable] <- z[index[variable]]
@@ -317,6 +326,14 @@
     }
     profits <- tapply(profit, p$owner, sum)
     profits <- stats::setNames(as.numeric(profits), names(profits))
+    if (conditional) {
+      state <- list(quantities = q, flows = x, final = y, product_profits = profit,
+                    profits = profits, delivered = stats::setNames(d[used], e$id[used]),
+                    duties = (d - w) * x, surplus = surplus)
+      if (length(auction)) state$payments <- price[auction]
+      if (!is.null(blocks)) state$productivity <- cleared$diagnostics
+      return(state)
+    }
     if (profits_only) return(profits)
 
     derivative <- lapply(lengths(profit_cols), numeric)
@@ -495,10 +512,8 @@
 chain_flows <- function(spec) {
   if (!inherits(spec, "SupplyChainDAG") || isTRUE(spec$estimate))
     stop("Supply a network with specified costs and demand")
-  game <- .sc_game(.sc_rebuild(spec), agreements = FALSE)
-  state <- game$account(full = FALSE)
-  state[intersect(c("quantities", "flows", "final", "product_profits", "profits",
-                    "delivered", "duties", "surplus", "payments", "productivity"), names(state))]
+  game <- .sc_game(.sc_rebuild(spec), agreements = FALSE, conditional = TRUE)
+  game$account()
 }
 
 .sc_evaluate <- function(chain) .sc_game(chain)$evaluate()

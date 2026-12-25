@@ -1,3 +1,10 @@
+# vertical 0.3.1.9022
+
+- Use `bea_industries()` and `fake_economy()` to construct synthetic markets
+  from the 2017 US input-output accounts at summary or detailed industry level.
+- `chain_flows()` now skips strategic price derivatives for fixed-price
+  production accounting.
+
 # vertical 0.3.1.9021
 
 - Opt into circular production with `supply_chain(..., circular = TRUE)`.
