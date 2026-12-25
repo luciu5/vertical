@@ -63,5 +63,6 @@
         stop("Conflicting igraph and edge table values for ", field)
     }
   }
+  if (!"conduct" %in% names(edges)) e$conduct <- NULL
   list(markets = m, edges = e)
 }

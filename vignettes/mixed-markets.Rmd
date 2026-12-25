@@ -1,0 +1,79 @@
+---
+title: "How can a procurement contract affect bicycle prices in shops?"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{How can a procurement contract affect bicycle prices in shops?}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Two tire makers sell to shops and to firms bidding for public bicycle
+contracts. Each tire maker posts a common quote across buyers. Suppose
+one bidder loses access to the second tire maker. Can that affect the
+price a household pays for a road bike?
+
+## Choose a game for each market
+
+The example uses hypothetical inputs. Each shop sets its own price.
+Shoppers choose among bicycles using nested Logit demand. Road and city
+bikes share a nest. The procuring agency instead runs a second-score
+auction with Logit scores. Each bidder offers at unit cost. Its expected
+payment conditional on winning depends on competing bids and the
+outside option.
+
+```{r}
+library(vertical)
+m <- data.frame(id = c("rubber", "tires", "shops", "tenders"),
+                size = c(NA, NA, 100, 40), alpha = c(NA, NA, 1, 1.3),
+                demand = c(NA, NA, "logit_nests", "logit"),
+                supply = c(NA, "bertrand", "bertrand", "auction2nd"))
+p <- data.frame(id = c("rub", "t1", "t2", "road", "city", "trail", "bid1", "bid2"),
+                market = rep(m$id, c(1, 2, 3, 2)), cost = c(.1, .2, .25, 1, 1.1, 1.2, 1, 1.2),
+                price = c(NA, NA, NA, 3, 3, 3, NA, NA),
+                delta = c(NA, NA, NA, 3, 3, 3, 3, 3),
+                nest = c(NA, NA, NA, "paved", "paved", "dirt", NA, NA),
+                sigma = c(NA, NA, NA, .7, .7, 1, NA, NA))
+g <- data.frame(product = p$id[-1], category = rep(c("material", "tire"), c(2, 5)),
+                model = "ces", elasticity = 4)
+buyers <- p$id[4:8]
+e <- data.frame(input = c("rub", "rub", rep(c("t1", "t2"), each = 5)),
+                output = c("t1", "t2", buyers, buyers),
+                category = rep(c("material", "tire"), c(2, 10)),
+                conduct = rep(c("outside", "posted"), c(2, 10)),
+                weight = rep(c(1, .5), c(2, 10)), price = rep(c(.2, .7), c(2, 10)))
+e$id <- paste(e$input, e$output, sep = "_")
+e$control <- ifelse(e$conduct == "posted", e$input, e$id)
+fit <- specify_model(supply_chain(m, p, g, e, ownerPre = p$id))
+```
+
+The rubber quote is fixed. Tire makers choose prices simultaneously with
+the shops. A change in a tire quote affects procurement bids through
+production cost. In contrast, a shop's price stays fixed during a tire
+maker's unilateral deviation. Each buyer substitutes between tires
+using CES sourcing.
+
+## Remove a contract, then change costs
+
+The first step removes one bidder's sourcing alternative. The second
+reduces processing costs by 0.10 per bike for bidder 2 and by 10 percent
+for the road bike. The different units follow the auction and Bertrand
+conventions in `vertical`.
+
+```{r}
+loss <- chain_change(disconnect = "t2_bid1", label = "Bidder loses supplier")
+shock <- counterfactual(costs = c(bid2 = -.1, road = -.1), label = "Lower costs")
+path <- simulate(fit, loss |> add_step(shock))
+read_market <- function(x) {
+  s <- chain_state(x)
+  c(first_tire = s$prices[["posted:t1"]], road = s$prices[["retail:road"]],
+    payment = s$prices[["retail:bid1"]], win_share = s$final[["bid1"]] / 40)
+}
+rbind(baseline = read_market(fit), loss = read_market(antitrust::result_at(path, 1)),
+      lower_costs = read_market(path))
+```
+
+Compare the first two rows to isolate the lost contract. The road bike
+still has both tire suppliers. Its price changes because each supplier's
+common quote reflects sales in both markets. The payment column is an
+expected payment conditional on winning. Multiply it by the win share
+to obtain bidder 1's expected receipts per tender.

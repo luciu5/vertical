@@ -1,6 +1,8 @@
-.sc_market_fields <- list(id = "", size = NA_real_, alpha = NA_real_, outside = TRUE)
+.sc_market_fields <- list(id = "", size = NA_real_, alpha = NA_real_, outside = TRUE,
+                          demand = NA_character_, supply = NA_character_)
 .sc_product_fields <- list(id = "", market = "", owner = "", cost = NA_real_,
-                           price = NA_real_, delta = NA_real_, active = TRUE)
+                           price = NA_real_, delta = NA_real_, active = TRUE,
+                           nest = NA_character_, sigma = NA_real_)
 .sc_category_fields <- list(product = "", category = "", model = "",
                             requirement = 1, elasticity = NA_real_, K = 0, signed = FALSE)
 
@@ -23,8 +25,10 @@
     if (is.null(value)) value <- rep(default, nrow(x))
     if (!is.null(dim(value))) stop("Invalid ", name, " field ", key)
     if (is.character(default)) {
-      if (is.factor(value)) value <- as.character(value)
-      if (!is.character(value) || anyNA(value) || any(trimws(value) == ""))
+      if (is.factor(value) || (is.logical(value) && all(is.na(value))))
+        value <- as.character(value)
+      if (!is.character(value) || (!is.na(default) && anyNA(value)) ||
+          any(trimws(value) == "", na.rm = TRUE))
         stop("Expected nonempty strings for ", name, " field ", key)
     } else if (is.logical(default)) {
       if (!is.logical(value) || anyNA(value))
@@ -64,6 +68,46 @@
   igraph::as_ids(igraph::topo_sort(graph, mode = "out"))
 }
 
+# Input-only markets may declare a common selling rule. Leave it
+# unspecified when contracts in the same market use different mechanisms.
+.sc_market_models <- function(m, p, retail, estimate) {
+  final <- !is.na(m$size)
+  if (any(!final & (!is.na(m$demand) | (!is.na(m$supply) & !m$supply %in% c("bertrand", "bargain")))))
+    stop("Only final markets specify consumer demand or auctions. Input markets use bertrand or bargain.")
+  if (any(!is.na(m$demand) & !m$demand %in% c("logit", "logit_nests")))
+    stop("Unsupported market demand")
+  if (any(final & !is.na(m$supply) & !m$supply %in% c("bertrand", "auction2nd")))
+    stop("Unsupported market supply")
+  # Preserve omitted selectors for inference from legacy observations and
+  # variant arguments until the estimated graph has been calibrated.
+  if (!estimate) {
+    m$demand[final & is.na(m$demand)] <- "logit"
+    m$supply[final & is.na(m$supply)] <- "bertrand"
+  }
+  if (any(m$demand %in% "logit_nests" & m$supply %in% "auction2nd"))
+    stop("Nested Logit demand is unsupported for auction2nd")
+  if (any(!retail & (!is.na(p$nest) | !is.na(p$sigma))))
+    stop("Only final products can specify nest or sigma")
+  if (any(p$sigma <= 0 | p$sigma > 1, na.rm = TRUE))
+    stop("Product sigma must be in (0, 1]")
+  for (i in which(final)) {
+    rows <- retail & p$market == m$id[i]
+    nest <- p$nest[rows]
+    sigma <- p$sigma[rows]
+    if (estimate && all(is.na(nest)) && all(is.na(sigma))) next
+    if (m$demand[i] %in% "logit" || m$supply[i] %in% "auction2nd") {
+      if (any(!is.na(nest) | !is.na(sigma)))
+        stop("Product nest and sigma require nested Logit demand")
+      next
+    }
+    if (anyNA(nest) || (anyNA(sigma) && !(estimate && all(is.na(sigma)))))
+      stop("Nested Logit requires product nest and sigma for market ", m$id[i])
+    if (anyDuplicated(unique(data.frame(nest, sigma))$nest))
+      stop("Inconsistent sigma within a nest in market ", m$id[i])
+  }
+  m
+}
+
 supply_chain <- function(markets, products, categories = data.frame(),
                          edges = data.frame(), estimate = FALSE, variant = NULL,
                          ownerPre = NULL) {
@@ -97,11 +141,19 @@ supply_chain <- function(markets, products, categories = data.frame(),
       stop("Omit costs, utilities, slopes and bargaining weights when estimating")
     retail <- !is.na(p$price)
   } else {
-    if (anyNA(p$cost) || any(p$cost < 0)) stop("Invalid product cost")
     retail <- !is.na(p$delta)
   }
-  if (any(retail != !is.na(p$price)) || any(p$price[retail] <= 0))
-    stop("Final products require positive price and finite delta together")
+  m <- .sc_market_models(m, p, retail, estimate)
+  auction <- retail & p$market %in% m$id[m$supply %in% "auction2nd"]
+  # Auction payments are outcomes, not starting quotes. Calibrated costs
+  # can also be signed and retain that interpretation through graph edits.
+  if (!estimate && (anyNA(p$cost) ||
+      any(p$cost < 0 & !auction & !p$id %in% previous$signed_cost_ids)))
+    stop("Invalid product cost")
+  if (any(!retail & !is.na(p$price)))
+    stop("A product price requires final demand")
+  if (any(retail & !auction & (is.na(p$price) | p$price <= 0)))
+    stop("Bertrand final products require positive price")
   final <- !is.na(m$size)
   if ((!estimate && (any(final != !is.na(m$alpha)) || any(m$alpha[final] <= 0))) ||
       any(m$size[final] <= 0) ||
@@ -118,6 +170,14 @@ supply_chain <- function(markets, products, categories = data.frame(),
   seller <- match(e$input, p$id)
   buyer <- match(e$output, p$id)
   if (anyNA(seller) || anyNA(buyer)) stop("Unknown product endpoint")
+  source <- match(p$market[seller], m$id)
+  common_rule <- !final[source] & !is.na(m$supply[source])
+  bargain <- common_rule & m$supply[source] == "bargain"
+  if (!"conduct" %in% names(edges)) e$conduct[bargain] <- "bargain"
+  conflict <- common_rule & ((bargain & e$conduct == "posted") |
+                              (!bargain & e$conduct == "bargain"))
+  if (any(conflict)) stop("Contract conduct conflicts with input market supply on ",
+                          paste(e$id[conflict], collapse = ", "))
   group <- rep(NA_integer_, nrow(e))
   for (i in seq_len(nrow(g))) group[.sc_graph_group(g, e, i)] <- i
   if (anyNA(group)) stop("Unknown category at edge output")
@@ -220,6 +280,8 @@ supply_chain <- function(markets, products, categories = data.frame(),
   chain <- structure(list(markets = m, products = p, categories = g, edges = e,
                  order = markets_order, live = p$id[live], used = e$id[used]),
             class = "SupplyChainDAG")
+  chain$surplus_offset <- previous$surplus_offset
+  chain$signed_cost_ids <- previous$signed_cost_ids
   if (estimate) chain$estimate <- TRUE
   chain
 }
@@ -274,6 +336,10 @@ supply_chain <- function(markets, products, categories = data.frame(),
     entry <- .sc_graph_edges(connect, list(share = NA_real_,
                                             reference_price = NA_real_,
                                             preserve_cost = FALSE))
+    if (!"conduct" %in% names(connect)) {
+      source <- match(p$market[match(entry$input, p$id)], m$id)
+      entry$conduct[m$supply[source] %in% "bargain"] <- "bargain"
+    }
     if (any(entry$id %in% chain$edges$id)) stop("Duplicate edge id")
     e <- rbind(e, entry[names(e)])
   }

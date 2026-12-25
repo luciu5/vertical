@@ -14,6 +14,55 @@ $$
 
 Two outputs can compete in the same market while using disjoint sets of inputs. Conversely, the same input can serve outputs in separate markets. In the [roadmap's labor examples](supply-chain-plan.md), two distinct labor services supply two distinct outputs. Equality of the services' market IDs determines labor overlap. Equality of the outputs' market IDs independently determines product overlap. The two edges remain distinct even when both pairs of IDs coincide.
 
+## Final demand and conduct by market
+
+A market with final sales selects a pair of demand and supply rules.
+The same equations apply when products also have intermediate buyers.
+Input-only markets receive derived orders. They can specify a common
+posted or bargaining rule, or mix contracts by edge. The
+[bicycle example](../vignettes/mixed-markets.Rmd) links two different
+final games through common posted tire prices.
+
+For Bertrand pricing, write $v_i=\\delta_i-\\alpha_m p_i$, with
+$\\alpha_m>0$. For a nest $g$, define
+$I_g=\\sigma_g\\log\\sum_{i\\in g}\\exp(v_i/\\sigma_g)$.
+The probability of buying $i$ is the product of its Logit share
+within $g$ and the Logit share of $I_g$ across nests. The outside
+good, when present, adds one to the market denominator. The scale
+$0<\\sigma_g\\leq 1$ is common to a nest. Setting every scale to one
+recovers flat Logit. Bertrand price deviations use the resulting
+quantity Jacobian and the owner's profits across all products.
+
+For a flat Logit second-score auction, substitute each product's
+physical cost plus the price of its input bundle for $p_i$. Denote
+the resulting win probability by $s_i$ and total probability of
+a win by owner $f$ by $S_f=\\sum_{i\\in f}s_i$. Conditional on winning,
+the expected payment is bid plus
+$-\\log(1-S_f)/(\\alpha_m S_f)$. Per tender, buyer surplus equals
+the inclusive value divided by $\\alpha_m$ less
+$\\sum_f[-\\log(1-S_f)]/\\alpha_m$. These formulas require a rival
+bidder or an outside option. They impose cost bidding even for an
+owner with other positions in the network. Strategic bid shading
+to recapture upstream profit is outside this model.
+
+A posted quote changes the cost-based allocation and the expected
+payment through the sourcing envelope. Both derivatives enter the
+owner's profit gradient. In the simultaneous bargaining equations,
+the parties instead vary one negotiated transfer holding wins and
+conditional payments fixed. At disagreement the graph loses that
+contract, recalculates feasible sourcing and win probabilities, and
+keeps surviving conditional payments fixed. These assumptions match
+the original dedicated-input auction equations. They matter for
+counterfactuals with substitution across contracts.
+
+For calibrated pairs, the dedicated equations retain the original
+price, normalization and policy conventions. An edit to a full-chain
+network without tier policy carries the fitted utility, dissimilarity,
+costs and current ownership into the general equations. A constant
+by market aligns the level of buyer surplus at the transition. It
+does not affect subsequent changes in surplus. Partial pricing and
+tier policy require fixed links, apart from linked exits.
+
 ## What counts as a new alternative?
 
 Parallel product edges are useful for contracts. Two records can also describe the same purchasing opportunity. If an identical offer is recorded twice at unchanged terms, its contribution to the CES sum or Logit denominator doubles. With two equal suppliers this changes the recorded supplier's total share from 1/2 to 2/3. At elasticity 4 the CES cost falls by about 12.64%. At Logit slope one the inclusive cost falls by about 0.4055 per unit. Neither change is justified by a bookkeeping split.

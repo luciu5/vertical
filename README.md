@@ -20,8 +20,10 @@ The example uses hypothetical data. Supply a directed `igraph` of markets
 or a market table, and identify each contract by its input and output
 products. Use `ownerPre` for firm IDs across markets. Preview a proposal
 with `ownership_table(fit, proposal)` and inspect the final holdings with
-`ownership_graph(fit, proposal)`. The existing two-tier interface remains
-available.
+`ownership_graph(fit, proposal)`. Set `demand` and `supply` by market. The
+[bicycle network](vignettes/mixed-markets.Rmd) has common suppliers
+serving nested Logit retailers and a second-score procurement auction.
+Both markets retain their models when an input contract disappears.
 
 ## Installation
 

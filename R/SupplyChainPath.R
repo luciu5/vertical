@@ -7,7 +7,7 @@ setClass("SupplyChainResult", slots = c(pre = "list", post = "list",
 .sc_rebuild <- function(x) {
   if (isTRUE(x$linked_only))
     stop("Use the fitted network to preserve its demand, tier and policy equations")
-  supply_chain(x$markets, x$products, x$categories, x$edges)
+  .sc_graph_build(x$markets, x$products, x$categories, x$edges, previous = x)
 }
 
 specify_model.SupplyChainDAG <- function(spec, ...) {
@@ -39,6 +39,8 @@ calibrate_model.SupplyChainDAG <- function(spec, observations = NULL, ...,
   p <- chain$products
   idx <- .sc_ids(recover, p$id, "recover")
   game <- .sc_game(chain, screen = TRUE)
+  if (any(idx %in% game$auction))
+    stop("Supply physical costs for auction products. Winning probabilities depend on those costs.")
   trial <- game$evaluate()
   exposure <- t(trial$dq[idx, , drop = FALSE]) *
     outer(game$owner, p$owner[idx], "==")
@@ -116,9 +118,11 @@ setMethod("validate_counterfactual", "SupplyChainFit", function(object, counterf
     i <- .sc_ids(ids, p$id, field)
     if (!all(chain$products$active[i])) stop("Inactive product in ", field)
     if (field == "costs") {
-      if (!is.numeric(value) || any(!is.finite(value) | value < -1))
+      m <- chain$markets
+      additive <- !is.na(p$delta[i]) & p$market[i] %in% m$id[m$supply %in% "auction2nd"]
+      if (!is.numeric(value) || any(!is.finite(value)) || any(value[!additive] < -1))
         stop("Invalid proportional cost change")
-      p$cost[i] <- p$cost[i] * (1 + value)
+      p$cost[i] <- ifelse(additive, p$cost[i] + value, p$cost[i] * (1 + value))
     } else p$active[i] <- FALSE
   }
   # Transfers are not inferred from an accounting identity. Moving a link

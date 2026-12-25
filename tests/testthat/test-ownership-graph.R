@@ -57,5 +57,5 @@ test_that("a linked preview follows explicit valuation into the general graph", 
   edit <- combine_counterfactuals(buy, chain_change(valuation = c(e1 = 1)))
   expect_identical(ownership_table(fit, edit), ownership_table(simulate(fit, edit)))
   nested <- calibrate(spec$spec, transform(spec$observations, nests = "a"), sigma = .8)
-  expect_error(ownership_table(nested, edit), "fixed sourcing")
+  expect_identical(ownership_table(nested, edit), ownership_table(simulate(nested, edit)))
 })

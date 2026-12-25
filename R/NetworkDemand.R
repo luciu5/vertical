@@ -6,12 +6,36 @@
   up <- match(e$input, p$id)
   down <- match(e$output, p$id)
   market <- match(p$market[down[1L]], chain$markets$id)
+  if ("normIndex" %in% names(options) &&
+      !isTRUE(is.na(options$normIndex) == chain$markets$outside[market]))
+    stop("normIndex must be missing (NA) exactly when the market has an outside option")
   nests <- obs[["nests"]]
   if (!is.null(nests)) .vertical_validate_nests(nests, nrow(e))
+  product_nests <- p$nest[down]
+  if (any(!is.na(product_nests))) {
+    if (!is.null(nests) && any(as.character(nests) != product_nests))
+      stop("Product nest and observed nests disagree")
+    nests <- product_nests
+  }
+  demand <- chain$markets$demand[market]
+  if (is.na(demand)) demand <- if (is.null(nests)) "logit" else "logit_nests"
+  if (demand == "logit_nests" && is.null(nests))
+    stop("Nested demand requires a nest label for each product")
+  if (demand == "logit" && !is.null(nests))
+    stop("Observed nests conflict with logit market demand")
+
+  supply <- chain$markets$supply[market]
   variant <- options$variant
-  if (is.null(variant)) variant <- "standard"
-  spec <- model_spec(if (is.null(nests)) "logit" else "logit_nests",
-                     variant = variant)
+  if (is.null(variant)) variant <- if (supply %in% "auction2nd") "auction2nd" else "standard"
+  spec <- model_spec(demand, variant = variant)
+  if (!is.na(supply) && (supply == "auction2nd") != (spec$variant == "auction2nd"))
+    stop("Market supply and calibration variant disagree")
+
+  if (any(!is.na(p$sigma[down]))) {
+    if (!is.null(options$sigma)) stop("Supply sigma on products or in calibration, only once")
+    first <- !duplicated(nests)
+    options$sigma <- stats::setNames(p$sigma[down][first], as.character(nests[first]))
+  }
   options$variant <- NULL
   args <- list(
     supplyDown = if (spec$variant == "auction2nd") "2nd" else "bertrand",

@@ -68,6 +68,7 @@
   for (i in seq_along(scenario@steps)) {
     changes <- scenario@steps[[i]]@changes
     if (.network_general_step(model, chain, policy, changes)) {
+      if (!is.null(model)) chain <- .network_rewire_chain(chain, model)
       chain <- .sc_apply(chain, changes, preview = TRUE)
       model <- NULL
     } else {

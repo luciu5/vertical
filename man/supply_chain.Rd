@@ -42,15 +42,25 @@ also need positive \code{size} and positive Logit price sensitivity
 \code{alpha}. Use NA for both in input-only markets. Logical
 \code{outside} defaults to TRUE. With FALSE, final customers choose among
 available products only. At least one must survive disagreement and the
-pricing equilibrium requires at least two owners in that market.}
+pricing equilibrium requires at least two owners in that market.
+Set \code{demand} to \code{"logit"} (default) or \code{"logit_nests"}.
+Set \code{supply} to \code{"bertrand"} (default) or \code{"auction2nd"}
+(flat Logit only). Input-only markets have derived demand. Leave their
+selectors missing for mixed contracts or set \code{supply} to
+\code{"bertrand"} for posted offers or \code{"bargain"} for negotiation.
+Internal valuations and outside quotes can coexist with either rule.}
 \item{ownerPre}{Optional vector of firm IDs, one per product across all
 markets. Name it by unique product ID or supply it in product row order.
 Use the same firm ID for common control. If the product table also has
 an owner column both sources must agree.}
 \item{products}{Data frame with character \code{id}, \code{market} and
-\code{owner} (optional with \code{ownerPre}), and nonnegative physical unit \code{cost}. Give products
-with final sales a positive starting \code{price} and mean utility
-\code{delta}. Use NA for both otherwise. \code{active} defaults to TRUE.}
+\code{owner} (optional with \code{ownerPre}), and physical unit \code{cost}.
+Use nonnegative costs except for signed auction costs or retained fitted costs.
+Give products with final sales a mean utility \code{delta}. Bertrand products
+also require a positive starting \code{price}. Auction payments are computed
+and may be omitted when supplying primitives. Use NA for both fields on
+input-only products. Nested products need a character \code{nest} and a
+common dissimilarity \code{sigma} in (0,1] within each market and nest. \code{active} defaults to TRUE.}
 \item{categories}{Data frame with \code{product} (buyer product ID),
 \code{category}, \code{model} (ces or logit), positive \code{requirement}
 per unit of output (default 1) and \code{elasticity} (CES substitution
@@ -62,7 +72,7 @@ sourcing adjustment. Categories are required in fixed proportions.}
 \code{output} (product IDs), \code{category}, positive net starting
 \code{price} and either a positive CES \code{weight} or Logit
 \code{meanval}. Give the other parameter NA. \code{conduct} defaults to
-\code{"posted"}. Use the same \code{control} ID for one common quote
+\code{"posted"} unless the input market selects bargaining. Use the same \code{control} ID for one common quote
 across buyers of the same product (defaults to the edge ID). Use
 \code{"outside"} for fixed quotes, \code{"internal"} for fixed resource
 valuations under common ownership, or \code{"bargain"} with buyer
@@ -108,8 +118,8 @@ Separation restores its saved external terms.}
 baseline for a path, instead of the last solved state.}
 }
 \details{
-With \code{specify_model}, final markets use simultaneous Bertrand pricing
-and Logit demand. For product \eqn{j} in market \eqn{m}, mean utility is
+Market selectors apply independently to final sales at any depth, including
+products also used as inputs. The default is simultaneous Logit Bertrand. For product \eqn{j} in market \eqn{m}, mean utility is
 \eqn{\delta_j - \alpha_m p_j}. Multiply its Logit share by market
 \code{size} to obtain final sales. The optional outside good has zero
 mean utility. Firm IDs determine which products' profits enter each
@@ -118,8 +128,19 @@ firm's pricing objective across markets.
 The category field \code{model} selects substitution among input suppliers.
 The edge field \code{conduct} governs input pricing. Upstream demand
 combines purchases by downstream products with any final sales.
-See \code{\link{network_bargaining}} for the separate calibrated two-tier
-choices of final demand and competition.
+A dual-use market's supply selector applies to final sales. Use edge
+conduct for the intermediate sales. For observed bargaining data see
+\code{\link{network_bargaining}}.
+
+For second-score auctions, bids use physical cost plus the cost of the
+input bundle. Logit shares evaluated at bids are winning probabilities.
+With owner win probability \eqn{S}, the expected markup conditional on
+winning is \eqn{-\log(1-S)/(\alpha S)}. Buyer surplus is the inclusive
+value less expected bidder rents. Posted offers affect bids and payments
+through input costs. As in the calibrated bargaining model, bilateral
+negotiations hold auction wins and payments fixed during a transfer
+deviation. Disagreement recomputes wins with surviving payments fixed.
+No downstream bidder solves a new pricing problem during this calculation.
 
 An \code{igraph} arc goes from supplier market to buyer market. Use
 vertex names as market IDs, or vertex attribute \code{id} if unnamed.
@@ -134,11 +155,12 @@ If both representations carry economic fields their values must agree.
 A graph never supplies missing prices, production parameters or firm IDs.
 See \code{\link{ownership_graph}} for an example.
 
-Check each required category for each buyer. If one firm controls all
+Check each required category for each Bertrand buyer. If one firm controls all
 live posted quotes and no other sourcing alternative is available, it
 can raise every quote together. With final prices held fixed during that
 deviation, the buyer still requires the input. The solver rejects this
-case as unbounded. Two brands owned by one supplier do not provide
+case as unbounded. A cost-based auction bid can lose sales when input
+costs rise, so this screen does not apply to a direct auction buyer. Two brands owned by one supplier do not provide
 independent competition. Consider an independent substitute, a fixed
 outside quote (\code{conduct = "outside"}) or a negotiated contract
 when the economic setting supports it. An outside good for consumers
@@ -154,7 +176,7 @@ restoration. Only live controls enter the solved price vector.
 Use \code{specify_model} to solve from supplied primitives. With posted
 prices, \code{calibrate_model} instead solves the linear system in the
 specified unknown costs at observed prices and rejects unidentified or
-inconsistent inversions. Supply demand slopes, mean utilities, category
+inconsistent inversions. Supply auction product costs directly. Supply demand slopes, mean utilities, category
 requirements and sourcing primitives in both cases.
 For two-tier bargaining, use \code{estimate = TRUE} and
 \code{calibrate(spec, observations)} or equivalently
@@ -162,8 +184,9 @@ For two-tier bargaining, use \code{estimate = TRUE} and
 compare surplus changes using a common utility normalization.
 
 Use \code{simulate(fit, proposal)} with \code{chain_change} for network edits
-and \code{counterfactual} for ownership, proportional costs,
-product exit or tariff levels named by edge. Use a named vector for
+and \code{counterfactual} for ownership, cost changes,
+product exit or tariff levels named by edge. Cost changes are additive
+for final auction products and proportional for other products. Use a named vector for
 incremental ownership changes or an unnamed vector for the full product
 table in current row order. Use named updates after exits. Preview changes
 with \code{\link{ownership_table}} before solving. Combine distinct fields with
@@ -193,7 +216,8 @@ Use \code{chain_state(path)} for the last state, \code{chain_state(path, pre = T
 for the original fit and \code{chain_state(antitrust::result_at(path, i))}
 for step \code{i}. The returned list includes these fields.
 \describe{
-  \item{\code{prices}}{Strategic prices named by \code{retail:} plus product ID,
+  \item{\code{prices}}{Final prices or expected auction payments
+named by \code{retail:} plus product ID, strategic input quotes named by
   \code{posted:} plus control ID or \code{bargain:} plus edge ID.
   A common posted quote can cover several contracts.}
   \item{\code{delivered}, \code{flows}, \code{duties}}{Delivered unit price,

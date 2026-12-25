@@ -46,7 +46,7 @@
       !constrain %in% c("global", "wholesaler", "retailer", "pair"))
     stop("Unknown bargaining constraint")
   if (!m$outside[final] && length(unique(ownerPre)) == 1L &&
-      !identical(options$variant, "auction2nd"))
+      !identical(options$variant, "auction2nd") && !m$supply[final] %in% "auction2nd")
     stop("No finite retail equilibrium with a single owner and no outside good")
   obs$marginsUp <- marginsUp
   .network_fit(chain, obs, constrain, options)

@@ -57,7 +57,10 @@ costs consistent with observed prices. Inspect the returned
 
 For nested Logit include a \code{nests} column in the observation table.
 Supply \code{sigma} or estimate common or separate scales using
-\code{nest_constraint}. For flat Logit auctions set
+\code{nest_constraint}. The same choices can be specified on the market
+table using \code{demand = "logit_nests"} with product \code{nest}
+and optional \code{sigma}, or \code{supply = "auction2nd"} with flat Logit.
+Supply scales once. For flat Logit auctions the legacy alternative is
 \code{variant = "auction2nd"} in \code{supply_chain} or \code{calibrate}.
 Use winning probabilities for shares. Downstream auction cost changes
 are additive per unit. Other cost changes are proportional.
@@ -76,11 +79,10 @@ product IDs downstream. For a policy-enabled network, inspect both
 \code{duties} and \code{retail_duties} in \code{chain_state}.
 Use \code{update} to replace the observations table or an entire margin
 column in edge order. The two-tier reporting methods use the original
-edge IDs as labels. After a structural edit in a full flat Bertrand
-network without policy, use \code{chain_state} for general network output.
-Other two-tier models require fixed links apart from linked exits.
-Negative inferred costs are reported by the two-tier estimator and cannot
-be used to initialize a general network.
+edge IDs as labels. Full-chain fits without tier policy can change sourcing links for
+all three final market models. After an edit, use \code{chain_state}
+for network output. Negative inferred costs carry over from estimation.
+Partial pricing and tier policy require fixed links apart from linked exits.
 }
 \examples{
 # Both cases have one supplier product per retail product.

@@ -9,7 +9,9 @@
   used <- which(e$id %in% chain$used)
   if (any(e$conduct[used] == "cournot"))
     stop("Joint Cournot clearing is unsupported. Use a conditional quantity game.")
-  retail <- which(live & !is.na(p$delta))
+  final <- which(live & !is.na(p$delta))
+  auction <- final[p$market[final] %in% m$id[m$supply %in% "auction2nd"]]
+  retail <- setdiff(final, auction)
   posted <- used[e$conduct[used] == "posted"]
   negotiated <- used[e$conduct[used] == "bargain"]
   variable <- c(posted, negotiated)
@@ -28,7 +30,7 @@
   bilateral <- length(retail) + length(quotes) + seq_along(negotiated)
   index[negotiated] <- bilateral
   gross <- 1 / (1 - e$tariff)
-  by_market <- split(retail, p$market[retail])
+  by_market <- split(final, p$market[final])
   # A monopolist can raise every price equally without losing any volume.
   # Disagreement holds surviving prices fixed, so this screen applies only
   # when solving or inverting the pricing equations.
@@ -43,7 +45,9 @@
   groups <- lapply(which(live[buyers]), function(g) {
     j <- buyers[g]
     k <- used[output[used] == j & e$category[used] == a$category[g]]
-    if (screen && all(e$conduct[k] == "posted")) {
+    # A cost-based auction bid can lose volume when its input cost rises.
+    # A simultaneous Bertrand price stays fixed in the same deviation.
+    if (screen && !j %in% auction && all(e$conduct[k] == "posted")) {
       suppliers <- input[k]
       firms <- p$owner[suppliers]
       if (length(unique(firms)) == 1L)
@@ -54,7 +58,7 @@
       if (a$model[g] == "ces" && a$elasticity[g] <= n / (n - 1) &&
           all(p$cost[suppliers] > 0 | e$duty[k] > 0) && !anyDuplicated(firms) &&
           sum(live & p$owner %in% firms) == n &&
-          !any(suppliers %in% c(retail, buyers, input[setdiff(used, k)])))
+          !any(suppliers %in% c(final, buyers, input[setdiff(used, k)])))
         stop("No finite CES equilibrium at market ", p$market[j],
              ", product ", p$id[j], ": elasticity <= n/(n-1)")
     }
@@ -68,7 +72,7 @@
   dd <- gross * dw
   own <- outer(p$owner, owner, "==")
 
-  account <- function(z = z0) {
+  account <- function(z = z0, payments = NULL, awards = NULL) {
     names(z) <- ids
     w <- e$price
     w[variable] <- z[index[variable]]
@@ -77,20 +81,8 @@
     price[retail] <- z[seq_along(retail)]
     surplus <- stats::setNames(numeric(sum(!is.na(m$alpha))), m$id[!is.na(m$alpha)])
     dy <- zeros(p$id)
-    for (market in names(by_market)) {
-      i <- by_market[[market]]
-      b <- match(market, m$id)
-      u <- p$delta[i] - m$alpha[b] * price[i]
-      if (m$outside[b]) u <- c(0, u)
-      s <- exp(u - max(u))
-      inclusive <- max(u) + log1p(sum(s[-which.max(u)]))
-      surplus[market] <- m$size[b] * inclusive / m$alpha[b]
-      s <- s / sum(s)
-      if (m$outside[b]) s <- s[-1L]
-      y[i] <- m$size[b] * s
-      dy[i, match(i, retail)] <- m$alpha[b] * y[i] *
-        (matrix(s, length(i), length(i), byrow = TRUE) - diag(length(i)))
-    }
+    du <- zeros(p$id)
+    dp <- zeros(p$id)
     h <- x <- stats::setNames(numeric(nrow(e)), e$id)
     dh <- dx <- zeros(e$id)
     unit <- p$cost
@@ -102,6 +94,52 @@
       dh[k, ] <- src$jacobian %*% dd[k, , drop = FALSE]
       # Inclusive expenditure includes the real Logit adjustment exactly once.
       unit[j] <- unit[j] + group$cat$requirement * src$P
+    }
+    # The sourcing envelope maps net contract prices to marginal costs.
+    # Auction payments are outcomes, never additional price controls.
+    if (length(auction)) {
+      for (k in used) {
+        j <- output[k]
+        du[j, ] <- du[j, ] + h[k] * dd[k, ]
+      }
+    }
+    for (market in names(by_market)) {
+      i <- by_market[[market]]
+      b <- match(market, m$id)
+      if (m$supply[b] == "auction2nd") {
+        if (is.null(payments)) {
+          result <- .market_auction(unit[i], p$delta[i], m$alpha[b], m$size[b],
+                                    p$owner[i], m$outside[b])
+          price[i] <- result$price
+          # A bilateral negotiation takes bids and payments as given,
+          # as in the linked auction equations. Posted offers instead
+          # enter the cost-based auction allocation and payment rule.
+          du[i, bilateral] <- 0
+          dy[i, ] <- result$dq %*% du[i, , drop = FALSE]
+          dp[i, ] <- result$dp %*% du[i, , drop = FALSE]
+        } else {
+          # Under disagreement the available set changes. Keep surviving
+          # payments fixed and redistribute wins. Within an agreement
+          # deviation, both wins and payments stay at their current levels.
+          price[i] <- payments[p$id[i]]
+          result <- if (is.null(awards))
+            .market_bertrand(unit[i], p$delta[i], m$alpha[b], m$size[b], m$outside[b])
+          else list(q = awards[p$id[i]], surplus = NA_real_)
+        }
+      } else {
+        nested <- m$demand[b] == "logit_nests"
+        result <- .market_bertrand(price[i], p$delta[i], m$alpha[b], m$size[b],
+                                    m$outside[b], if (nested) p$nest[i],
+                                    if (nested) p$sigma[i])
+        dy[i, match(i, retail)] <- result$dq
+      }
+      y[i] <- result$q
+      surplus[market] <- result$surplus
+    }
+    offset <- chain$surplus_offset
+    if (length(offset)) {
+      common <- intersect(names(surplus), names(offset))
+      surplus[common] <- surplus[common] + offset[common]
     }
     q <- y
     dq <- dy
@@ -117,7 +155,7 @@
     # Direct price receipts equal volume. The sourcing envelope gives
     # q_j * d(unit_j) = sum_e x_e * d(delivered_e) for buyer j.
     profit <- price * y - unit * q
-    derivative <- price * dy - unit * dq
+    derivative <- price * dy - unit * dq + y * dp
     for (k in used) {
       i <- input[k]
       j <- output[k]
@@ -134,6 +172,7 @@
          surplus = surplus, delivered = stats::setNames(d[used], e$id[used]),
          duties = (d - w) * x, prices = z, gradient = gradient,
          residual = gradient / volume, dq = dq, dx = dx)
+    if (length(auction)) state$payments <- price[auction]
     if (length(negotiated) && agreements) {
       buyers <- p$owner[output[negotiated]]
       state$buyer_derivative <- colSums(outer(p$owner, buyers, "==") *
@@ -159,7 +198,7 @@
       for (i in seq_along(fallback)) {
         other <- fallback[[i]]
         # All surviving prices stay fixed, including other negotiated prices.
-        pi0 <- other$account(state$prices[names(other$start)])$profits
+        pi0 <- other$account(state$prices[names(other$start)], state$payments)$profits
         parties$supplier_fallback[i] <- pi0[[parties$supplier[i]]]
         parties$buyer_fallback[i] <- pi0[[parties$buyer[i]]]
       }
@@ -169,7 +208,7 @@
     }
   }
   list(evaluate = evaluate, account = account, start = z0, owner = owner, groups = groups,
-       index = index, retail = retail, quotes = quotes, negotiated = negotiated,
+       index = index, retail = retail, auction = auction, quotes = quotes, negotiated = negotiated,
        bilateral = bilateral)
 }
 
@@ -324,6 +363,10 @@
   update <- !is.na(quote) & chain$edges$conduct == "posted"
   chain$edges$price[update] <- z[length(game$retail) + quote[update]]
   chain$edges$price[game$negotiated] <- z[game$bilateral]
+  if (length(game$auction)) {
+    chain$products$price[game$auction] <- fit$payments
+    fit$prices <- c(z, stats::setNames(fit$payments, paste0("retail:", names(fit$payments))))
+  }
   fit$chain <- chain
   fit$diagnostics <- list(status = "candidate", max_residual = max(0, abs(fit$residual)),
                           curvature = curvature, deviations = deviations, bargaining = bargaining,
@@ -344,7 +387,7 @@
     # The fallback for j is unchanged throughout this one-contract search.
     probe <- function(value) {
       z[i] <- value
-      row <- .sc_gains(b[j, , drop = FALSE], game$account(z), i)
+      row <- .sc_gains(b[j, , drop = FALSE], game$account(z, fit$payments, fit$final), i)
       slope <- (1 - row$power) * row$supplier_derivative / row$supplier_gain +
         row$power * row$buyer_derivative / row$buyer_gain
       c(row$log_nash, slope)

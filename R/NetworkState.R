@@ -49,7 +49,6 @@
   profit[d] <- ps$down
   p$cost[u] <- costs$up
   p$cost[d] <- costs$down
-  p$delta[d] <- model@down@slopes$meanval
   p$price[d] <- prices$down
   p$owner[u] <- if (pre) model@up@ownerPre else model@up@ownerPost
   p$owner[d] <- if (pre) model@down@ownerPre else model@down@ownerPost
@@ -61,25 +60,56 @@
   if (!is.null(policy)) taxes <- if (pre) policy$tariffPre else policy$tariffPost
   e$tariff <- taxes$up
   e$price <- prices$up * (1 - taxes$up)
-  chain$markets$alpha[market] <- -model@down@slopes$alpha
+  down <- model@down
+  alpha <- -down@slopes$alpha
+  auction <- model@supplyDown == "2nd"
+  nested <- methods::is(down, "LogitNests")
+  chain$markets$alpha[market] <- alpha
+  chain$markets$demand[market] <- if (nested) "logit_nests" else "logit"
+  chain$markets$supply[market] <- if (auction) "auction2nd" else "bertrand"
+  if (nested) {
+    p$nest[d] <- as.character(down@nests)
+    # Supplied singleton scales are immaterial until a new product enters.
+    if (all(is.na(p$sigma[d]))) p$sigma[d] <- down@slopes$sigma[p$nest[d]]
+  }
+
+  # Network utilities use a zero outside utility. Linked auctions evaluate
+  # bids at wholesale price plus the cumulative change in processing cost.
+  # Absorb the fitted cost level and the linked numeraire into quality.
+  p$delta[d] <- down@slopes$meanval + alpha * down@priceOutside
+  if (auction) {
+    adjustment <- 0
+    if (!pre) {
+      reference <- if (is.na(down@normIndex)) down@priceOutside else down@mcDelta[down@normIndex]
+      adjustment <- down@mcDelta - reference
+    }
+    p$delta[d] <- p$delta[d] + alpha * (costs$down - adjustment)
+  }
   chain$products <- p
   chain$edges <- e
   chain$estimate <- NULL
-  # Rebuilding these states as generic flat demand would change their game.
-  chain$linked_only <- class(model)[1L] != "VertBargBertLogit" ||
-    model@chain_level != "full" || !is.null(policy)
+  chain$signed_cost_ids <- p$id[p$cost < 0]
+  fixed <- model@chain_level != "full" || !is.null(policy)
+  chain$linked_only <- fixed || !all(active)
   chain$live <- p$id[p$active]
   chain$used <- e$id[active]
-  # Match the general solver's normalization when flat demand permits a
-  # later network edit. Auction and nested welfare are changes from baseline.
-  surplus <- 0
-  if (!pre) {
-    surplus <- sum(previous$surplus) - CV(model)
-  } else if (class(model)[1L] == "VertBargBertLogit") {
-    utility <- p$delta[d] - chain$markets$alpha[market] * prices$down
-    if (chain$markets$outside[market]) utility <- c(0, utility)
-    surplus <- chain$markets$size[market] *
-      (max(utility) + log(sum(exp(utility - max(utility))))) / chain$markets$alpha[market]
+
+  # Retain linked CV across promotions. On switching to general sourcing,
+  # carry the difference between that baseline and current market surplus.
+  surplus <- if (pre) 0 else sum(previous$surplus) - CV(model)
+  if (pre || !fixed) {
+    live <- d[active]
+    size <- chain$markets$size[market]
+    outside <- chain$markets$outside[market]
+    current <- if (auction) {
+      .market_auction((prices$up + costs$down)[active], p$delta[live], alpha, size,
+                      p$owner[live], outside)
+    } else {
+      .market_bertrand(prices$down[active], p$delta[live], alpha, size, outside,
+                       if (nested) p$nest[live], if (nested) p$sigma[live])
+    }
+    if (pre) surplus <- current$surplus
+    chain$surplus_offset <- stats::setNames(surplus - current$surplus, chain$markets$id[market])
   }
   amounts <- function(tier) stats::setNames(ifelse(active,
     taxes[[tier]] * prices[[tier]] * flows, 0), e$id)
@@ -149,19 +179,31 @@
   if (is.null(model)) return(TRUE)
   edits <- setdiff(names(changes), c("ownership", "costs", "exit", "tariff", "quota"))
   if (!length(edits) && (!is.null(policy) || is.null(changes$tariff))) return(FALSE)
-  if (class(model)[1L] != "VertBargBertLogit" || model@chain_level != "full" ||
-      !is.null(policy) || any(!chain$edges$active))
+  if (model@chain_level != "full" || !is.null(policy))
     stop("This model requires fixed sourcing links")
   if (is.list(changes$tariff) && !is.null(changes$tariff))
     stop("Enable policy with trade = TRUE for tier lists")
   TRUE
 }
 
+# Linked reports show missing prices for exited pairs. The general graph
+# retains starting quotes even on dormant rows. Restore only those quotes,
+# keeping both endpoints inactive so they cannot enter any equilibrium.
+.network_rewire_chain <- function(chain, model) {
+  exited <- !chain$edges$active
+  if (any(exited)) {
+    d <- match(chain$edges$output[exited], chain$products$id)
+    chain$edges$price[exited] <- model@up@prices[exited]
+    chain$products$price[d] <- model@down@prices[exited]
+  }
+  chain
+}
+
 .network_step <- function(state, changes, dots, control) {
   model <- state$kernel
   if (.network_general_step(model, state$chain, state$policy, changes)) {
     if (length(dots)) stop("Set network solver controls when calibrating")
-    chain <- .sc_apply(state$chain, changes)
+    chain <- .sc_apply(.network_rewire_chain(state$chain, model), changes)
     return(do.call(.sc_solve, c(list(chain), control)))
   }
   if (isTRUE(state$advanced)) model <- .vertical_promote(model)

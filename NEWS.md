@@ -1,3 +1,11 @@
+# vertical 0.3.1.9015
+
+- Choose Logit or nested Logit Bertrand pricing and flat Logit second-score
+  auctions by market. Mix these markets in a single DAG and set a common
+  pricing rule for input suppliers when appropriate.
+- Rewire full-chain calibrated networks for all three models, including
+  after exits. Partial pricing and tier policy retain fixed sourcing.
+
 # vertical 0.3.1.9014
 
 - Preview ownership changes from the last solved state of a supply-chain

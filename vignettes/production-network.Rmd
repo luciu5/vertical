@@ -14,8 +14,8 @@ the answer?
 
 ## Who chooses prices and quantities?
 
-For a general network built with `specify_model()`, firms set final prices
-simultaneously under Bertrand competition. Each firm accounts for profit
+This network uses the default Logit Bertrand model. Firms set final
+prices simultaneously. Each firm accounts for profit
 on all products it owns across markets. A unilateral deviation holds other
 strategic prices fixed. Consumers and input buyers can still substitute.
 
@@ -33,9 +33,9 @@ strategic prices fixed. Consumers and input buyers can still substitute.
   price is posted, negotiated, fixed externally or valued internally.
   The default is `"posted"`.
 
-The general network has no market-level switch for final demand or
-competition. The calibrated two-tier models in `?network_bargaining`
-also support nested Logit Bertrand and flat Logit second-score auctions.
+Set `demand` and `supply` on each market to change the model. The
+[mixed markets example](mixed-markets.html) combines nested Logit
+Bertrand and a second-score auction in one network.
 
 ## Five markets
 
