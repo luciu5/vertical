@@ -5,11 +5,44 @@ of competing products can raise retail prices. Integrating suppliers can lower
 them by eliminating double marginalization. Which force dominates?
 
 `vertical` extends [antitrust](https://github.com/oligopod/antitrust) with
-negotiated wholesale prices. Compare the proposed merger with counterfactuals
+posted and negotiated input prices across markets. Compare the proposed merger with counterfactuals
 in which the firms divest a supplier, a retail product, or both. You can also
 trace the effects of tariffs and quotas through the supply chain.
 
 [Release notes](NEWS.md) · [Report a bug](https://github.com/oligopod/vertical/issues/new?template=bug_report.yml)
+
+## Production networks
+
+Start with [Your first supply network](vignettes/getting-started.Rmd).
+For a hypothetical network, supply an igraph and set the number
+of firms in each market. As in `antitrust::fake_market()`, `n_products`
+counts products per firm. Here the two drinks firms sell two products
+and one product respectively.
+
+```r
+library(vertical)
+g <- igraph::graph_from_literal(metal -+ cans -+ drinks)
+net <- fake_network(g, n_firms = c(metal = 2, cans = 3, drinks = 2),
+                    n_products = list(metal = 1, cans = 1, drinks = c(2, 1)),
+                    seed = 42)
+net
+fit <- specify_model(net)
+```
+
+Use `?fake_network` for common ownership, alternative final games and
+repeated draws with `antitrust::simulate_markets()`.
+
+The [beverage example](vignettes/production-network.Rmd) builds five markets,
+changes access to suppliers and compares merger effects with and without
+a tariff. See `?supply_chain` for the market and contract tables.
+The example uses hypothetical data. Supply a directed `igraph` of markets
+or a market table, and identify each contract by its input and output
+products. Use `ownerPre` for firm IDs across markets. Preview a proposal
+with `ownership_table(fit, proposal)` and inspect the final holdings with
+`ownership_graph(fit, proposal)`. Set `demand` and `supply` by market. The
+[bicycle network](vignettes/mixed-markets.Rmd) has common suppliers
+serving nested Logit retailers and a second-score procurement auction.
+Both markets retain their models when an input contract disappears.
 
 ## Installation
 
@@ -34,12 +67,16 @@ The tariff and quota examples run without `trade` or `coordination`.
 
 ## Task guides
 
-1. [A linked supply-chain merger](vignettes/linked-supply-chain-merger.Rmd): calibrate this market and interpret a hybrid merger.
-2. [Divestitures in a supply-chain merger](vignettes/divestitures.Rmd) compares sales at one or both tiers and shows how to verify the buyers with `ownership_table()`.
-3. [Tariffs and quotas in a fitted supply chain](vignettes/vertical-tariffs-quotas.Rmd): preserve the fit, apply policy and read capacity/FOC diagnostics.
+| Starting point | Guide |
+|---|---|
+| A market graph and firm counts | [Generate a network and isolate a merger effect](vignettes/getting-started.Rmd) |
+| Product costs and supplier contracts | [Build and rewire the beverage network](vignettes/production-network.Rmd) |
+| Different sales mechanisms | [Connect retail and procurement markets](vignettes/mixed-markets.Rmd) |
+| Observed prices, shares and margins | [Calibrate a linked merger](vignettes/linked-supply-chain-merger.Rmd) |
+| A proposed remedy | [Compare divestitures](vignettes/divestitures.Rmd) |
+| Trade policy | [Apply tariffs and quotas](vignettes/vertical-tariffs-quotas.Rmd) |
 
-The policy guide includes its own small setup. The source guides are readable without Pandoc. Source
-bundles built with vignettes also provide `browseVignettes("vertical")`.
+Use `browseVignettes("vertical")` after installing a build that includes the guides.
 
 ## A four-product market
 

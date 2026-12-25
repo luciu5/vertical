@@ -88,6 +88,14 @@ buyers <- do.call(rbind, lapply(preview, function(x) {
 knitr::kable(buyers, col.names = c("Supplier owner", "Retailer owner", "Integrated"))
 ```
 
+If you built the [same market as a graph](linked-supply-chain-merger.html#second-supplier),
+the no-remedy transfer can also use product IDs in
+`ownership = c(u2 = "U1", d1 = "U1", d2 = "U1")`. In a network where
+one supplier serves several buyers, inspect every affected contract in
+`ownership_table()`. Check `newly_external` and `missing_external_terms`
+when a sale separates the parties. The [beverage example](production-network.html)
+shows how to check internal valuations when a purchase brings them together.
+
 ## Compare retail prices with the original market
 
 These are alternative deals. Running them as consecutive steps would

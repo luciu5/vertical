@@ -25,6 +25,12 @@ retailers negotiate wholesale prices in `vertical`. Comparing alternative
 deals against the same four-product market shows when the savings from
 integration outweigh the loss of retail competition.
 
+If each retailer has a dedicated supplier, the two price vectors below
+identify the pairs by position. To let a retailer buy from a second
+supplier, [build the same market as a graph](#second-supplier). For a
+hypothetical network without observed margins, start with
+[a simulated supply chain](getting-started.html).
+
 ## From retail prices to a linked market
 
 Each physical product passes from a supplier to its retailer. The input margin
@@ -310,6 +316,62 @@ the constructed margins favor the flat specification.
   is `r signif(vertical::summary(nested)$diagnostics$nesting_identification$condition_number, 3)`).
   A large value means retail markups respond weakly to some parameter
   combinations; the check is local and cannot rule out another fit elsewhere.
+
+## Can the first retailer add a second supplier? {#second-supplier}
+
+Return to the premerger data. We need separate IDs for supplier products
+(`u1` to `u4`) and retail products (`d1` to `d4`) so that one supplier
+can serve two retailers. In the directed acyclic graph (DAG) of markets,
+one arrow runs from supply to retail. Four contracts follow that arrow.
+Their IDs match the original labels and link prices to observed margins.
+
+Use total market size (100), including outside buyers. The bargaining
+estimator starts with one dedicated unit input per retail product.
+We assume a CES substitution elasticity of 3. With only one source per
+buyer the data cannot tell us how readily a buyer would switch.
+
+```{r observed-network}
+markets <- data.frame(id = c("supply", "retail"), size = c(NA, 100))
+u <- paste0("u", 1:4)
+d <- paste0("d", 1:4)
+products <- data.frame(id = c(u, d), market = rep(markets$id, each = 4),
+                       owner = c(owners_up, owners_down),
+                       price = c(rep(NA, 4), prices_down))
+inputs <- data.frame(product = d, category = "unit", model = "ces", elasticity = 3)
+contracts <- data.frame(id = labels, input = u, output = d, category = "unit",
+                        weight = 1, price = prices_up, conduct = "bargain")
+spec <- vertical::supply_chain(markets, products, inputs, contracts, estimate = TRUE)
+observations <- data.frame(edge = labels, shares, margins = markup / prices_down,
+                           marginsUp = markup / prices_up)
+network <- vertical::calibrate(spec, observations)
+baseline <- vertical::chain_state(network)
+stopifnot(max(abs(baseline$flows[labels] - vertical::calcQuantities(fit))) < 1e-5)
+```
+
+Supplier U2 now posts a quote for D1 while continuing to bargain with
+D2. At U2's original wholesale price and D1's original contract price,
+the new source would receive 10% of D1's input spending. Let prices
+adjust and compute the actual spending shares from the two invoices.
+
+```{r new-source}
+extra <- data.frame(id = "extra", input = "u2", output = "d1", category = "unit",
+                    conduct = "posted", price = prices_up[2], share = .10)
+entry <- vertical::simulate(network, vertical::chain_change(connect = extra))
+post <- vertical::chain_state(entry)
+ids <- c("one", "extra")
+spending <- post$delivered[ids] * post$flows[ids]
+knitr::kable(data.frame(contract = ids, reference_price = prices_up[1:2],
+                        solved_price = post$delivered[ids],
+                        spending_pct = 100 * spending / sum(spending)),
+             digits = 2, row.names = FALSE)
+stopifnot(post$diagnostics$max_residual < 1e-6)
+```
+
+The new source gets about `r round(100 * spending[["extra"]] / sum(spending))`% of spending. Its quote falls while the
+incumbent's negotiated price rises. After a sourcing change, use
+`chain_state()` to follow each contract separately. The
+[beverage network](production-network.html) extends this approach to
+several input categories and production stages.
 
 ## Other vertical models and conventions
 

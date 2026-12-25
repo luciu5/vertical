@@ -6,7 +6,11 @@
 #' `vignette("divestitures", package = "vertical")` compares remedies at
 #' one or both tiers.
 #'
-#' Start with `vignette("linked-supply-chain-merger", package = "vertical")`,
+#' For a production network, use `supply_chain()` to specify markets and
+#' product-specific contracts or `fake_network()` to generate a network.
+#' Start with `vignette("getting-started", package = "vertical")`.
+#'
+#' For a linked pair of markets, see `vignette("linked-supply-chain-merger", package = "vertical")`,
 #' then `vignette("vertical-tariffs-quotas", package = "vertical")` for policy.
 #' These are available in bundles built with vignettes; the repository README
 #' also links readable source guides when rendered articles are not installed.

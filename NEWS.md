@@ -1,7 +1,76 @@
+# vertical 0.3.1.9019
+
+- Build multi-market supply networks with `supply_chain()` or `fake_network()`.
+  Change suppliers, ownership or costs across successive shocks. Existing
+  two-tier calls continue to work. See the getting-started vignette.
+
 # vertical 0.3.1.9018
 
 - Use `pre` to select the state before a counterfactual (`TRUE`) or its
   outcome (`FALSE`). The argument name has changed. Defaults are unchanged.
+
+# vertical 0.3.1.9017
+
+- Read joint equilibrium outcomes by market or contract after sourcing changes.
+  Track prices across steps, check equilibrium conditions and examine market
+  concentration, substitution and ownership changes.
+
+# vertical 0.3.1.9016
+
+- Generate supply networks from igraph DAGs with `fake_network()`.
+  Set firm counts by market, product counts by firm and common ownership
+  across markets. Print the design to inspect counts before solving it.
+
+# vertical 0.3.1.9015
+
+- Choose Logit or nested Logit Bertrand pricing and flat Logit second-score
+  auctions by market. Mix these markets in a single DAG and set a common
+  pricing rule for input suppliers when appropriate.
+- Rewire full-chain calibrated networks for all three models, including
+  after exits. Partial pricing and tier policy retain fixed sourcing.
+
+# vertical 0.3.1.9014
+
+- Preview ownership changes from the last solved state of a supply-chain
+  result or path with `ownership_table()` and `ownership_graph()`.
+- Show how to choose viable sourcing alternatives, sequence shocks and
+  inspect prices, flows and diagnostics at each step.
+
+# vertical 0.3.1.9013
+
+- Accept directed acyclic igraph market networks and global owner vectors
+  in `supply_chain()`. Keep contracts keyed by product and edge ID.
+- Preview integration and separation with `ownership_table()` and inspect
+  firm holdings across markets with `ownership_graph()`.
+
+# vertical 0.3.1.9012
+
+- Calibrate two-tier DAGs with nested Logit or second-score auctions.
+  Add partial pricing, consolidated retail incentives, supplier margin
+  identification, tariffs, quotas and linked exits.
+- Share the two-tier equations between graph and vector inputs. Apply
+  shocks in edge order, report both tiers, update observations and resume
+  a path without refitting. Compare against frozen results from 0.3.1.9011.
+
+# vertical 0.3.1.9011
+
+- Build a bargaining network with `supply_chain(..., estimate = TRUE)`
+  and pass edge observations to `calibrate()` or `calibrate_model()`.
+  Preserve market IDs, product IDs, ownership, size and sourcing technology.
+
+# vertical 0.3.1.9010
+
+- Calibrate two-tier Logit bargaining networks from observed shares and margins.
+  Allow final markets with no outside good via `outside = FALSE`.
+- Reproduce Republic–Santek and the three Tempur Sealy scenarios directly
+  from the example inputs. Check 31 counterfactuals against the linked model.
+
+# vertical 0.3.1.9009
+
+- Add an experimental production network with market nodes, product-level
+  sourcing and simultaneous posted prices and bilateral agreements.
+- Support edits to suppliers, technology and ownership along resumable
+  counterfactual paths. Add conditional Cournot and labor benchmarks.
 
 # vertical 0.3.1.9008
 

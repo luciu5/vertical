@@ -7,7 +7,7 @@
 merger_type(object)
 }
 \arguments{
-\item{object}{A \code{VerticalFit}, a \code{VertBargBertLogit} subclass, or a
+\item{object}{A network fit or result, a \code{VerticalFit}, a \code{VertBargBertLogit} subclass, or a
 \code{CounterfactualPath}.}
 }
 \value{
@@ -17,7 +17,9 @@ across tiers. A path returns a named character vector with one
 classification per step, each relative to its starting ownership.
 }
 \description{
-Classify the ownership change represented by a vertical model
+For networks, new common control within a market is horizontal. Across
+markets a directed supply path in either state makes it vertical, even
+across intermediate markets. Changing links alone is not a merger.
 }
 \examples{
 shares <- c(.15, .20)

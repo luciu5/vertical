@@ -7,9 +7,14 @@
 ownership_table(object, scenario = NULL)
 }
 \arguments{
-\item{object}{A vertical fit, a solved vertical model, or a vertical path.}
+\item{object}{A fit, a solved result, a path or a supply-chain
+specification with supplied primitives.}
 
-\item{scenario}{An optional \code{\link[=counterfactual]{counterfactual()}} proposal for a fit.}
+\item{scenario}{An optional \code{\link[=counterfactual]{counterfactual()}} proposal for a fit or
+a supply-chain specification with supplied primitives. For a supply-chain
+result or path, a proposal starts at the last solved state. The table
+reports just the proposed steps, starting at one. Omit the proposal
+to inspect the solved history.}
 }
 \value{
 A data frame in fitted product order with step number, product,
@@ -17,6 +22,14 @@ upstream and downstream owner IDs and logical integration flags before
 and after each step. Inactive products have missing IDs and flags.
 A fit alone shows baseline ownership in both columns at step zero.
 Each step in a path starts from the preceding step's ownership.
+
+For general networks the table has one row per contract and step.
+\code{edge}, \code{input} and \code{output} identify the contract and its
+endpoints. \code{newly_internal} and \code{newly_external} flag changes
+in common ownership. \code{active_pre} and \code{active_post} distinguish
+live contracts from dormant links. Check \code{missing_valuation} and
+\code{missing_external_terms} for terms needed before simulation.
+Use \code{\link{ownership_graph}} to inspect products without a contract.
 }
 \description{
 Preview a proposal without solving prices, or inspect a solved result.

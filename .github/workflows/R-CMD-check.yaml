@@ -71,7 +71,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: oligopod/ioverse
-          ref: 7bf724fdcb82620c3696a794c95bbbb519dfb4b6
+          ref: f8b1c3eb223f620300d31cb5ccb92ca0a7644bb2
           path: .scratch/ioverse
           persist-credentials: false
 
@@ -118,7 +118,7 @@ jobs:
             unset = "https://cloud.r-project.org"
           ))
           packages <- c("BB", "MASS", "numDeriv", "nleqslv", "SQUAREM", "testthat",
-                        "knitr", "rmarkdown")
+                        "knitr", "rmarkdown", "igraph", "Rdpack")
           installed <- rownames(installed.packages())
           missing <- setdiff(packages, installed)
           if (length(missing)) {

@@ -157,7 +157,10 @@
 
 #' Classify the ownership change represented by a vertical model
 #'
-#' @param object A `VerticalFit`, a `VertBargBertLogit` subclass, or a
+#' For networks, new common control within a market is horizontal. Across
+#' markets a directed supply path in either state makes it vertical, even
+#' across intermediate markets. Changing links alone is not a merger.
+#' @param object A network fit or result, a `VerticalFit`, a `VertBargBertLogit` subclass, or a
 #'   `CounterfactualPath`.
 #' @return One of `"none"`, `"horizontal"`, `"vertical"`, `"hybrid"`, or
 #'   `"restructuring"`. The type follows changes in common control within or
@@ -178,10 +181,15 @@
 #' merger_type(result)
 #' @export
 merger_type <- function(object) {
+  if (is(object, "SupplyChainResult") && is.null(object@post$kernel))
+    return(.network_merger(object)$type)
+  if (is(object, "SupplyChainFit") && is.null(object@model$kernel)) return("none")
+  object <- .network_model(object)
   if (methods::is(object, "CounterfactualPath")) {
     n <- length(object@results)
     if (!n) return(stats::setNames(character(), character()))
     types <- vapply(object@results, function(result) {
+      if (is(result, "SupplyChainResult")) return(merger_type(result))
       if (!methods::is(result, "VertBargBertLogit")) {
         stop("'object' is a CounterfactualPath with a non-vertical result")
       }
@@ -225,13 +233,24 @@ merger_type <- function(object) {
 #' The same ID in both tiers means common control. Distinct IDs mean
 #' independent owners, even if the firms sell the same product.
 #'
-#' @param object A vertical fit, a solved vertical model, or a vertical path.
-#' @param scenario An optional [counterfactual()] proposal for a fit.
+#' @param object A fit, a solved result, a path or a supply-chain specification with supplied primitives.
+#' @param scenario An optional [counterfactual()] proposal for a fit or
+#'   a supply-chain specification with supplied primitives. For a supply-chain
+#'   result or path, a proposal starts at the last solved state. The table
+#'   reports just the proposed steps, starting at one. Omit the proposal
+#'   to inspect the solved history.
 #' @return A data frame in fitted product order with step number, product,
 #'   upstream and downstream owner IDs and logical integration flags before
 #'   and after each step. Inactive products have missing IDs and flags.
 #'   A fit alone shows baseline ownership in both columns at step zero.
 #'   Each step in a path starts from the preceding step's ownership.
+#'
+#'   For general networks the table has one row per contract and step.
+#'   `edge`, `input` and `output` identify the contract and its endpoints.
+#'   `newly_internal` and `newly_external` flag changes in common ownership.
+#'   `active_pre` and `active_post` distinguish live contracts from dormant links.
+#'   Check `missing_valuation` and `missing_external_terms` for terms needed
+#'   before simulation. Use [ownership_graph()] for products without a contract.
 #' @seealso [merger_type()], [checkEquilibrium()]
 #' @examples
 #' s <- c(.15, .20)
@@ -245,6 +264,10 @@ merger_type <- function(object) {
 #' ownership_table(fit, deal)
 #' @export
 ownership_table <- function(object, scenario = NULL) {
+  if (inherits(object, "SupplyChainDAG") || is(object, "SupplyChainFit") ||
+      is(object, "SupplyChainResult") ||
+      (is(object, "CounterfactualPath") && is(object@diagnostics$fit, "SupplyChainFit")))
+    return(.network_preview(object, scenario))
   if (methods::is(object, "VerticalFit")) {
     state <- object@model
     if (is.null(scenario)) {
@@ -267,7 +290,7 @@ ownership_table <- function(object, scenario = NULL) {
     if (!is.null(scenario)) stop("Supply a scenario only with a vertical fit.")
     models <- if (methods::is(object, "CounterfactualPath")) object@results else list(object)
     rows <- lapply(seq_along(models), function(i) {
-      model <- models[[i]]
+      model <- .network_model(models[[i]])
       .vertical_assert_model(model)
       post <- list(up = model@up@ownerPost, down = model@down@ownerPost)
       .vertical_ownership_rows(model, i, post, .vertical_active_subset(model),

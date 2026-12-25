@@ -13,7 +13,11 @@ tier before simulating a divestiture. The guide
 one or both tiers.
 }
 \details{
-Start with \code{vignette("linked-supply-chain-merger", package = "vertical")},
+For a production network, use \code{supply_chain()} to specify markets and
+product-specific contracts or \code{fake_network()} to generate a network.
+Start with \code{vignette("getting-started", package = "vertical")}.
+
+For a linked pair of markets, see \code{vignette("linked-supply-chain-merger", package = "vertical")},
 then \code{vignette("vertical-tariffs-quotas", package = "vertical")} for policy.
 These are available in bundles built with vignettes; the repository README
 also links readable source guides when rendered articles are not installed.
