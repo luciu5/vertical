@@ -180,7 +180,7 @@ policy_fit <- vertical::as_vertical_trade_fit(fit)
 tariff_result <- vertical::simulate(
   policy_fit, vertical::counterfactual(tariff = list(up = .02))
 )
-vertical::calcPrices(tariff_result, preMerger = FALSE)
+vertical::calcPrices(tariff_result, pre = FALSE)
 ```
 
 Finite quotas use the full-chain Bertrand model. Flat second-score auctions

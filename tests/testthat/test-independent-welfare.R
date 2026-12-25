@@ -24,7 +24,7 @@ test_that("vertical Logit welfare obeys demand and transfer accounting", {
     wholesale_price <- if (pre) fit@up@pricePre else fit@up@pricePost
     upstream_cost <- if (pre) fit@up@mcPre else fit@up@mcPost
     downstream_cost <- if (pre) down@mcPre else down@mcPost
-    profit <- calcProducerSurplus(fit, preMerger = pre)
+    profit <- calcProducerSurplus(fit, pre = pre)
 
     expect_equal(unname(profit$up),
                  unname((wholesale_price - upstream_cost) * q),

@@ -43,8 +43,8 @@
 #'   up = combine(d$disposal), down = combine(d$collection)))
 #' fit <- vertical::simulate(base, merger)
 #' average <- function(pre) {
-#'   weights <- calcShares(fit, preMerger = pre)
-#'   vapply(calcPrices(fit, preMerger = pre), stats::weighted.mean,
+#'   weights <- calcShares(fit, pre = pre)
+#'   vapply(calcPrices(fit, pre = pre), stats::weighted.mean,
 #'          numeric(1), w = weights)
 #' }
 #' cbind(changePct = 100 * (average(FALSE) / average(TRUE) - 1),

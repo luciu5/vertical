@@ -4,12 +4,12 @@
 \alias{vertical_policy_diagnostics}
 \title{Inspect vertical policy equilibrium diagnostics}
 \usage{
-vertical_policy_diagnostics(object, preMerger = FALSE)
+vertical_policy_diagnostics(object, pre = FALSE)
 }
 \arguments{
 \item{object}{A \code{VerticalTradeFit} or a simulated vertical policy model.}
 
-\item{preMerger}{Whether to inspect the pre-counterfactual state.}
+\item{pre}{Whether to inspect the pre-counterfactual state.}
 }
 \value{
 A list with \code{up} and \code{down} entries indexed by product and a

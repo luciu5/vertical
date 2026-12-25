@@ -19,8 +19,8 @@ setMethod("summary", "VertBargBertLogit", function(object, revenue = TRUE,
   priceDownPost <- down@pricePost
   priceDelta <- calcPriceDelta(object, levels = levels, market = market, index = index)
   if (!levels) priceDelta <- lapply(priceDelta, function(x) x * 100)
-  outPre <- calcShares(object, preMerger = TRUE, revenue = revenue) * 100
-  outPost <- calcShares(object, preMerger = FALSE, revenue = revenue) * 100
+  outPre <- calcShares(object, pre = TRUE, revenue = revenue) * 100
+  outPost <- calcShares(object, pre = FALSE, revenue = revenue) * 100
   if (insideOnly) {
     outPre <- outPre / sum(outPre) * 100
     outPost <- outPost / sum(outPost, na.rm = TRUE) * 100

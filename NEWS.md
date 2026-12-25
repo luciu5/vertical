@@ -1,3 +1,8 @@
+# vertical 0.3.1.9018
+
+- Use `pre` to select the state before a counterfactual (`TRUE`) or its
+  outcome (`FALSE`). The argument name has changed. Defaults are unchanged.
+
 # vertical 0.3.1.9008
 
 - Retain estimated contract pools across changes in integration. Identify
